@@ -1,7 +1,11 @@
 package com.deniz.jarvis.ui
 
 import android.app.Application
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.deniz.jarvis.data.PanelDto
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -119,6 +123,93 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         settings.serverUrl = url
         serverUrl = settings.serverUrl
         online = null
+    }
+
+    // ── Panel ve OBS güvenlik kodu (Aşama 2) ──
+    var panel by mutableStateOf<PanelDto?>(null)
+        private set
+    var panelLoading by mutableStateOf(false)
+        private set
+    var panelError by mutableStateOf<String?>(null)
+        private set
+    var obsDialogOpen by mutableStateOf(false)
+        private set
+    var obsCaptcha by mutableStateOf<ImageBitmap?>(null)
+        private set
+    var obsStatus by mutableStateOf<String?>(null)
+        private set
+    var obsBusy by mutableStateOf(false)
+        private set
+    /** Bildirime dokununca açılacak sekme (JarvisRoot okuyup sıfırlar). */
+    var requestedTab by mutableStateOf<Int?>(null)
+
+    fun loadPanel(refresh: Boolean = false) {
+        if (!paired || panelLoading) return
+        viewModelScope.launch {
+            panelLoading = true
+            panelError = null
+            try {
+                val p = if (refresh) api.schoolRefresh() else api.panel()
+                panel = p
+                panelError = p.errors.firstOrNull()
+            } catch (e: ApiException) {
+                panelError = e.message
+            } finally {
+                panelLoading = false
+            }
+        }
+    }
+
+    fun requestObsLogin() {
+        requestedTab = 1
+        openObsLogin()
+    }
+
+    fun openObsLogin() {
+        obsDialogOpen = true
+        obsStatus = null
+        newCaptcha()
+    }
+
+    fun closeObsLogin() {
+        obsDialogOpen = false
+        obsCaptcha = null
+    }
+
+    fun newCaptcha() {
+        viewModelScope.launch {
+            obsBusy = true
+            obsCaptcha = null
+            try {
+                val bytes = api.obsCaptcha()
+                obsCaptcha = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                if (obsCaptcha == null) obsStatus = "Güvenlik kodu resmi açılamadı."
+            } catch (e: ApiException) {
+                obsStatus = e.message
+            } finally {
+                obsBusy = false
+            }
+        }
+    }
+
+    fun submitObs(code: String) {
+        viewModelScope.launch {
+            obsBusy = true
+            obsStatus = "Giriş yapılıyor…"
+            try {
+                api.obsLogin(code.trim())
+                closeObsLogin()
+                obsStatus = null
+                delay(4_000) // PC giriş sonrası OBS'yi kontrol ediyor
+                loadPanel()
+            } catch (e: ApiException) {
+                obsStatus = e.message
+                obsBusy = false
+                newCaptcha() // kullanılan kod geçersiz oldu, yenisini getir
+                return@launch
+            }
+            obsBusy = false
+        }
     }
 
     fun syncPush(force: Boolean = false) {

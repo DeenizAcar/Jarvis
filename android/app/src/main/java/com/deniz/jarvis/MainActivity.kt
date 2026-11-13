@@ -1,6 +1,7 @@
 package com.deniz.jarvis
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,6 +24,19 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && !Notifications.canPost(this)) {
             askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        if (savedInstanceState == null) handleAction(intent)
         setContent { JarvisTheme { JarvisRoot(vm) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleAction(intent)
+    }
+
+    /** Bildirimden gelen eylem: FCM, data alanlarını intent extra'sı olarak verir. */
+    private fun handleAction(intent: Intent?) {
+        when (intent?.getStringExtra("action")) {
+            "obs_login" -> vm.requestObsLogin()
+        }
     }
 }

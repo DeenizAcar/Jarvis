@@ -42,6 +42,64 @@ data class MessageDto(val id: Long, val role: String, val text: String, val sour
 @Serializable
 data class FcmRequest(@SerialName("fcm_token") val fcmToken: String)
 
+@Serializable
+data class ObsLoginRequest(val code: String)
+
+@Serializable
+data class PanelDto(val learn: LearnPanel? = null, val obs: ObsPanel, val errors: List<String> = emptyList())
+
+@Serializable
+data class LearnPanel(
+    @SerialName("fetched_at") val fetchedAt: String,
+    val pending: List<PendingDto> = emptyList(),
+    @SerialName("recent_grades") val recentGrades: List<LearnGradeDto> = emptyList(),
+)
+
+@Serializable
+data class PendingDto(
+    val kind: String,
+    val title: String,
+    val course: String,
+    @SerialName("due_text") val dueText: String,
+    val left: String,
+)
+
+@Serializable
+data class LearnGradeDto(
+    val title: String,
+    val course: String,
+    val score: String? = null,
+    val max: String? = null,
+    val date: String? = null,
+)
+
+@Serializable
+data class ObsPanel(
+    val session: String,
+    @SerialName("fetched_at") val fetchedAt: String? = null,
+    val grades: List<ObsGradeDto> = emptyList(),
+    val attendance: List<AttendanceDto> = emptyList(),
+)
+
+@Serializable
+data class ObsGradeDto(
+    val code: String,
+    val name: String,
+    val letter: String? = null,
+    val entered: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class AttendanceDto(
+    val code: String,
+    val name: String,
+    val entered: Boolean,
+    @SerialName("theory_absent") val theoryAbsent: Int,
+    @SerialName("practice_absent") val practiceAbsent: Int,
+    @SerialName("theory_limit") val theoryLimit: Int? = null,
+    @SerialName("practice_limit") val practiceLimit: Int? = null,
+)
+
 class ApiException(message: String, val status: Int = 0) : Exception(message)
 
 /** PC servisiyle konuşur (Tailscale üzerinden). */
@@ -78,12 +136,30 @@ class JarvisApi(private val settings: Settings) {
         call<Unit>("/api/devices/fcm", json.encodeToString(FcmRequest.serializer(), FcmRequest(token)), null)
     }
 
+    // ── Okul (Aşama 2) ──
+    suspend fun panel(): PanelDto = call("/api/panel", null, PanelDto.serializer())
+
+    suspend fun schoolRefresh(): PanelDto = call("/api/school/refresh", "{}", PanelDto.serializer())
+
+    /** OBS güvenlik kodu resmi (yeni bir giriş başlatır). */
+    suspend fun obsCaptcha(): ByteArray = send("/api/obs/captcha", null, auth = true)
+
+    suspend fun obsLogin(code: String) {
+        call<Unit>("/api/obs/login", json.encodeToString(ObsLoginRequest.serializer(), ObsLoginRequest(code)), null)
+    }
+
     private suspend fun <T> call(
         path: String,
         body: String?,
         serializer: KSerializer<T>?,
         auth: Boolean = true,
-    ): T = withContext(Dispatchers.IO) {
+    ): T {
+        val bytes = send(path, body, auth)
+        @Suppress("UNCHECKED_CAST")
+        return if (serializer == null) Unit as T else json.decodeFromString(serializer, bytes.decodeToString())
+    }
+
+    private suspend fun send(path: String, body: String?, auth: Boolean): ByteArray = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(settings.serverUrl + path)
         if (body != null) request.post(body.toRequestBody(jsonType))
         if (auth) {
@@ -96,10 +172,11 @@ class JarvisApi(private val settings: Settings) {
             throw ApiException("PC'ye ulaşılamıyor. PC açık mı, Tailscale bağlı mı?")
         }
         response.use {
-            val text = it.body?.string().orEmpty()
-            if (!it.isSuccessful) throw ApiException(detail(text) ?: "Hata: HTTP ${it.code}", it.code)
-            @Suppress("UNCHECKED_CAST")
-            if (serializer == null) Unit as T else json.decodeFromString(serializer, text)
+            val bytes = it.body?.bytes() ?: ByteArray(0)
+            if (!it.isSuccessful) {
+                throw ApiException(detail(bytes.decodeToString()) ?: "Hata: HTTP ${it.code}", it.code)
+            }
+            bytes
         }
     }
 

@@ -29,6 +29,36 @@ def pair_main() -> int:
     return 0
 
 
+def school_main() -> int:
+    """uv run jarvis-school check | simulate-grade | reminders"""
+    import json
+
+    from jarvis.modules import school
+
+    _utf8()
+    p = argparse.ArgumentParser(prog="jarvis-school")
+    p.add_argument("komut", choices=["check", "simulate-grade", "reminders"])
+    a = p.parse_args()
+    if a.komut == "check":
+        print("IEULearn:", school.check_learn())
+        print("OBS:", school.check_obs())
+    elif a.komut == "simulate-grade":
+        # Kabul testi: kayıtlı görüntüden en son notu sil → sonraki kontrol onu "yeni not" sanar.
+        snap = school._load("learn_snapshot")
+        if not snap:
+            print("Önce 'check' çalıştır.")
+            return 1
+        graded = sorted((g for g in snap["grades"] if g.get("score")), key=lambda g: g.get("date") or "")
+        victim = graded[-1]
+        snap["grades"] = [g for g in snap["grades"] if g["key"] != victim["key"]]
+        school._store("learn_snapshot", snap)
+        print(f"Simülasyon: '{victim['title']}' notu kayıttan silindi. Şimdi kontrol ediliyor…")
+        print("IEULearn:", json.dumps(school.check_learn(), ensure_ascii=False))
+    else:
+        print("Hatırlatmalar:", school.check_reminders())
+    return 0
+
+
 def notify_main() -> int:
     _utf8()
     p = argparse.ArgumentParser(prog="jarvis-notify")

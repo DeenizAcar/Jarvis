@@ -9,6 +9,8 @@ dependencies = [
     "keyring>=25",
     "sqlmodel>=0.0.22",
     "firebase-admin>=6.5",
+    "beautifulsoup4>=4.12",
+    "apscheduler>=3.10,<4",
 ]
 
 [project.scripts]
@@ -16,6 +18,7 @@ jarvis-server = "jarvis.main:main"
 jarvis-brain-test = "jarvis.brain.cli:main"
 jarvis-pair = "jarvis.tools:pair_main"
 jarvis-notify = "jarvis.tools:notify_main"
+jarvis-school = "jarvis.tools:school_main"
 
 [build-system]
 requires = ["hatchling"]

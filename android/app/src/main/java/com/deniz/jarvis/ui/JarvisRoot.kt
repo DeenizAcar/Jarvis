@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -23,6 +24,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,7 +38,11 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JarvisRoot(vm: MainViewModel) {
-    var tab by rememberSaveable { mutableIntStateOf(if (vm.paired) 0 else 1) }
+    // 0 Sohbet · 1 Panel · 2 Ayarlar
+    var tab by rememberSaveable { mutableIntStateOf(if (vm.paired) 0 else 2) }
+    LaunchedEffect(vm.requestedTab) {
+        vm.requestedTab?.let { tab = it; vm.requestedTab = null }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -58,6 +64,12 @@ fun JarvisRoot(vm: MainViewModel) {
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
+                    icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                    label = { Text("Panel") },
+                )
+                NavigationBarItem(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                     label = { Text("Ayarlar") },
                 )
@@ -72,7 +84,8 @@ fun JarvisRoot(vm: MainViewModel) {
                 .imePadding()
         ) {
             when (tab) {
-                0 -> ChatScreen(vm, onOpenSettings = { tab = 1 })
+                0 -> ChatScreen(vm, onOpenSettings = { tab = 2 })
+                1 -> PanelScreen(vm)
                 else -> SettingsScreen(vm)
             }
         }

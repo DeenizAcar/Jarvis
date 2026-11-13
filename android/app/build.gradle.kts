@@ -19,8 +19,8 @@ android {
         applicationId = "com.deniz.jarvis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.2.0"
         // PC'nin Tailscale adresi (Ayarlar'dan değiştirilebilir).
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"http://100.119.168.10:8765\"")
         buildConfigField("boolean", "HAS_FIREBASE", hasFirebase.toString())

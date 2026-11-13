@@ -47,10 +47,22 @@ class NotifyConfig:
 
 
 @dataclass
+class SchoolConfig:
+    # OBS/IEULearn kontrol saatleri (gece yok, brief §5.1: 2-3 saatte bir)
+    check_hours: str = "8,11,14,17,20,23"
+    # Hatırlatma ve OBS "canlı tut" isteklerinin çalıştığı saatler
+    active_hours: str = "8-23"
+    keepalive_minutes: int = 10
+    # Devamsızlık, OBS'nin verdiği sınırın bu oranına ulaşınca uyar
+    absence_warn_ratio: float = 0.8
+
+
+@dataclass
 class Config:
     server: ServerConfig = field(default_factory=ServerConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     notify: NotifyConfig = field(default_factory=NotifyConfig)
+    school: SchoolConfig = field(default_factory=SchoolConfig)
 
 
 def load_config(path: Path = CONFIG_PATH) -> Config:
@@ -61,4 +73,5 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         server=ServerConfig(**raw.get("server", {})),
         brain=BrainConfig(**raw.get("brain", {})),
         notify=NotifyConfig(**raw.get("notify", {})),
+        school=SchoolConfig(**raw.get("school", {})),
     )

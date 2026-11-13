@@ -85,6 +85,32 @@ uv run jarvis-notify "Başlık" "Metin" --kanal okul   # okul / takvim / sosyal 
 - Android VPN ayarlarında Tailscale için **"Her zaman açık VPN"** (ama "VPN olmadan bağlantıları
   engelle" kapalı) ve Tailscale'in pili **Kısıtlanmamış**: yoksa Android bağlantıyı koparabiliyor.
 
+## Aşama 2 — Okul (IEULearn + OBS)
+
+### Okul bilgileri (bir kere, Windows Terminal'de, elle yazarak)
+```powershell
+cd C:\GitHub\Jarvis\server
+uv run python -m jarvis.setup_credentials learn_email learn_password obs_student_no obs_password
+```
+`learn_email` = EkoID (kullanıcı adı) veya e-posta.
+
+### Nasıl çalışıyor
+- **IEULearn** (`learn.ieu.edu.tr`) Moodle değil; form girişi + sayfa parçaları okunur. Oturum düşerse
+  keyring'deki bilgilerle kendiliğinden yeniden girer.
+- **OBS** (`obs.izmirekonomi.edu.tr`) girişinde **güvenlik kodu (CAPTCHA)** var: Jarvis kodu çözmez.
+  Oturum kapanınca telefona bildirim gelir → dokun → Panel'de kod penceresi → kodu (işlemse sonucunu)
+  yaz. Oturum gündüz 10 dakikada bir canlı tutulur; gece düşer, sabah bir kez kod istenir.
+- Kontroller 08–23 arası 3 saatte bir (`[school] check_hours`). Teslime 3 gün / 1 gün / 3 saat kala hatırlatma.
+- Devamsızlık sınırı OBS'nin kendi hesabından okunur; sınırın %80'inde uyarı (`absence_warn_ratio`).
+- Çerezler: `%LOCALAPPDATA%\Jarvis\storage_state\` (repo dışında).
+
+### Komutlar
+```powershell
+uv run jarvis-school check            # IEULearn + OBS'yi şimdi kontrol et
+uv run jarvis-school simulate-grade   # test: en son notu "yeni" gibi göster → bildirim
+uv run jarvis-school reminders        # teslim hatırlatmalarını şimdi çalıştır
+```
+
 ## Kurulumda doğrulananlar (13 Kasım 2026)
 
 | Konu | Durum | Etkisi |
@@ -92,4 +118,6 @@ uv run jarvis-notify "Başlık" "Metin" --kanal okul   # okul / takvim / sosyal 
 | `claude -p` abonelikle | claude.ai ile girişte `claude -p` ve Agent SDK **abonelik limitinden** düşüyor. 15 Haziran 2026'da duyurulan ayrı kredi değişikliği **askıya alındı**. Hesap: **Pro**. | Plan değişmiyor. Pro limitleri dar olduğu için niyet yönlendirici (brief §2.4) önemli. |
 | CLI flag'leri (v2.1.129) | `-p`, `--output-format json`, `--json-schema`, `--resume`, `--mcp-config`, `--strict-mcp-config`, `--allowedTools`, `--tools ""`, `--model`, `--fallback-model`, `--effort` mevcut. | `--bare` **kullanılmaz**: abonelik girişini okumaz, API anahtarı ister. |
 | YouTube private kısıtı | Google'ın güncel `videos.insert` sayfası: doğrulanmamış projelerden yüklenen videolar artık private'a **kilitlenmiyor**. Yükleme kotası ayrı havuzdan, 1 birim, günde 100. | "Zaten private kalır" güvencesi yok. Kod `privacyStatus=private`'ı **her zaman kendisi** göndermeli ve public'e hiç izin vermemeli (Aşama 6). |
+| IEULearn | Moodle **değil** (kendi platformu, EkoID girişi, mobil web servisi yok). | Brief'teki B planı: form girişi + sayfa okuma (Playwright gerekmedi). |
+| OBS | Girişte resimli **güvenlik kodu** var (brief "doğrulama yok" diyordu). | Otomatik yeniden giriş yok; kodu Deniz telefondan girer. |
 | Spotify dev mode | Şubat 2026'dan beri dev mode uygulama sahibinin **Premium** olmasını şart koşuyor; uygulama başına en fazla 5 test kullanıcısı. Bazı uç noktalar (yeni çıkanlar, sanatçı top şarkıları) kaldırıldı. | Jarvis tek kullanıcılı ve Premium var. Gereken uç noktalar (çalma kontrolü, çalma listeleri) etkilenmiyor. |

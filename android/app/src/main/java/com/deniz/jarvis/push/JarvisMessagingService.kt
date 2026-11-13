@@ -22,7 +22,7 @@ class JarvisMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val title = message.notification?.title ?: message.data["title"] ?: "Jarvis"
         val body = message.notification?.body ?: message.data["body"] ?: return
-        Notifications.show(this, message.data["channel"], title, body)
+        Notifications.show(this, message.data["channel"], title, body, message.data["action"])
     }
 
     override fun onDestroy() {

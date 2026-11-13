@@ -6,8 +6,8 @@ Deniz'le **Türkçe** konuş.
 ## Çalışma şekli
 - brief.md §9'daki aşamaları sırayla yap. Her aşamanın sonunda kabul kriterlerini kendin doğrula,
   sonra **Deniz test etsin diye dur**. Test geçince commit at. Push için sor.
-- Durum: **Aşama 0 ve 1 tamam.** Sıradaki: **Aşama 2** (Learn — önce Moodle kontrolü — + OBS,
-  zamanlayıcı, değişiklik bildirimleri, panel). OBS adresini ve sayfa yapısını Deniz gösterecek.
+- Durum: **Aşama 0, 1 ve 2 tamam.** Sıradaki: **Aşama 3 — Ses** (mikrofon → faster-whisper →
+  cevap → ElevenLabs → telefonda çalma, yedek TTS'ler). GPU: RTX 5060 Laptop 8 GB.
 
 ## Güvenlik (brief §8'e ek, deneyerek öğrenildi)
 - Gizli bilgiyi (şifre, token) sohbette, ekran görüntüsünde, dosyada, log'da isteme. Deniz
@@ -43,6 +43,18 @@ Deniz'le **Türkçe** konuş.
 - Çalışma klasörü repo **dışında** (`%LOCALAPPDATA%\Jarvis\brain_workspace`): Claude üst
   klasörlerdeki CLAUDE.md'leri de okur, bu dosya beyne sızmamalı.
 - Hesap **Pro**: kota dar. Basit komutlar yönlendiricide kalmalı (brief §2.4).
+
+## Okul (`jarvis/modules/learn.py`, `obs.py`, `school.py`)
+- **CAPTCHA kuralı:** OBS güvenlik kodunu Claude ASLA okumaz/çözmez/hesaplamaz (işlem olsa bile).
+  Resmi Deniz'e gösterir, sonucu Deniz yazar. Telefonda: Panel → kod penceresi (`/api/obs/captcha`, `/api/obs/login`).
+- IEULearn: `/student/assignments/overview-fragment`, `/student/exam-list?embed=1`,
+  `/student/mygrades/overview-fragment` (HTML parçaları, `data-*` öznitelikleri sabit). Açık test,
+  not defterinde `exam:<id>` notlandıysa "çözülmüş" sayılır.
+- OBS: menü linkleri oturuma özel (`start.aspx?gkm=...`), her seferinde ana sayfadan okunur.
+  Sayfalar: `not_listesi_op.aspx`, `ders_yoklama_durum.aspx`. Devamsızlık sınırı bilgi ikonunun `title`'ında.
+- Anlık görüntüler KV'de (`learn_snapshot`, `obs_snapshot`); ilk kontrolde bildirim gitmez.
+  Test: `uv run jarvis-school simulate-grade`. Zamanlayıcı (APScheduler) sunucu açılınca başlar;
+  testlerde `JARVIS_NO_SCHEDULER=1`.
 
 ## Android
 - Android Studio: `C:\Program Files\Android\Android Studio`; SDK: `%LOCALAPPDATA%\Android\Sdk`

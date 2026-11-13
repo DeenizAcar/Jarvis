@@ -8,11 +8,13 @@ IP'sini dinler (brief §7-8).
 from __future__ import annotations
 
 import asyncio
+import os
 import socket
+from contextlib import asynccontextmanager
 from datetime import datetime
 
 from fastapi import Depends, FastAPI, HTTPException, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from jarvis import __version__
@@ -22,7 +24,19 @@ from jarvis.config import SERVER_DIR, load_config
 from jarvis.router.intents import route
 from jarvis.storage.db import Device, Message, kv_get, kv_set, select, session
 
-app = FastAPI(title="Jarvis", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    scheduler = None
+    if not os.environ.get("JARVIS_NO_SCHEDULER"):
+        from jarvis.modules.school import start_scheduler
+        scheduler = start_scheduler()
+    yield
+    if scheduler:
+        scheduler.shutdown(wait=False)
+
+
+app = FastAPI(title="Jarvis", version=__version__, docs_url=None, redoc_url=None, openapi_url=None,
+              lifespan=lifespan)
 
 _bridge: ClaudeBridge | None = None
 _brain_lock = asyncio.Lock()  # aynı anda tek claude -p süreci
@@ -128,7 +142,7 @@ async def api_chat(body: ChatIn, device: Device = Depends(require_device)) -> Ch
     text = body.text.strip()
     _save(Message(device_id=device.id, role="user", text=text))
 
-    r = route(text)
+    r = await asyncio.to_thread(route, text)  # okul komutları ağa çıkabilir
     if r is not None:
         if r.action == "reset_session":
             kv_set(BRAIN_SESSION_KEY, None)
@@ -164,6 +178,82 @@ def api_fcm(body: FcmIn, device: Device = Depends(require_device)) -> dict:
         row.fcm_token = body.fcm_token
         s.add(row)
         s.commit()
+    return {"status": "ok"}
+
+
+# ── Okul: panel, OBS güvenlik kodu, elle kontrol ────────────────────────────
+class ObsLoginIn(BaseModel):
+    code: str = Field(min_length=1, max_length=12)
+
+
+def _panel() -> dict:
+    from jarvis.modules import school
+
+    learn = school._load("learn_snapshot")
+    obs = school._load("obs_snapshot")
+    out: dict = {"learn": None, "obs": {"session": school.obs_session_state(), "fetched_at": None,
+                                       "grades": [], "attendance": []}}
+    if learn:
+        graded = sorted((g for g in learn["grades"] if g.get("score")), key=lambda g: g.get("date") or "",
+                        reverse=True)
+        out["learn"] = {
+            "fetched_at": learn["fetched_at"],
+            "pending": [{**it, "due_text": school.fmt_due(it["due"]), "left": school.fmt_left(it["due"])}
+                        for it in school.pending_work(learn)],
+            "recent_grades": graded[:8],
+        }
+    if obs:
+        out["obs"].update({
+            "fetched_at": obs["fetched_at"],
+            "grades": [{"code": g["code"], "name": g["name"], "letter": g.get("letter"),
+                        "entered": {k: v for k, v in g["components"].items() if v not in ("--", "")}}
+                       for g in obs["grades"]],
+            "attendance": obs["attendance"],
+        })
+    return out
+
+
+@app.get("/api/panel")
+async def api_panel(device: Device = Depends(require_device)) -> dict:
+    return await asyncio.to_thread(_panel)
+
+
+@app.post("/api/school/refresh")
+async def api_school_refresh(device: Device = Depends(require_device)) -> dict:
+    """Panel'deki "Şimdi kontrol et": IEULearn + (oturum açıksa) OBS."""
+    from jarvis.modules import school
+
+    errors = []
+    for fn in (school.check_learn, school.check_obs):
+        try:
+            await asyncio.to_thread(fn)
+        except Exception as e:
+            errors.append(str(e))
+    panel = await asyncio.to_thread(_panel)
+    panel["errors"] = errors
+    return panel
+
+
+@app.get("/api/obs/captcha")
+async def api_obs_captcha(device: Device = Depends(require_device)) -> Response:
+    from jarvis.modules import school
+
+    try:
+        img, ctype = await asyncio.to_thread(school.obs_start_login)
+    except Exception as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"OBS'ye ulaşılamadı: {e}")
+    return Response(content=img, media_type=ctype.split(";")[0], headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/obs/login")
+async def api_obs_login(body: ObsLoginIn, device: Device = Depends(require_device)) -> dict:
+    from jarvis.modules import school
+    from jarvis.modules.obs import ObsError
+
+    try:
+        await asyncio.to_thread(school.obs_finish_login, body.code)
+    except ObsError as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e))
     return {"status": "ok"}
 
 
