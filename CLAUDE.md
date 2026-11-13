@@ -70,6 +70,10 @@ Deniz'le **Türkçe** konuş.
   "güncelleme hazır" bildirimi atar → dokun → indirir + PackageInstaller ile kurar. `versionCode`
   artırılmazsa güncelleme görünmez. Elle yedek: `http://100.119.168.10:8765/apk`.
 - Windows'ta çıplak `python` komutu Store kısayoluna gidip takılabilir; her zaman `uv run python`.
+- **Bash aracı korumalı alanda (sandbox) çalışıyor:** repo ve oturum klasörleri DIŞINA (ör.
+  `%LOCALAPPDATA%\Jarvis`) yazdıkları gerçek diske GİTMEZ; Terminal panelindeki sunucu onları görmez.
+  Gerçek yazma için Terminal paneli (run_in_terminal) ya da Deniz'in kendi terminali. Doğrulama da
+  orada yapılmalı. (13 Kasım: Firebase anahtarı bu yüzden kayboldu; sunucu bildirimleri sessizce başarısızdı.)
 - Telefonda Tailscale **"Use Tailscale DNS" kapalı** olmalı; açıkken FCM `SERVICE_NOT_AVAILABLE`
   verir ve bildirimler gelmez. Cleartext HTTP sadece Tailscale IP'si ve `ts.net` için açık
   (`res/xml/network_security_config.xml`).
