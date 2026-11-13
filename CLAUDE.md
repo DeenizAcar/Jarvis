@@ -1,6 +1,7 @@
 # Jarvis — Claude Code notları
 
 Plan: [brief.md](brief.md). Kurulum ve doğrulamalar: [docs/kurulum.md](docs/kurulum.md).
+**Hedef senaryo (1.0/2.0) ve sıralama:** [docs/yol-haritasi.md](docs/yol-haritasi.md): planlamayı buna göre yap.
 Deniz'le **Türkçe** konuş.
 
 ## Çalışma şekli
@@ -172,4 +173,6 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 ## Bilinen kararlar
 - YouTube: doğrulanmamış projelerden yüklemeler artık private'a kilitlenmiyor →
   kod `privacyStatus=private`'ı her zaman kendisi gönderir, public'e asla izin vermez.
+  **Değişecek (13 Kas, Deniz'in kararı):** video hattında, Deniz'in onayladığı konulardan üretilen videolar
+  otomatik paylaşılacak (brief §2.3 o akış için kalktı). Ayrıntı: docs/yol-haritasi.md "Kararlar".
 - `jarvis/mcp_server/` (brief'teki `mcp/` yerine): `mcp` kütüphanesiyle ad çakışmasın diye.
