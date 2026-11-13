@@ -55,6 +55,36 @@ kuralı oluşturur ve engelleme kuralları izinleri ezer.
 
 Kontrol: servis logunda telefonun Tailscale IP'sinden `GET / 200 OK` satırı görünmeli.
 
+## Aşama 1 — Android uygulaması + bildirimler
+
+### Firebase (yapıldı)
+- Proje: `jarvis-fcae0` (Google Analytics ve Gemini kapalı). Android uygulaması: `com.deniz.jarvis`.
+- `google-services.json` → `android/app/` (git'e girmez).
+- Admin SDK anahtarı → `%LOCALAPPDATA%\Jarvis\secrets\firebase-adminsdk.json` (gizli, repo dışında).
+
+### Uygulamayı derle ve kur
+```powershell
+cd C:\GitHub\Jarvis\android
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew assembleDebug
+```
+Telefonda Chrome → `http://100.119.168.10:8765/apk` (servis açık olmalı). Chrome yeni indirmeyi
+`jarvis (1).apk` gibi kaydeder: listeden **en yenisini** kur. Kurulan sürüm Ayarlar'ın en altında yazar.
+
+### Eşleştir ve test et
+```powershell
+cd C:\GitHub\Jarvis\server
+uv run jarvis-pair                                   # 6 haneli, 5 dk, tek kullanımlık kod
+uv run jarvis-notify "Başlık" "Metin" --kanal okul   # okul / takvim / sosyal / sistem
+```
+
+### Telefonda Tailscale ayarları (önemli)
+- **"Use Tailscale DNS" KAPALI.** Açıkken Google Play Hizmetleri FCM'ye ulaşamıyor:
+  token alınamıyor (`SERVICE_NOT_AVAILABLE`) ve bildirimler gelmiyor. Jarvis PC'ye IP ile
+  bağlandığı için Tailscale DNS'ine gerek yok.
+- Android VPN ayarlarında Tailscale için **"Her zaman açık VPN"** (ama "VPN olmadan bağlantıları
+  engelle" kapalı) ve Tailscale'in pili **Kısıtlanmamış**: yoksa Android bağlantıyı koparabiliyor.
+
 ## Kurulumda doğrulananlar (13 Kasım 2026)
 
 | Konu | Durum | Etkisi |

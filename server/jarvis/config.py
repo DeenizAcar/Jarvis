@@ -12,10 +12,14 @@ from pathlib import Path
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
 CONFIG_PATH = SERVER_DIR / "config.toml"
-DATA_DIR = SERVER_DIR / "data"
+# JARVIS_DATA_DIR: testlerde gerçek veritabanına dokunmamak için.
+DATA_DIR = Path(os.environ.get("JARVIS_DATA_DIR") or SERVER_DIR / "data")
 # claude -p bu boş klasörde çalışır. Repo DIŞINDA olmalı: Claude üst klasörlerdeki
 # CLAUDE.md dosyalarını da okur; repo'daki geliştirme notları beyne sızmasın.
-BRAIN_WORKDIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Jarvis" / "brain_workspace"
+LOCAL_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Jarvis"
+BRAIN_WORKDIR = LOCAL_DIR / "brain_workspace"
+# Gizli dosyalar (Firebase hizmet hesabı anahtarı vb.) repo dışında durur.
+SECRETS_DIR = LOCAL_DIR / "secrets"
 
 
 @dataclass
@@ -34,9 +38,19 @@ class BrainConfig:
 
 
 @dataclass
+class NotifyConfig:
+    # Firebase Admin SDK hizmet hesabı JSON'u. Boş = SECRETS_DIR/firebase-adminsdk.json
+    service_account: str = ""
+
+    def service_account_path(self) -> Path:
+        return Path(self.service_account) if self.service_account else SECRETS_DIR / "firebase-adminsdk.json"
+
+
+@dataclass
 class Config:
     server: ServerConfig = field(default_factory=ServerConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
+    notify: NotifyConfig = field(default_factory=NotifyConfig)
 
 
 def load_config(path: Path = CONFIG_PATH) -> Config:
@@ -46,4 +60,5 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
     return Config(
         server=ServerConfig(**raw.get("server", {})),
         brain=BrainConfig(**raw.get("brain", {})),
+        notify=NotifyConfig(**raw.get("notify", {})),
     )

@@ -6,7 +6,8 @@ Deniz'le **Türkçe** konuş.
 ## Çalışma şekli
 - brief.md §9'daki aşamaları sırayla yap. Her aşamanın sonunda kabul kriterlerini kendin doğrula,
   sonra **Deniz test etsin diye dur**. Test geçince commit at. Push için sor.
-- Durum: **Aşama 0 tamam.** Sıradaki: **Aşama 1** (Android sohbet ekranı + niyet yönlendirici + FCM).
+- Durum: **Aşama 0 ve 1 tamam.** Sıradaki: **Aşama 2** (Learn — önce Moodle kontrolü — + OBS,
+  zamanlayıcı, değişiklik bildirimleri, panel). OBS adresini ve sayfa yapısını Deniz gösterecek.
 
 ## Güvenlik (brief §8'e ek, deneyerek öğrenildi)
 - Gizli bilgiyi (şifre, token) sohbette, ekran görüntüsünde, dosyada, log'da isteme. Deniz
@@ -24,6 +25,15 @@ Deniz'le **Türkçe** konuş.
 - Uzun süre çalışacak süreçleri (sunucu vb.) **Terminal panelinde** başlat; Bash arka plan işi
   Claude Code oturumu yeniden başlayınca ölüyor.
 - `server/config.toml` git'e girmez; `[brain] model = "opus"`.
+- Sunucu çalışırken `uv sync` başarısız olur (exe kilitli): önce Terminal sekmesini durdur.
+- Veritabanı `server/data/jarvis.db`. Testlerde `JARVIS_DATA_DIR` ile geçici klasör kullan.
+- Kimlik: telefon `uv run jarvis-pair` koduyla eşleşir, `Authorization: Bearer` token'ı alır
+  (PC sadece SHA-256 özetini tutar). Açık uç noktalar: `/`, `/health`, `/apk`, `/api/pair`.
+- Niyet yönlendirici (`jarvis/router/intents.py`): kalıpları dar tut; Türkçe için `tr_lower`
+  (I→ı, İ→i). Henüz yapılmamış modüller "Aşama X'te geliyor" der, Claude'a gitmez.
+- Bildirim: `uv run jarvis-notify ...`; kanallar okul/takvim/sosyal/sistem (Android'dekiyle aynı).
+- Git Bash'te `curl -d` Türkçe karakterleri bozar; JSON'u UTF-8 dosyadan `--data-binary @dosya` gönder.
+  Uzun heredoc'lu bash betikleri tırnak hatası verebiliyor; dosyaları Write aracıyla yaz.
 
 ## claude -p köprüsü (`jarvis/brain/claude_bridge.py`)
 - Abonelik token'ı keyring'de (`claude_oauth_token`, `claude setup-token`, 1 yıl), alt sürece
@@ -39,6 +49,13 @@ Deniz'le **Türkçe** konuş.
   (API 34–36). `adb` PATH'te değil: `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`.
 - Sistem Java'sı 25 (Gradle/AGP ile uyumsuz olabilir). Gradle için
   `JAVA_HOME=C:\Program Files\Android\Android Studio\jbr` (JDK 21) kullan.
+- Sürümler: Gradle 8.14.3, AGP 8.13.0, Kotlin 2.2.10 (önbellekte). Kütüphaneleri Kotlin 2.2 ile
+  uyumlu döneme göre seç (`gradle/libs.versions.toml`); çok yeni sürümler Kotlin metadata hatası verebilir.
+- Paket `com.deniz.jarvis`, minSdk 26. Her yeni APK'da `versionCode`/`versionName` artır.
+- Kurulum: telefon `http://100.119.168.10:8765/apk`'dan indirir (USB/adb gerekmez).
+- Telefonda Tailscale **"Use Tailscale DNS" kapalı** olmalı; açıkken FCM `SERVICE_NOT_AVAILABLE`
+  verir ve bildirimler gelmez. Cleartext HTTP sadece Tailscale IP'si ve `ts.net` için açık
+  (`res/xml/network_security_config.xml`).
 
 ## Bilinen kararlar
 - YouTube: doğrulanmamış projelerden yüklemeler artık private'a kilitlenmiyor →

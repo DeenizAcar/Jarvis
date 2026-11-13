@@ -7,11 +7,15 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "keyring>=25",
+    "sqlmodel>=0.0.22",
+    "firebase-admin>=6.5",
 ]
 
 [project.scripts]
 jarvis-server = "jarvis.main:main"
 jarvis-brain-test = "jarvis.brain.cli:main"
+jarvis-pair = "jarvis.tools:pair_main"
+jarvis-notify = "jarvis.tools:notify_main"
 
 [build-system]
 requires = ["hatchling"]

@@ -1,0 +1,106 @@
+package com.deniz.jarvis.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.deniz.jarvis.BuildConfig
+import com.deniz.jarvis.Notifications
+
+@Composable
+fun SettingsScreen(vm: MainViewModel) {
+    val context = LocalContext.current
+    var url by rememberSaveable { mutableStateOf(vm.serverUrl) }
+    var code by rememberSaveable { mutableStateOf("") }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Section("Eşleştirme") {
+            if (vm.paired) {
+                Text("✓ Bu telefon PC ile eşleşti. Token Android Keystore ile şifreli saklanıyor.")
+                OutlinedButton(onClick = { vm.unpair() }) { Text("Eşleştirmeyi kaldır") }
+            } else {
+                Text("PC'de şu komutu çalıştır ve çıkan 6 haneli kodu gir:")
+                Text("cd C:\\GitHub\\Jarvis\\server\nuv run jarvis-pair", fontFamily = FontFamily.Monospace)
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.filter(Char::isDigit).take(6) },
+                    label = { Text("Kod") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                Button(onClick = { vm.pair(code); code = "" }, enabled = code.length == 6) {
+                    Text("Eşleştir")
+                }
+            }
+            vm.pairStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+
+        Section("Bildirimler") {
+            Text(
+                if (Notifications.canPost(context)) "Bildirim izni: verildi"
+                else "Bildirim izni: verilmedi (Android ayarlarından Jarvis'e izin ver)"
+            )
+            Text(vm.pushStatus)
+            if (vm.paired) {
+                OutlinedButton(onClick = { vm.syncPush(force = true) }) { Text("Bildirim kaydını yenile") }
+            }
+        }
+
+        Section("PC adresi") {
+            OutlinedTextField(
+                value = url,
+                onValueChange = { url = it },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            Text(
+                "Tailscale adresi. Varsayılan: ${BuildConfig.DEFAULT_SERVER_URL}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Button(
+                onClick = { vm.updateServerUrl(url) },
+                enabled = url.trim().trimEnd('/') != vm.serverUrl,
+            ) { Text("Kaydet") }
+        }
+
+        Text("Jarvis ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
