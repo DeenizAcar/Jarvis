@@ -36,18 +36,37 @@ Planlama bu senaryoya göre yapılır. brief.md'deki aşamalar (5–8) hâlâ ge
 | 7 | Onaylanınca Claude'a verip videoları **yaptırma** | 🆕 V4 | `claude -p`, cwd `C:\GitHub\SecimliTiktok` |
 | 8 | "Bitince paylaş" | 🆕 karar: tamamen otomatik (brief §2.3 bu akış için kalktı) | video hattı |
 | 9 | Özet sesli komutla değil sabah kendiliğinden de gelir | ✅ var (08:00 bildirimi + PC açılış özeti) | |
-| 10 | "Ödevlerim ne durumda": ders ders, insan gibi cevap | 🟡 kısmen (`ödevim var mı` liste okuyor) | yönlendirici + okul modülü |
-| 11 | Ödevleri PC'de açma | 🆕 küçük | IEULearn ödev linkleri → PC tarayıcısında aç |
-| 12 | Sunum gibi IEULearn'de olmayan teslimler ("… gün var") | 🆕 | takvimdeki "sunum/proje/sınav/teslim" etkinlikleri + ödev listesi birleşir |
+| 10 | "Ödevlerim ne durumda": ders ders, insan gibi cevap | ✅ (13 Kas) | yönlendirici + okul modülü |
+| 11 | Ödevleri PC'de açma | ✅ (13 Kas) | IEULearn ödev linkleri → PC tarayıcısında aç |
+| 12 | Sunum gibi IEULearn'de olmayan teslimler ("… gün var") | ✅ (13 Kas) | takvimdeki "sunum/proje/sınav/teslim" etkinlikleri + ödev listesi birleşir |
 
 ### Önerilen sıra (1.0'a kadar)
-1. **Yönlendiriciyi zenginleştir** (zaten sırada) + Claude pencere ısıtma (selam) + "günaydın" + "ödevlerim ne durumda" doğal cevabı +
-   takvimdeki sunum/sınav teslimlerini ödevlerle birleştir + "ödevleri PC'de aç". (küçük, hızlı)
-2. **V1 istatistik** (YouTube + TikTok, 2 hesap; brief.md Aşama 6–7'nin okuma kısmı).
-3. **V2 yorum/oy + V3 konu önerisi** → masaüstü dosyası → telefondan/HUD'dan onay.
-4. **V4 üretim** (SecimliTiktok'ta kısıtlı `claude -p`).
-5. **V5 otomatik paylaşım.**
-6. **Aşama 5 Spotify + PC güç** ve **Aşama 8 offline/röle** senaryoda yok; 1.0'a mı 2.0'a mı kalacağı Deniz'e soruldu.
+1. ~~Yönlendiriciyi zenginleştir + Claude selamı + günaydın + ödev cevabı + ödevleri PC'de aç~~ ✅ (13 Kas, APK 0.4.1)
+2. **Aşama 5 = PC kontrolü** (Deniz'in kararı, 13 Kas): PC güç + Spotify + aşağıdaki "PC kontrolü" bölümü.
+3. **V1 istatistik** (YouTube + TikTok, 2 hesap; brief.md Aşama 6–7'nin okuma kısmı).
+4. **V2 yorum/oy + V3 konu önerisi** → masaüstü dosyası → telefondan/HUD'dan onay.
+5. **V4 üretim** (SecimliTiktok'ta kısıtlı `claude -p`).
+6. **V5 otomatik paylaşım.**
+7. **Aşama 8 offline/röle** senaryoda yok; 1.0'a mı 2.0'a mı kalacağı sonra konuşulacak.
+
+## PC kontrolü (Aşama 5'e eklendi, 13 Kas)
+Deniz'in isteği: Jarvis "Google'ım gibi" PC'de iş yapsın. Sadece tanımlı işler (rastgele komut yok).
+
+- **"YouTube <arama>"** (ör. "YouTube Dost Kayaoğlu"): PC'de YouTube'da arar; YouTube Data API ile ilk videoyu
+  doğrudan açar (API kurulana kadar arama sonuçları sayfası). Chrome varsayılan tarayıcı.
+- **Modlar** (`config.toml`'da adım listesi, sesle/telefondan): 
+  - **Oyun modu** → Control Center **Performance** + ana monitörde Steam + yan monitörde YouTube.
+  - **"İyi geceler"** → **Quiet** (gece PC AFK: oyun indirme vb.).
+  - **Sabah açılış / "günaydın"** → **Entertainment** (diğer tüm işler).
+  - İleride: Steam'de oyun açılınca Performance, kapanınca Entertainment (otomatik).
+- **Monitörler:** ana `DISPLAY5` 2560×1440 (birincil, 0,0); yan `DISPLAY1` 1920×1080 solda (x=-1920, y=365).
+  Pencere yerleştirme Win32 (`EnumDisplayMonitors` + `SetWindowPos`), monitör koordinatları sabit yazılmaz.
+- **Control Center (Clevo tabanlı, "Control Center 3.0", `CCDCHUService`, `CLEVOCO.FnhotkeysandOSD`):**
+  hazır profiller Performance / Entertainment / Quiet; sistem tepsisi menüsünden de seçiliyor. Fan eğrisine
+  dokunulmaz, sadece profil değişir. Yol: (1) tepsi menüsü profil değiştirince ne değiştiğini (kayıt defteri /
+  servis / WMI) **önce sadece okuyarak** bul, aynısını yap; (2) olmazsa tepsi menüsünü UI otomasyonuyla tıklat.
+  Yönetici izni gerekirse komutu Deniz çalıştırır (CLAUDE.md güvenlik kuralı).
+- Not (13 Kas ekran görüntüsü): boşta CPU 83 °C, kullanım %1; Entertainment profilinde.
 
 ### Kararlar (13 Kasım, Deniz)
 - **Claude selam mesajı = 5 saatlik pencereyi erken başlatmak.** Amaç: Deniz pencerenin ortasında (ör. 2,5.

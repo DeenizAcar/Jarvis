@@ -10,7 +10,8 @@ Deniz'le **Türkçe** konuş.
 - Durum: **Aşama 0–3 tamam** (otomatik başlatma, ses hattı, HUD, PC'de konuşma; 13 Kas Deniz'in testinden
   geçti). **Aşama 4 tamam** (takvim + sabah özeti + PC açılış özeti, APK 0.4.0; 13 Kas testten geçti).
   Yönlendirici zenginleştirildi (Claude selamı, günaydın, ders ders ödev, takma adlar, günaydın müziği;
-  APK 0.4.1). Sıradaki: **Aşama 5** (yeni sohbette; sıra için docs/yol-haritasi.md). GPU: RTX 5060 Laptop 8 GB.
+  APK 0.4.1). Sıradaki: **Aşama 5 = PC kontrolü** (güç + Spotify + YouTube araması + modlar + Control Center
+  profilleri; ayrıntı docs/yol-haritasi.md "PC kontrolü"). Yeni sohbette. GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
   (`stt.MIN_AVG_LOGPROB`, emin değilse "Tam anlayamadım"). Teşhis için `[voice] debug_keep_audio = true`
