@@ -6,9 +6,10 @@
 #   .\scripts\jarvis-servis.ps1 durdur   # durdur (uv sync oncesi sart)
 #   .\scripts\jarvis-servis.ps1 durum    # calisiyor mu + son log satirlari
 #   .\scripts\jarvis-servis.ps1 log      # logu canli izle (Ctrl+C ile cik)
+#   .\scripts\jarvis-servis.ps1 hud      # PC'de HUD penceresini ac
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('kur', 'kaldir', 'baslat', 'durdur', 'durum', 'log')]
+    [ValidateSet('kur', 'kaldir', 'baslat', 'durdur', 'durum', 'log', 'hud')]
     [string]$Komut = 'durum'
 )
 
@@ -109,6 +110,10 @@ switch ($Komut) {
             Write-Host "--- $LogFile (son 15 satir) ---"
             Get-Content $LogFile -Tail 15 -Encoding UTF8
         }
+    }
+    'hud' {
+        # HUD'u cercevesiz Edge penceresinde acar (mikrofon icin 127.0.0.1 sart).
+        Start-Process 'msedge.exe' -ArgumentList '--app=http://127.0.0.1:8765/hud', '--window-size=900,820'
     }
     'log' {
         Get-Content $LogFile -Tail 30 -Wait -Encoding UTF8

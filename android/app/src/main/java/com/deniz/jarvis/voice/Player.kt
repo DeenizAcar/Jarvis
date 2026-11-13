@@ -2,35 +2,51 @@ package com.deniz.jarvis.voice
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import java.io.File
 
 /** Jarvis'in cevabını (PC'den gelen mp3) çalar. Aynı anda tek ses. */
 class Player(private val context: Context) {
     private var player: MediaPlayer? = null
+    private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
-    fun play(audio: ByteArray, onDone: () -> Unit) {
+    // Medya akışı: telefonun normal ses tuşlarıyla (medya sesi) kontrol edilir. USAGE_ASSISTANT bazı
+    // telefonlarda ayrı (ve kısık olabilen) bir asistan ses seviyesine gidiyor.
+    private val attrs = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(attrs)
+        .build()
+
+    /** Medya sesi tamamen kısıksa true (kullanıcıya söylemek için). */
+    fun isMuted(): Boolean = audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
+
+    /** onDone: bittiğinde ya da çalınamadığında çağrılır; hata varsa açıklaması verilir. */
+    fun play(bytes: ByteArray, onDone: (error: String?) -> Unit) {
         stop()
-        val file = File(context.cacheDir, "cevap.mp3").apply { writeBytes(audio) }
         val p = MediaPlayer()
         player = p
         try {
-            p.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
-            )
+            val file = File(context.cacheDir, "cevap.mp3").apply { writeBytes(bytes) }
+            p.setAudioAttributes(attrs)
             p.setDataSource(file.absolutePath)
-            p.setOnCompletionListener { release(it); onDone() }
-            p.setOnErrorListener { mp, _, _ -> release(mp); onDone(); true }
+            p.setOnCompletionListener { release(it); onDone(null) }
+            p.setOnErrorListener { mp, what, extra -> release(mp); onDone("oynatıcı hatası $what/$extra"); true }
             p.prepare()
+            audio.requestAudioFocus(focus)
             p.start()
         } catch (e: Exception) {
             release(p)
-            onDone()
+            onDone(e.message ?: e.javaClass.simpleName)
         }
     }
+
+    /** Çalınan sesin o anki konumu (ms); çalmıyorsa -1. HUD seviyesini eşlemek için. */
+    fun positionMs(): Int = runCatching { player?.takeIf { it.isPlaying }?.currentPosition ?: -1 }.getOrDefault(-1)
 
     fun stop() {
         player?.let { release(it) }
@@ -38,6 +54,9 @@ class Player(private val context: Context) {
 
     private fun release(p: MediaPlayer) {
         runCatching { p.release() }
-        if (player === p) player = null
+        if (player === p) {
+            player = null
+            runCatching { audio.abandonAudioFocusRequest(focus) }
+        }
     }
 }

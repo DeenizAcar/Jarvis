@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import socket
 import sys
 import time
 
@@ -47,9 +48,22 @@ def main() -> int:
     # jarvis.* logları (ses, zamanlayıcı) da konsola/servis loguna düşsün; uvicorn kendi loglarını ayrı kurar.
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s:     %(name)s: %(message)s")
     logging.getLogger("jarvis").setLevel(logging.INFO)
-    print(f"Jarvis dinliyor: http://{host}:{args.port}/", flush=True)
-    uvicorn.run("jarvis.api.app:app", host=host, port=args.port, log_level="info")
-    return 0
+    # Tailscale adresine ek olarak 127.0.0.1 de dinlenir: PC'deki HUD (/hud) oradan açılır, çünkü
+    # tarayıcı mikrofonu sadece güvenli bağlamda (localhost) verir. 0.0.0.0 yine dinlenmez.
+    hosts = [host] if host in ("127.0.0.1", "localhost") else [host, "127.0.0.1"]
+    sockets = []
+    try:
+        for h in hosts:
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.bind((h, args.port))
+            sockets.append(s)
+    except OSError as e:
+        print(f"HATA: {h}:{args.port} dinlenemiyor: {e}", file=sys.stderr)
+        return 3
+    print("Jarvis dinliyor: " + ", ".join(f"http://{h}:{args.port}/" for h in hosts), flush=True)
+    server = uvicorn.Server(uvicorn.Config("jarvis.api.app:app", log_level="info"))
+    server.run(sockets=sockets)
+    return 0 if server.started else 3
 
 
 if __name__ == "__main__":

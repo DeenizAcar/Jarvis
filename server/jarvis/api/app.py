@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from jarvis import __version__
-from jarvis.auth import pair, require_device
+from jarvis.auth import LOCAL_TOKEN, is_loopback, pair, require_device
 from jarvis.brain.claude_bridge import ClaudeBridge
 from jarvis.config import SERVER_DIR, load_config
 from jarvis.router.intents import route
@@ -186,9 +186,8 @@ async def _answer(text: str, device: Device) -> ChatOut:
 MAX_AUDIO_BYTES = 10 * 1024 * 1024  # ~10 dk AAC; bas-konuş için fazlasıyla yeter
 
 
-@app.post("/api/voice", response_model=ChatOut)
-async def api_voice(request: Request, device: Device = Depends(require_device)) -> ChatOut:
-    """Gövde: ham ses dosyası (m4a/mp3/wav/ogg). Whisper → aynı komut yolu. Ses saklanmaz."""
+async def _hear(request: Request, device: Device):
+    """İstek gövdesindeki sesi yazıya çevirir (stt.Transcript)."""
     from jarvis.voice import stt
 
     declared = int(request.headers.get("content-length") or 0)
@@ -203,8 +202,31 @@ async def api_voice(request: Request, device: Device = Depends(require_device)) 
         heard = await asyncio.to_thread(stt.transcribe, data)
     except stt.SttError as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e))
-    logging.getLogger("jarvis.stt").info("Ses: %.1f sn → %d ms (%s), %d karakter",
-                                         heard.audio_seconds, heard.took_ms, heard.device, len(heard.text))
+    logging.getLogger("jarvis.stt").info(
+        "Ses (%s): %.1f sn, tepe %.2f, ortalama %.0f dB → %d ms (%s), %d karakter, güven %.2f%s",
+        device.name, heard.audio_seconds, heard.peak, heard.rms_db, heard.took_ms, heard.device,
+        len(heard.text), heard.confidence, " (emin değil)" if heard.unsure else "")
+    if load_config().voice.debug_keep_audio:  # teşhis: sadece SON kayıt tutulur, varsayılan kapalı
+        from jarvis.config import LOCAL_DIR
+        (LOCAL_DIR / "debug").mkdir(parents=True, exist_ok=True)
+        (LOCAL_DIR / "debug" / ("son_ses_pc.bin" if device.id is None else "son_ses_telefon.bin")).write_bytes(data)
+    return heard
+
+
+@app.post("/api/stt")
+async def api_stt(request: Request, device: Device = Depends(require_device)) -> dict:
+    """Sadece yazıya çevirir, komut çalıştırmaz (teşhis ve ileride dikte için)."""
+    heard = await _hear(request, device)
+    return {"text": heard.text, "seconds": round(heard.audio_seconds, 2), "peak": round(heard.peak, 3),
+            "rms_db": round(heard.rms_db, 1), "confidence": round(heard.confidence, 2), "unsure": heard.unsure}
+
+
+@app.post("/api/voice", response_model=ChatOut)
+async def api_voice(request: Request, device: Device = Depends(require_device)) -> ChatOut:
+    """Gövde: ham ses dosyası (m4a/mp3/wav/ogg/webm). Whisper → aynı komut yolu. Ses saklanmaz."""
+    heard = await _hear(request, device)
+    if heard.unsure:
+        raise HTTPException(422, f"Tam anlayamadım (“{heard.text[:60]}” gibi duydum). Tekrar söyler misin?")
     if not heard.text:
         raise HTTPException(422, "Seni duyamadım, tekrar söyler misin?")
     out = await _answer(heard.text[:4000], device)
@@ -227,6 +249,45 @@ async def api_tts(message_id: int, device: Device = Depends(require_device)) -> 
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e))
     return Response(content=speech.audio, media_type=speech.mime,
                     headers={"X-Jarvis-TTS": speech.engine, "Cache-Control": "no-store"})
+
+
+@app.get("/api/tts/{message_id}/envelope")
+async def api_tts_envelope(message_id: int, device: Device = Depends(require_device)) -> dict:
+    """Cevap sesinin 30 fps ses yüksekliği zarfı: telefondaki HUD konuşurken buna göre atar."""
+    from jarvis.voice import tts
+
+    with session() as s:
+        msg = s.get(Message, message_id)
+    if msg is None or msg.role != "jarvis":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Mesaj bulunamadı.")
+    try:
+        speech = await asyncio.to_thread(tts.synthesize, msg.speak or msg.text)  # önbellekten gelir
+        levels = await asyncio.to_thread(tts.envelope, speech.audio)
+    except tts.TtsError as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e))
+    return {"fps": tts.ENVELOPE_FPS, "levels": levels}
+
+
+HUD_FILE = SERVER_DIR.parent / "hud" / "index.html"
+
+
+@app.get("/hud")
+def hud(request: Request) -> Response:
+    """PC'deki HUD ekranı. Sadece bu bilgisayardan (127.0.0.1) açılır; sayfaya yerel token gömülür.
+
+    Host başlığı da kontrol edilir: başka bir alan adını 127.0.0.1'e çözdürüp (DNS rebinding)
+    sayfayı ve token'ı okumak mümkün olmasın.
+    """
+    host = (request.headers.get("host") or "").rsplit(":", 1)[0]
+    if not is_loopback(request) or host not in ("127.0.0.1", "localhost"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    if not HUD_FILE.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "hud/index.html bulunamadı.")
+    html = HUD_FILE.read_text(encoding="utf-8").replace(
+        "/*__JARVIS_BOOT__*/", f'window.JARVIS_TOKEN = "{LOCAL_TOKEN}";')
+    return Response(html, media_type="text/html; charset=utf-8",
+                    headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+                             "X-Frame-Options": "DENY"})
 
 
 @app.get("/api/voice/status")

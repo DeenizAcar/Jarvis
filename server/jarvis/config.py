@@ -75,6 +75,8 @@ class VoiceConfig:
     quota_switch_ratio: float = 0.9
     edge_voice: str = "tr-TR-AhmetNeural"
     edge_rate: str = "+0%"
+    # Teşhis: gelen SON ses kaydını %LOCALAPPDATA%\Jarvis\debug altında tutar. Normalde kapalı (ses saklanmaz).
+    debug_keep_audio: bool = False
 
 
 @dataclass

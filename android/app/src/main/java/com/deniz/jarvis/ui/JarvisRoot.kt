@@ -42,13 +42,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.deniz.jarvis.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JarvisRoot(vm: MainViewModel) {
-    // 0 Sohbet · 1 Panel · 2 Ayarlar
-    var tab by rememberSaveable { mutableIntStateOf(if (vm.paired) 0 else 2) }
+    // 0 Sohbet · 1 Panel · 2 Ayarlar · 3 HUD (çubukta ilk sırada)
+    var tab by rememberSaveable { mutableIntStateOf(if (vm.paired) 3 else 2) }
     LaunchedEffect(vm.requestedTab) {
         vm.requestedTab?.let { tab = it; vm.requestedTab = null }
     }
@@ -64,6 +66,12 @@ fun JarvisRoot(vm: MainViewModel) {
         },
         bottomBar = {
             NavigationBar {
+                NavigationBarItem(
+                    selected = tab == 3,
+                    onClick = { tab = 3 },
+                    icon = { Icon(painterResource(R.drawable.ic_mic), contentDescription = null) },
+                    label = { Text("Jarvis") },
+                )
                 NavigationBarItem(
                     selected = tab == 0,
                     onClick = { tab = 0 },
@@ -97,6 +105,7 @@ fun JarvisRoot(vm: MainViewModel) {
                 when (tab) {
                     0 -> ChatScreen(vm, onOpenSettings = { tab = 2 })
                     1 -> PanelScreen(vm)
+                    3 -> HudScreen(vm)
                     else -> SettingsScreen(vm)
                 }
             }

@@ -140,11 +140,30 @@ fun ChatScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
     }
 }
 
+/** Bas-konuş hareketi (mikrofon butonu ve HUD ekranı ortak kullanır). İzin yoksa önce izin ister. */
+@Composable
+fun Modifier.pushToTalk(vm: MainViewModel, enabled: Boolean): Modifier {
+    val context = LocalContext.current
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    return pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        detectTapGestures(onPress = {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                askMic.launch(Manifest.permission.RECORD_AUDIO)
+                return@detectTapGestures
+            }
+            vm.startRecording()
+            val released = tryAwaitRelease()
+            vm.finishRecording(cancel = !released)
+        })
+    }
+}
+
 /** Bas-konuş: basılı tutarken kaydeder, bırakınca gönderir. */
 @Composable
 private fun MicButton(vm: MainViewModel) {
-    val context = LocalContext.current
-    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val enabled = vm.paired && !vm.sending
     val colors = MaterialTheme.colorScheme
     // Kayıt sırasında ses seviyesine göre büyür.
@@ -161,20 +180,7 @@ private fun MicButton(vm: MainViewModel) {
                     else -> colors.surfaceVariant
                 }
             )
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
-                detectTapGestures(onPress = {
-                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                        PackageManager.PERMISSION_GRANTED
-                    if (!granted) {
-                        askMic.launch(Manifest.permission.RECORD_AUDIO)
-                        return@detectTapGestures
-                    }
-                    vm.startRecording()
-                    val released = tryAwaitRelease()
-                    vm.finishRecording(cancel = !released)
-                })
-            },
+            .pushToTalk(vm, enabled),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

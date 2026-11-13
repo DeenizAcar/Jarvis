@@ -167,6 +167,18 @@ uv run jarvis-school reminders        # teslim hatırlatmalarını şimdi çalı
 `server\config.toml` → `[voice] tts_engine = "edge"` → `scripts\jarvis-servis.ps1 durdur` + `baslat`.
 Cevaplar "ses: yedek (edge)" ile okunmalı. Geri almak için satırı sil ya da `"elevenlabs"` yap.
 
+### HUD ekranı (telefon + PC)
+Tek dosya: `hud/index.html` (Canvas ile çizilir). Durumlar: hazır, dinliyorum, düşünüyorum, konuşuyorum.
+- **Telefon:** uygulamadaki "Jarvis" sekmesi (APK'ya gömülü). Ekranın herhangi bir yerine **basılı tut**,
+  konuş, bırak. Konuşurken halka, PC'nin gönderdiği ses zarfına (`/api/tts/{id}/envelope`) göre atar.
+- **PC:** `scripts\jarvis-servis.ps1 hud` çerçevesiz Edge penceresi açar (`http://127.0.0.1:8765/hud`).
+  **BOŞLUK** tuşunu (ya da fareyle halkayı) basılı tut, konuş, bırak; cevap PC hoparlöründen çalar.
+  Esc sesi keser. İlk kullanımda Edge mikrofon izni sorar.
+- Servis bunun için Tailscale adresine ek olarak `127.0.0.1`'i de dinler (tarayıcı mikrofonu yalnızca
+  localhost'ta verir). `/hud` Tailscale adresinden açılmaz (404). Sayfaya her açılışta değişen yerel bir
+  token gömülür; bu token yalnızca 127.0.0.1'den gelen isteklerde geçerlidir.
+- Tasarımı seyretmek için: `http://127.0.0.1:8765/hud#demo` (durumlar sırayla döner).
+
 ### Doğrulananlar (13 Kasım 2026)
 - RTX 5060 Laptop (Blackwell, sürücü 617.42) + CTranslate2 4.9.0 + `nvidia-cublas-cu12` 12.9.2.10 +
   `nvidia-cudnn-cu12` 9.28: **CUDA çalışıyor.** 9,4 sn'lik Türkçe ses ısındıktan sonra ~0,6 sn'de çözülüyor.

@@ -210,6 +210,29 @@ def synthesize(text: str) -> Speech:
         return Speech(audio, "edge")
 
 
+ENVELOPE_FPS = 30
+
+
+def envelope(audio: bytes) -> list[float]:
+    """Sesin kare başına (30 fps) yüksekliği, 0..1. HUD konuşma animasyonu için."""
+    import io
+
+    import numpy as np
+    from faster_whisper.audio import decode_audio
+
+    try:
+        pcm = decode_audio(io.BytesIO(audio), sampling_rate=16000)
+    except Exception as e:
+        raise TtsError(f"Ses çözülemedi: {e}") from None
+    hop = 16000 // ENVELOPE_FPS
+    n = len(pcm) // hop
+    if n == 0:
+        return []
+    rms = np.sqrt((pcm[: n * hop].reshape(n, hop) ** 2).mean(axis=1))
+    peak = float(np.percentile(rms, 95)) or 1.0
+    return [round(float(v), 3) for v in np.clip(rms / peak, 0, 1)]
+
+
 def status() -> dict:
     cfg = load_config().voice
     has_key = bool(get_secret("elevenlabs_api_key"))

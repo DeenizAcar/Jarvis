@@ -159,6 +159,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val r = api.voice(file)
                 replace(placeholder.key) { it.copy(text = r.heard ?: "🎤") }
+                lastHeard = r.heard ?: ""
+                lastReply = r.speak
                 val reply = ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id)
                 items += reply
                 speak(reply) // sesli soruya sesli cevap
@@ -184,9 +186,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val speech = api.tts(id)
+                // Zarf sadece HUD animasyonu için; alınamazsa ses yine çalar.
+                val env = runCatching { api.ttsEnvelope(id) }.getOrNull()
                 if (speakingKey != item.key) return@launch // bu arada durduruldu
                 replace(item.key) { it.copy(voice = speech.engine) }
-                player.play(speech.audio) { if (speakingKey == item.key) speakingKey = null }
+                if (player.isMuted()) voiceHint = "Telefonun medya sesi kapalı; ses tuşuyla aç."
+                player.play(speech.audio) { error ->
+                    if (error != null) voiceHint = "Ses çalınamadı: $error"
+                    if (speakingKey == item.key) speakingKey = null
+                }
+                playing = speakingKey == item.key
+                while (speakingKey == item.key) {
+                    val pos = player.positionMs()
+                    speechLevel = if (env == null || pos < 0) 0f
+                    else env.levels.getOrElse(pos * env.fps / 1000) { 0f }
+                    delay(33)
+                }
+                speechLevel = 0f
+                playing = false
             } catch (e: ApiException) {
                 if (speakingKey == item.key) speakingKey = null
                 voiceHint = "Seslendirilemedi: ${e.message}"
@@ -198,6 +215,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         player.stop()
         speakingKey = null
     }
+
+    // ── HUD (sadece görüntü; durum buradan gelir) ──
+    private var playing by mutableStateOf(false)
+    private var speechLevel by mutableStateOf(0f)
+    /** Son sesli/yazılı alışveriş: HUD'un altında görünür. */
+    var lastHeard by mutableStateOf("")
+        private set
+    var lastReply by mutableStateOf("")
+        private set
+
+    val hudState: String
+        get() = when {
+            recording -> "listening"
+            sending || (speakingKey != null && !playing) -> "thinking"
+            playing -> "speaking"
+            else -> "idle"
+        }
+    val hudLevel: Float
+        get() = if (recording) (micLevel * 2.2f).coerceAtMost(1f) else speechLevel
 
     private fun replace(key: Long, change: (ChatItem) -> ChatItem) {
         val i = items.indexOfFirst { it.key == key }

@@ -6,9 +6,12 @@ Deniz'le **Türkçe** konuş.
 ## Çalışma şekli
 - brief.md §9'daki aşamaları sırayla yap. Her aşamanın sonunda kabul kriterlerini kendin doğrula,
   sonra **Deniz test etsin diye dur**. Test geçince commit at. Push için sor.
-- Durum: **Aşama 0, 1, 2, otomatik başlatma ve Aşama 3'ün ses hattı tamam** (telefonda sesli soru →
-  sesli cevap, ElevenLabs + edge yedeği Deniz'in testinden geçti). Sıradaki: **HUD ekranı + PC'de konuşma**,
-  sonra Aşama 4. GPU: RTX 5060 Laptop 8 GB.
+- Durum: **Aşama 0–3 tamam** (otomatik başlatma, ses hattı, HUD, PC'de konuşma; 13 Kas Deniz'in testinden
+  geçti). Sıradaki: **Aşama 4** (takvim + sabah özeti). GPU: RTX 5060 Laptop 8 GB.
+- Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
+  PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
+  (`stt.MIN_AVG_LOGPROB`, emin değilse "Tam anlayamadım"). Teşhis için `[voice] debug_keep_audio = true`
+  son PC kaydını `%LOCALAPPDATA%\Jarvis\debug`'a yazar.
 
 ## Yol haritası (13 Kasım 2026, Pro plan)
 **17:30'dan itibaren tek Fable 5.2 oturumu** (Opus yerine). Haftalık limit ve Fable payı 20:00'da sıfırlanıyor:
@@ -93,6 +96,12 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   `JARVIS_DATA_DIR` ile 127.0.0.1'de ayrı sunucu aç.
 - Android: bas-konuş `voice/Recorder.kt` (m4a 16 kHz), çalma `voice/Player.kt`. PC kapalıyken
   Android STT/TTS henüz yok (Aşama 8).
+- **HUD:** `hud/index.html` tek kaynak (Canvas). PC: `/hud` sadece 127.0.0.1'den (servis Tailscale IP'si +
+  127.0.0.1 dinler), sayfaya `auth.LOCAL_TOKEN` gömülür (yalnız loopback'te geçerli, Host başlığı kontrollü);
+  mikrofon/ses tarayıcıda (BOŞLUK bas-konuş, webm/opus). Açmak: `scripts\jarvis-servis.ps1 hud`.
+  Telefon: Gradle `assets.srcDir("../../hud")` ile gömülü, `ui/HudScreen.kt` WebView'e
+  `hud.setState/setLevel/setCaption` yollar; konuşma seviyesi `/api/tts/{id}/envelope` (30 fps).
+  Görsel kontrol: Browser panelinde `http://127.0.0.1:8765/hud#demo`.
 
 ## claude -p köprüsü (`jarvis/brain/claude_bridge.py`)
 - Abonelik token'ı keyring'de (`claude_oauth_token`, `claude setup-token`, 1 yıl), alt sürece

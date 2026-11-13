@@ -38,6 +38,10 @@ class Transcript:
     audio_seconds: float
     took_ms: int
     device: str
+    peak: float = 0.0     # ham kaydın tepe genliği, 0..1 (mikrofon seviyesi teşhisi)
+    rms_db: float = 0.0   # ham kaydın ortalama seviyesi, dBFS
+    confidence: float = 0.0  # ortalama log-olasılık (0'a yakın = emin)
+    unsure: bool = False     # güven düşük ya da bilinen uydurma cümle: komut olarak çalıştırılmaz
 
 
 def _add_cuda_dlls() -> None:
@@ -91,12 +95,38 @@ def _ensure(force_cpu: bool = False):
     raise SttError(f"Ses tanıma modeli yüklenemedi: {last}")
 
 
-def _run(model, data: bytes) -> tuple[str, float]:
-    segments, info = model.transcribe(
-        io.BytesIO(data), language="tr", beam_size=5, vad_filter=True,
+def _decode(data: bytes):
+    """Sesi 16 kHz mono float32'ye çevirir; çok kısık kayıtları yükseltir. (pcm, tepe, rms_db)"""
+    import numpy as np
+    from faster_whisper.audio import decode_audio
+
+    pcm = decode_audio(io.BytesIO(data), sampling_rate=16000)
+    if pcm.size == 0:
+        return pcm, 0.0, -120.0
+    peak = float(np.abs(pcm).max())
+    rms_db = 20 * float(np.log10(max(float(np.sqrt((pcm ** 2).mean())), 1e-6)))
+    if 0.001 < peak < 0.5:  # uzak/kısık mikrofon: VAD konuşmayı kaçırmasın
+        pcm = pcm * (0.9 / peak)
+    return pcm, peak, rms_db
+
+
+# Whisper'ın sessiz/gürültülü kayıtta uydurduğu bilinen cümleler (YouTube altyazılarından ezber).
+_HALLUCINATIONS = ("izlediğiniz için teşekkür", "altyazı m.k", "abone olmayı unutmayın", "bir sonraki videoda")
+# Ortalama log-olasılık bunun altındaysa Whisper emin değil: uydurma metni komut diye çalıştırma
+# (yanlış anlaşılan cümle Claude'a gidip kota harcamasın), "anlayamadım" de.
+MIN_AVG_LOGPROB = -1.0
+
+
+def _run(model, pcm) -> tuple[str, float]:
+    """(metin, güven). Güven: bölütlerin ortalama log-olasılığı (0'a yakın = emin)."""
+    segments, _info = model.transcribe(
+        pcm, language="tr", beam_size=5, vad_filter=True,
         condition_on_previous_text=False, hotwords=HOTWORDS,
     )
-    return " ".join(s.text.strip() for s in segments).strip(), float(info.duration)
+    segments = list(segments)
+    text = " ".join(s.text.strip() for s in segments).strip()
+    conf = sum(s.avg_logprob for s in segments) / len(segments) if segments else 0.0
+    return text, conf
 
 
 def transcribe(data: bytes) -> Transcript:
@@ -105,15 +135,23 @@ def transcribe(data: bytes) -> Transcript:
         started = time.monotonic()
         model = _ensure()
         try:
-            text, seconds = _run(model, data)
+            pcm, peak, rms_db = _decode(data)
+        except Exception as e:
+            raise SttError(f"Ses dosyası açılamadı: {e}") from e
+        try:
+            text, conf = _run(model, pcm)
         except Exception as e:
             # CUDA modeli yüklenip ilk çalıştırmada patlayabilir (ör. cuDNN DLL'i): CPU ile bir kez dene.
             if _device == "cuda" and load_config().voice.stt_device == "auto" and _looks_like_cuda(e):
                 log.warning("CUDA ile çözümleme başarısız (%s); CPU'ya geçiliyor.", e)
-                text, seconds = _run(_ensure(force_cpu=True), data)
+                text, conf = _run(_ensure(force_cpu=True), pcm)
             else:
                 raise SttError(f"Ses çözümlenemedi: {e}") from e
-        return Transcript(text, seconds, int((time.monotonic() - started) * 1000), _device)
+        from jarvis.router.intents import tr_lower
+
+        unsure = bool(text) and (conf < MIN_AVG_LOGPROB or any(h in tr_lower(text) for h in _HALLUCINATIONS))
+        return Transcript(text, len(pcm) / 16000, int((time.monotonic() - started) * 1000), _device,
+                          peak, rms_db, conf, unsure)
 
 
 def _looks_like_cuda(e: Exception) -> bool:

@@ -12,7 +12,7 @@ import hmac
 import secrets
 from datetime import timedelta
 
-from fastapi import Header, HTTPException, status
+from fastapi import Header, HTTPException, Request, status
 
 from jarvis.storage.db import Device, PairingCode, now, select, session
 
@@ -64,11 +64,25 @@ def pair(code: str, device_name: str) -> str | None:
         return token
 
 
-def require_device(authorization: str | None = Header(default=None)) -> Device:
+# PC'deki HUD sayfası için: her sunucu açılışında yeniden üretilir, sadece 127.0.0.1'den sunulan
+# /hud sayfasına gömülür ve sadece 127.0.0.1'den gelen isteklerde geçerlidir. Başka sitelerin
+# tarayıcı üzerinden yerel servise komut göndermesini (CSRF) engeller: token'ı okuyamazlar.
+LOCAL_TOKEN = secrets.token_urlsafe(32)
+LOOPBACK = {"127.0.0.1", "::1"}
+
+
+def is_loopback(request: Request) -> bool:
+    return bool(request.client) and request.client.host in LOOPBACK
+
+
+def require_device(request: Request, authorization: str | None = Header(default=None)) -> Device:
     """FastAPI bağımlılığı: geçerli 'Authorization: Bearer <token>' ister."""
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Eşleştirme gerekli")
-    token_hash = _hash(authorization.removeprefix("Bearer ").strip())
+    token = authorization.removeprefix("Bearer ").strip()
+    if is_loopback(request) and hmac.compare_digest(token, LOCAL_TOKEN):
+        return Device(id=None, name="PC", token_hash="")
+    token_hash = _hash(token)
     with session() as s:
         device = s.exec(select(Device).where(Device.token_hash == token_hash)).first()
         if device is None:

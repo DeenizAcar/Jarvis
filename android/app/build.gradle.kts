@@ -19,12 +19,15 @@ android {
         applicationId = "com.deniz.jarvis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.3.0"
+        versionCode = 9
+        versionName = "0.3.2"
         // PC'nin Tailscale adresi (Ayarlar'dan değiştirilebilir).
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"http://100.119.168.10:8765\"")
         buildConfigField("boolean", "HAS_FIREBASE", hasFirebase.toString())
     }
+
+    // HUD sayfası (repo kökündeki hud/index.html) APK'ya gömülür; PC servisi aynı dosyayı /hud'da sunar.
+    sourceSets["main"].assets.srcDir("../../hud")
 
     buildTypes {
         release {

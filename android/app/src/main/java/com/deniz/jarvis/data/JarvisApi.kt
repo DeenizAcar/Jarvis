@@ -38,6 +38,9 @@ data class ChatResponse(
     val heard: String? = null,
 )
 
+@Serializable
+data class Envelope(val fps: Int = 30, val levels: List<Float> = emptyList())
+
 /** Seslendirilmiş cevap; engine: "elevenlabs" | "edge". */
 class Speech(val audio: ByteArray, val engine: String?)
 
@@ -217,6 +220,10 @@ class JarvisApi(private val settings: Settings) {
         val (bytes, engine) = raw("/api/tts/$messageId", null, true)
         return Speech(bytes, engine)
     }
+
+    /** Cevap sesinin kare başına yüksekliği (HUD konuşma animasyonu). */
+    suspend fun ttsEnvelope(messageId: Long): Envelope =
+        call("/api/tts/$messageId/envelope", null, Envelope.serializer())
 
     private suspend fun send(path: String, body: String?, auth: Boolean): ByteArray =
         raw(path, body?.toRequestBody(jsonType), auth).first
