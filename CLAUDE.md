@@ -7,8 +7,8 @@ Deniz'le **Türkçe** konuş.
 - brief.md §9'daki aşamaları sırayla yap. Her aşamanın sonunda kabul kriterlerini kendin doğrula,
   sonra **Deniz test etsin diye dur**. Test geçince commit at. Push için sor.
 - Durum: **Aşama 0–3 tamam** (otomatik başlatma, ses hattı, HUD, PC'de konuşma; 13 Kas Deniz'in testinden
-  geçti). **Aşama 4** (takvim + sabah özeti + PC açılış özeti) yazıldı, Deniz'in testini bekliyor
-  (APK 0.4.0). GPU: RTX 5060 Laptop 8 GB.
+  geçti). **Aşama 4 tamam** (takvim + sabah özeti + PC açılış özeti, APK 0.4.0; 13 Kas testten geçti).
+  Sıradaki: yönlendiriciyi zenginleştirme / Aşama 5. GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
   (`stt.MIN_AVG_LOGPROB`, emin değilse "Tam anlayamadım"). Teşhis için `[voice] debug_keep_audio = true`
