@@ -21,6 +21,16 @@ Deniz'le **Türkçe** konuş.
 Fable payı bitince "Fable reset" (17 Kasım 10:59'a kadar) → Aşama 5 (Spotify + PC güç, BIOS'a Deniz
 bakar), Aşama 6 (YouTube). "Full reset" acil durum için saklanıyor.
 
+**HUD ekranı (Aşama 3'ün sonu, ses hattı çalışınca; telefon + PC):** referans
+[docs/tasarim/hud-referans.webp](docs/tasarim/hud-referans.webp) (Gemini üretimi: resim olarak kullanılmaz,
+kodla çizilir). İç içe parlayan mavi halkalar, tik çizgileri, segmentli mavi yay, sarı yay + noktalar,
+ortada parçacık alanı. Durumlar: boşta (yavaş dönüş, nefes), dinliyor (mikrofon seviyesi → iç halka/tikler),
+düşünüyor (yay ve sarı noktalar döner), konuşuyor (ses seviyesine göre nabız, parçacıklar dışa itilir).
+Öneri: tek HTML Canvas/JS dosyası: PC'de servis `/hud` sunar (Edge `--app` penceresi), telefonda APK'ya
+gömülü WebView (PC kapalıyken de çalışır). Konuşma senkronu: PC, TTS sesiyle birlikte ~30 fps ses yüksekliği
+zarfı gönderir; Android'de Visualizer/ek izin gerekmez. Açık soru: PC ekranı telefonu mu yansıtır, yoksa
+PC'de de mikrofon + hoparlörle konuşulur mu (brief'te PC'de ses yok)?
+
 **Ertelenebilir:** Aşama 7 TikTok (kırılgan, bot tespiti riski), Piper (edge-tts + Android TTS yeterli olabilir).
 
 **Deniz'in kendi yapacakları (Claude gerektirmez):** telefonda Tailscale "Her zaman açık VPN" + pil
