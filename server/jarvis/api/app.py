@@ -365,7 +365,8 @@ def api_music(device: Device = Depends(require_device)) -> FileResponse:
     path = load_config().briefing.music_path()
     if not path.is_file() or path.suffix.lower() not in (".mp3", ".m4a", ".ogg", ".wav"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Müzik dosyası yok.")
-    return FileResponse(path, headers={"Cache-Control": "no-store"})
+    mime = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".wav": "audio/wav"}[path.suffix.lower()]
+    return FileResponse(path, media_type=mime, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/messages/{message_id}", response_model=ChatOut)

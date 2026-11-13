@@ -99,7 +99,15 @@ class BriefingConfig:
     music_file: str = ""
 
     def music_path(self) -> Path:
-        return Path(self.music_file) if self.music_file else LOCAL_DIR / "music" / "gunaydin.mp3"
+        """Ayarlı dosya; yoksa music klasöründeki ses dosyası (adı önemli değil: Windows gizli uzantı
+        yüzünden "gunaydin.mp3.MP3" gibi adlar oluşabiliyor). Önce adı "gunaydin" ile başlayan."""
+        if self.music_file:
+            return Path(self.music_file)
+        folder = LOCAL_DIR / "music"
+        exts = (".mp3", ".m4a", ".ogg", ".wav")
+        files = sorted(p for p in folder.glob("*") if p.is_file() and p.suffix.lower() in exts) if folder.is_dir() else []
+        files.sort(key=lambda p: not p.name.lower().startswith("gunaydin"))
+        return files[0] if files else folder / "gunaydin.mp3"
 
 
 @dataclass
