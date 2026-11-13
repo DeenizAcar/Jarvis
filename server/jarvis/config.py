@@ -53,8 +53,11 @@ class SchoolConfig:
     # Hatırlatma ve OBS "canlı tut" isteklerinin çalıştığı saatler
     active_hours: str = "8-23"
     keepalive_minutes: int = 10
-    # Devamsızlık, OBS'nin verdiği sınırın bu oranına ulaşınca uyar
+    # Devamsızlık, sınırın bu oranına ulaşınca uyar
     absence_warn_ratio: float = 0.8
+    # Ders başına gerçek devamsızlık sınırları (saat): {"MBP 205": [teorik, uygulama], "ING 101": "yok"}.
+    # Burada olmayan derslerde OBS'nin kendi hesapladığı sınır kullanılır.
+    absence_limits: dict = field(default_factory=dict)
 
 
 @dataclass

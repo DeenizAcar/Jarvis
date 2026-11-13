@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 from datetime import datetime, timedelta
 
@@ -144,6 +145,36 @@ def check_reminders(now: datetime | None = None) -> list[tuple[str, str]]:
 
 
 # ── OBS ──────────────────────────────────────────────────────────────────────
+def apply_limits(attendance: list[dict]) -> list[dict]:
+    """config'teki gerçek sınırları uygular (OBS'nin hesabı yanlış olabiliyor).
+    "yok" → devam zorunluluğu yok (uyarı verilmez). Haftalık saati 0 olan türün sınırı yok sayılır."""
+    limits = load_config().school.absence_limits
+    out = []
+    for a in attendance:
+        a = dict(a, required=True)
+        hours = re.match(r"(\d+)\+(\d+)", a.get("hours") or "")
+        override = limits.get(a["code"])
+        if isinstance(override, str):
+            a.update(required=False, theory_limit=None, practice_limit=None)
+        elif isinstance(override, (list, tuple)) and len(override) == 2:
+            a["theory_limit"], a["practice_limit"] = int(override[0]), int(override[1])
+        if hours:
+            if hours.group(1) == "0":
+                a["theory_limit"] = None
+            if hours.group(2) == "0":
+                a["practice_limit"] = None
+        out.append(a)
+    return out
+
+
+def obs_view() -> dict | None:
+    """Kayıtlı OBS görüntüsü, güncel sınırlar uygulanmış halde (panel ve sohbet için)."""
+    snap = _load("obs_snapshot")
+    if snap:
+        snap["attendance"] = apply_limits(snap["attendance"])
+    return snap
+
+
 def obs_session_state() -> str:
     state = kv_get("obs_session")
     if state is None:  # hiç bilinmiyorsa kayıtlı çerezle bir kez dene
@@ -214,18 +245,22 @@ def diff_obs(old: dict, new: dict) -> list[tuple[str, str]]:
         if g.get("letter") and g["letter"] != og.get("letter"):
             ev.append(("Harf notu", f"{g['code']} {g['name']}: {g['letter']}"))
     old_a = {a["code"]: a for a in old["attendance"]}
-    for a in new["attendance"]:
+    for a in apply_limits(new["attendance"]):
         oa = old_a.get(a["code"])
-        if not oa:
+        if not oa or not a["required"]:
             continue
         for kind, label in (("theory", "teorik"), ("practice", "uygulama")):
             now_h, old_h, limit = a[f"{kind}_absent"], oa[f"{kind}_absent"], a[f"{kind}_limit"]
-            if now_h > old_h:
-                ev.append(("Devamsızlık", f"{a['code']} {a['name']} · {label} +{now_h - old_h} saat"
-                           + (f" (toplam {now_h}/{limit})" if limit else "")))
-                if limit and now_h >= warn * limit > old_h:
-                    ev.append(("Devamsızlık sınırına yaklaştın",
-                               f"{a['code']} {a['name']} · {label} {now_h}/{limit} saat"))
+            if now_h <= old_h:
+                continue
+            ev.append(("Devamsızlık", f"{a['code']} {a['name']} · {label} +{now_h - old_h} saat"
+                       + (f" (toplam {now_h}/{limit})" if limit else "")))
+            if limit and now_h >= limit > old_h:
+                ev.append(("Devamsızlık sınırı doldu",
+                           f"{a['code']} {a['name']} · {label} {now_h}/{limit} saat"))
+            elif limit and now_h >= warn * limit > old_h:
+                ev.append(("Devamsızlık sınırına yaklaştın",
+                           f"{a['code']} {a['name']} · {label} {now_h}/{limit} saat"))
     return ev
 
 

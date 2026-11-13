@@ -190,7 +190,7 @@ def _panel() -> dict:
     from jarvis.modules import school
 
     learn = school._load("learn_snapshot")
-    obs = school._load("obs_snapshot")
+    obs = school.obs_view()
     out: dict = {"learn": None, "obs": {"session": school.obs_session_state(), "fetched_at": None,
                                        "grades": [], "attendance": []}}
     if learn:

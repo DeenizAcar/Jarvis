@@ -21,3 +21,15 @@ fallback_model = ""
 effort = ""
 # Bir cevap için en fazla bekleme süresi (saniye).
 timeout_seconds = 120
+
+[school]
+check_hours = "8,11,14,17,20,23"   # IEULearn/OBS kontrol saatleri (gece yok)
+active_hours = "8-23"              # hatırlatma ve OBS "canlı tut" saatleri
+keepalive_minutes = 10
+absence_warn_ratio = 0.8           # sınırın bu oranında uyar
+
+# Gerçek devamsızlık sınırları (saat): [teorik, uygulama]. "yok" = devam zorunluluğu yok.
+# Burada olmayan derslerde OBS'nin kendi hesapladığı sınır kullanılır.
+[school.absence_limits]
+"ING 101" = "yok"
+"MBP 205" = [7, 7]
