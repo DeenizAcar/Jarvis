@@ -54,15 +54,32 @@ def _match(sender: str) -> str | None:
     return next((n for n in names() if tr_lower(n) in s), None)
 
 
+class _WtsInfoEx1(ctypes.Structure):
+    _fields_ = [("SessionId", ctypes.c_ulong), ("SessionState", ctypes.c_int), ("SessionFlags", ctypes.c_long)]
+
+
 def session_unlocked() -> bool:
-    """Kullanıcı masaüstü erişilebilir mi (kilit ekranında/uykuda değil)."""
-    u = ctypes.windll.user32
-    u.OpenInputDesktop.restype = ctypes.c_void_p
-    h = u.OpenInputDesktop(0, False, 0x0100)  # DESKTOP_SWITCHDESKTOP
-    if not h:
-        return False
-    u.CloseDesktop(ctypes.c_void_p(h))
-    return True
+    """Oturum kilitli değil mi. WTSSessionInfoEx → SessionFlags: 0 = kilitli, 1 = açık (Windows 10+).
+    (OpenInputDesktop kilit ekranında da başarılı dönüyor; 14 Kas'ta denendi, güvenilmez.)"""
+    from ctypes import wintypes
+
+    wts = ctypes.WinDLL("wtsapi32")
+    k32 = ctypes.WinDLL("kernel32")
+    sid = wintypes.DWORD()
+    if not k32.ProcessIdToSessionId(k32.GetCurrentProcessId(), ctypes.byref(sid)):
+        return True
+    buf = ctypes.c_void_p()
+    n = wintypes.DWORD()
+    wts.WTSQuerySessionInformationW.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.c_int,
+                                                ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.DWORD)]
+    if not wts.WTSQuerySessionInformationW(None, sid.value, 25, ctypes.byref(buf), ctypes.byref(n)):  # WTSSessionInfoEx
+        return True
+    try:
+        # WTSINFOEXW: Level (DWORD) + birleşim; Level 1 yapısı 8 bayt sonra başlar (hizalama)
+        info = _WtsInfoEx1.from_address(buf.value + 8)
+        return info.SessionFlags != 0
+    finally:
+        wts.WTSFreeMemory(buf)
 
 
 def speak_on_pc(text: str) -> bool:

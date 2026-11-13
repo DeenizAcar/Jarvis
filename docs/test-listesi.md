@@ -15,7 +15,7 @@ Sırayla dene; olmayanı yanına not et, Claude'a ver. Sesli ya da yazılı, tel
       "Bildirim erişimi: verildi" yazmalı.
 
 ## 1. Güç (dün çalışmayan kısım)
-- [ ] "bilgisayarı kilitle" → ~8 sn sonra kilit ekranı.
+- [x] "bilgisayarı kilitle" → gece Claude denedi, servis üzerinden 8 sn sonra kilitledi (02:42).
 - [ ] "bilgisayarı kapat" → "Emin misin?" → "hayır" → "Tamam, vazgeçtim."
 - [ ] (Yatmadan önce) "bilgisayarı uyut" → ~8 sn sonra PC uyur.
 - [ ] PC uyurken, **evde Wi-Fi'deyken** telefonda üstteki **"PC'yi uyandır"** şeridine bas → 10–30 sn'de açılmalı.
@@ -39,7 +39,7 @@ Sırayla dene; olmayanı yanına not et, Claude'a ver. Sesli ya da yazılı, tel
 - [ ] Güzin'den WhatsApp mesajı gelince, PC açık ve kilitsizse **PC hoparlöründen** "Güzin yazdı".
 - [ ] 2 dk telefonda bildirime dokunmazsan PC'de **WhatsApp Web** açılır.
 - [ ] Bildirime dokunur/kaydırırsan WhatsApp Web **açılmaz**.
-- [ ] PC kilitliyken mesaj gelirse **telefon** söyler (Android sesiyle).
+- [ ] PC kilitliyken mesaj gelirse **telefon** söyler (Android sesiyle). (Kilit kontrolü gece düzeltildi: kilitliyken "kilitli" diyor; açıkken "açık" demesi henüz denenmedi.)
 - [ ] 5 dk içindeki ikinci mesajda tekrar söylemez.
 - [ ] "güzin acil kapat" → haber vermez; "güzin acil modu" → tekrar açar.
 - [ ] Güzin WhatsApp'ta "Güzin" diye mi kayıtlı? Değilse adını söyle (`[watch] names`).
