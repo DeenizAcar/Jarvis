@@ -6,7 +6,7 @@ Deniz'le **Türkçe** konuş.
 ## Çalışma şekli
 - brief.md §9'daki aşamaları sırayla yap. Her aşamanın sonunda kabul kriterlerini kendin doğrula,
   sonra **Deniz test etsin diye dur**. Test geçince commit at. Push için sor.
-- Durum: **Aşama 0, 1 ve 2 tamam.** Sıradaki: **Aşama 3 — Ses** (mikrofon → faster-whisper →
+- Durum: **Aşama 0, 1, 2 ve otomatik başlatma (yol haritası 1) tamam.** Sıradaki: **Aşama 3 — Ses** (mikrofon → faster-whisper →
   cevap → ElevenLabs → telefonda çalma, yedek TTS'ler). GPU: RTX 5060 Laptop 8 GB.
 
 ## Yol haritası (13 Kasım 2026, Pro plan)
@@ -62,10 +62,16 @@ sonra Deniz anahtarı oluşturup hemen `setup_credentials ... --pano` ile girsin
 ## PC servisi (`server/`, Python 3.12, uv)
 - `uv run jarvis-server` → sadece Tailscale IP'sini dinler (PC: 100.119.168.10:8765,
   telefon S24 FE: 100.101.51.1). `--host 127.0.0.1` yerel test için.
-- Uzun süre çalışacak süreçleri (sunucu vb.) **Terminal panelinde** başlat; Bash arka plan işi
+- **Otomatik başlatma:** Görev Zamanlayıcı görevi "Jarvis" → pencere-siz `jarvis-service.exe`
+  (`jarvis/service.py`, gözetmen: sunucuyu alt süreç olarak başlatır, çökünce yeniden başlatır).
+  Yönetim: `scripts\jarvis-servis.ps1 kur|kaldir|baslat|durdur|durum|log` (kur/kaldir yönetici ister).
+  Log: `%LOCALAPPDATA%\Jarvis\logs\service.log`. Kod değişince: `durdur` + `baslat` (reload yok).
+- Uzun süre çalışacak diğer süreçleri **Terminal panelinde** başlat; Bash arka plan işi
   Claude Code oturumu yeniden başlayınca ölüyor.
 - `server/config.toml` git'e girmez; `[brain] model = "opus"`.
-- Sunucu çalışırken `uv sync` başarısız olur (exe kilitli): önce Terminal sekmesini durdur.
+- Servis çalışırken `uv sync` başarısız olur (exe kilitli): önce `scripts\jarvis-servis.ps1 durdur`.
+- venv'deki `python.exe`/`pythonw.exe` de uv başlatıcısıdır (asıl yorumlayıcıyı alt süreç olarak açar);
+  uv başlatıcısının Job'u torunları kapsamaz, o yüzden gözetmen kendi Job nesnesini kurar.
 - Veritabanı `server/data/jarvis.db`. Testlerde `JARVIS_DATA_DIR` ile geçici klasör kullan.
 - Kimlik: telefon `uv run jarvis-pair` koduyla eşleşir, `Authorization: Bearer` token'ı alır
   (PC sadece SHA-256 özetini tutar). Açık uç noktalar: `/`, `/health`, `/apk`, `/api/pair`.

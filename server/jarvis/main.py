@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 
 import uvicorn
 
@@ -23,15 +24,26 @@ def main() -> int:
     parser.add_argument("--host", default=cfg.server.host,
                         help='"tailscale" (varsayılan) veya 127.0.0.1')
     parser.add_argument("--port", type=int, default=cfg.server.port)
+    parser.add_argument("--wait-tailscale", action="store_true",
+                        help="Tailscale IP'si hazır değilse hata verme, hazır olana kadar bekle "
+                             "(PC açılışında otomatik başlatma için)")
     args = parser.parse_args()
 
-    try:
-        host = resolve_host(args.host)
-    except BindError as e:
-        print(f"HATA: {e}", file=sys.stderr)
-        return 2
+    waited = 0
+    while True:
+        try:
+            host = resolve_host(args.host)
+            break
+        except BindError as e:
+            if not (args.wait_tailscale and args.host.strip() == "tailscale"):
+                print(f"HATA: {e}", file=sys.stderr)
+                return 2
+            if waited % 60 == 0:
+                print(f"Tailscale IP'si henüz hazır değil, bekleniyor… ({waited} sn)", flush=True)
+            time.sleep(3)
+            waited += 3
 
-    print(f"Jarvis dinliyor: http://{host}:{args.port}/")
+    print(f"Jarvis dinliyor: http://{host}:{args.port}/", flush=True)
     uvicorn.run("jarvis.api.app:app", host=host, port=args.port, log_level="info")
     return 0
 

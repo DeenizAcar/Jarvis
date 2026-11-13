@@ -55,6 +55,33 @@ kuralı oluşturur ve engelleme kuralları izinleri ezer.
 
 Kontrol: servis logunda telefonun Tailscale IP'sinden `GET / 200 OK` satırı görünmeli.
 
+### 6. Otomatik başlatma (PC açılınca)
+Servis, oturum açılınca Görev Zamanlayıcı ile kendiliğinden başlar; konsol penceresi açılmaz.
+
+Kurulum (bir kere, **yönetici Terminal**'de):
+```powershell
+C:\GitHub\Jarvis\scripts\jarvis-servis.ps1 kur
+```
+Günlük kullanım (normal Terminal):
+```powershell
+C:\GitHub\Jarvis\scripts\jarvis-servis.ps1 durum    # çalışıyor mu + son log satırları
+C:\GitHub\Jarvis\scripts\jarvis-servis.ps1 durdur   # uv sync'ten ÖNCE şart (exe kilitli kalır)
+C:\GitHub\Jarvis\scripts\jarvis-servis.ps1 baslat
+C:\GitHub\Jarvis\scripts\jarvis-servis.ps1 log      # logu canlı izle
+```
+Nasıl çalışıyor:
+- Görev `server\.venv\Scripts\jarvis-service.exe`'yi çalıştırır (pencere-siz `gui-scripts` exe'si,
+  `jarvis/service.py`). Bu bir **gözetmendir**: asıl sunucuyu gizli alt süreç olarak başlatır, çökerse
+  5 → 60 sn artan beklemeyle yeniden başlatır.
+- Görev Deniz'in hesabıyla, "sadece oturum açıkken" (Interactive) çalışır: keyring kullanıcıya özeldir,
+  oturum açık değilken okunamaz. Pilde de başlar, süre sınırı yoktur.
+- Açılışta Tailscale IP'si hazır değilse sunucu hata vermez, 3 sn'de bir yeniden dener (`--wait-tailscale`).
+- Log: `%LOCALAPPDATA%\Jarvis\logs\service.log` (1 MB × 5 dosya, döner).
+- `durdur`, gözetmene adlandırılmış olayla (`Local\JarvisServiceStop`) haber verir; gözetmen sunucuyu
+  alt süreçleriyle kapatıp çıkar. Gözetmen zorla öldürülse bile (Görev Yöneticisi) Windows Job nesnesi
+  sunucuyu da öldürür, port tutulu kalmaz. Aynı anda ikinci kopya çalışmaz.
+- Geliştirirken konsolda görmek istersen: `durdur`, sonra eskisi gibi `uv run jarvis-server`.
+
 ## Aşama 1 — Android uygulaması + bildirimler
 
 ### Firebase (yapıldı)

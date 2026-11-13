@@ -20,6 +20,10 @@ jarvis-pair = "jarvis.tools:pair_main"
 jarvis-notify = "jarvis.tools:notify_main"
 jarvis-school = "jarvis.tools:school_main"
 
+# Pencere-siz (pythonw) başlatıcı: Görev Zamanlayıcı bunu çalıştırır, konsol açılmaz.
+[project.gui-scripts]
+jarvis-service = "jarvis.service:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
