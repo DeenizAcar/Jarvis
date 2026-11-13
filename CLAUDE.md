@@ -47,6 +47,11 @@ hoparlörü, brief §6'ya ek). Dikkat: tarayıcı mikrofonu (`getUserMedia`) sad
 bozulmaz), ya da mikrofon Python'da (`sounddevice`) kaydedilir, kısayol tuşuyla bas-konuş. PC'de ses
 PC hoparlöründen çalar; telefonla aynı anda konuşulursa çakışmasın.
 
+**Yönlendiriciyi zenginleştir (Deniz istedi, Aşama 4'ten sonra uygun bir arada):** Claude limiti dolunca
+serbest sorular susuyor, basit komutlar çalışıyor. Sık kullanılan kalıpları `router/intents.py`'ye ekle
+(eş anlamlı sorular, takvim/özet, saat/tarih, "ne yapabilirsin" vb.); Claude'a giden soruları log'dan bakıp
+tekrar edenleri yerel cevaba çevir. Kalıplar dar kalsın (yanlış eşleşme, Claude'a gitmemekten kötü).
+
 **Ertelenebilir:** Aşama 7 TikTok (kırılgan, bot tespiti riski), Piper (edge-tts + Android TTS yeterli olabilir).
 
 **Deniz'in hazırlıkları (13 Kas, yapıldı):** telefonda Tailscale "Her zaman açık VPN" + pil "Kısıtlanmamış";
