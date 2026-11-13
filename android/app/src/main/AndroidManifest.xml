@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Bas-konuş: ses sadece butona basılıyken kaydedilir ve PC'ye (Tailscale) gider -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Kendi kendini güncelleme (APK PC servisinden, Tailscale üzerinden iner) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

@@ -22,6 +22,20 @@ effort = ""
 # Bir cevap için en fazla bekleme süresi (saniye).
 timeout_seconds = 120
 
+[voice]
+stt_model = "large-v3-turbo"        # faster-whisper modeli (ilk kullanımda iner, ~1,6 GB)
+stt_device = "auto"                 # "auto" (cuda, olmazsa cpu) | "cuda" | "cpu"
+# "elevenlabs": ana ses; anahtar yoksa, kota %90'a gelince ya da hata verince edge-tts'e düşer.
+# "edge": ElevenLabs'i devre dışı bırakır (yedeği denemek için).
+tts_engine = "elevenlabs"
+elevenlabs_voice_id = "j82ax9yhzfYwq9lDvRWL"
+# eleven_flash_v2_5: karakter başı 0,5 kredi, hızlı. eleven_multilingual_v2: 1 kredi, daha doğal.
+elevenlabs_model = "eleven_flash_v2_5"
+elevenlabs_speed = 1.0
+quota_switch_ratio = 0.9
+edge_voice = "tr-TR-AhmetNeural"    # diğeri: tr-TR-EmelNeural
+edge_rate = "+0%"
+
 [school]
 check_hours = "8,11,14,17,20,23"   # IEULearn/OBS kontrol saatleri (gece yok)
 active_hours = "8-23"              # hatırlatma ve OBS "canlı tut" saatleri

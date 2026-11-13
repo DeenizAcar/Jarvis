@@ -18,11 +18,11 @@ import sys
 from jarvis.secrets import KNOWN_KEYS, get_secret, set_secret
 
 # Bilinen biçimler: yanlış/eksik kopyalamayı yakalamak için (değerin kendisi gösterilmez).
-EXPECTED_PREFIX = {"claude_oauth_token": "sk-ant-"}
+EXPECTED_PREFIX = {"claude_oauth_token": "sk-ant-", "elevenlabs_api_key": "sk_"}
 # --pano ile bütün pencere metni kopyalanmışsa değer bu kalıpla içinden bulunur.
 PATTERN = {"claude_oauth_token": re.compile(r"sk-ant-[A-Za-z0-9_\-]{30,}")}
 # Bu değerlerde boşluk olamaz; satır kaydırmasından gelen boşluk/satır sonları silinir.
-NO_WHITESPACE = {"claude_oauth_token"}
+NO_WHITESPACE = {"claude_oauth_token", "elevenlabs_api_key"}
 
 
 def _clipboard_text() -> str:

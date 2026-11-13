@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import os
+import logging
 import socket
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
@@ -30,6 +32,9 @@ async def lifespan(_app: FastAPI):
     if not os.environ.get("JARVIS_NO_SCHEDULER"):
         from jarvis.scheduler.jobs import start_scheduler
         scheduler = start_scheduler()
+        # Whisper modelini arka planda yükle: ilk sesli komut model yüklenmesini beklemesin.
+        from jarvis.voice import stt
+        threading.Thread(target=stt.warmup, daemon=True, name="whisper-warmup").start()
     yield
     if scheduler:
         scheduler.shutdown(wait=False)
@@ -73,6 +78,7 @@ class ChatOut(BaseModel):
     intent: str | None = None
     error: str | None = None
     created_at: datetime
+    heard: str | None = None  # sesli komutta Whisper'ın duyduğu metin
 
 
 class MessageOut(BaseModel):
@@ -149,7 +155,11 @@ def api_status(device: Device = Depends(require_device)) -> dict:
 
 @app.post("/api/chat", response_model=ChatOut)
 async def api_chat(body: ChatIn, device: Device = Depends(require_device)) -> ChatOut:
-    text = body.text.strip()
+    return await _answer(body.text.strip(), device)
+
+
+async def _answer(text: str, device: Device) -> ChatOut:
+    """Yazılı ve sesli komutların ortak yolu: yönlendirici, eşleşmezse Claude."""
     _save(Message(device_id=device.id, role="user", text=text))
 
     r = await asyncio.to_thread(route, text)  # okul komutları ağa çıkabilir
@@ -170,6 +180,60 @@ async def api_chat(body: ChatIn, device: Device = Depends(require_device)) -> Ch
                         source=source))
     return ChatOut(id=msg.id, ok=reply.ok, speak=reply.speak, display=reply.display, source=source,
                    error=reply.error, created_at=msg.created_at)
+
+
+# ── Ses (Aşama 3) ────────────────────────────────────────────────────────────
+MAX_AUDIO_BYTES = 10 * 1024 * 1024  # ~10 dk AAC; bas-konuş için fazlasıyla yeter
+
+
+@app.post("/api/voice", response_model=ChatOut)
+async def api_voice(request: Request, device: Device = Depends(require_device)) -> ChatOut:
+    """Gövde: ham ses dosyası (m4a/mp3/wav/ogg). Whisper → aynı komut yolu. Ses saklanmaz."""
+    from jarvis.voice import stt
+
+    declared = int(request.headers.get("content-length") or 0)
+    if declared > MAX_AUDIO_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Ses kaydı çok uzun.")
+    data = await request.body()
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Ses kaydı çok uzun.")
+    if len(data) < 1000:
+        raise HTTPException(422, "Kayıt çok kısa, tekrar dener misin?")
+    try:
+        heard = await asyncio.to_thread(stt.transcribe, data)
+    except stt.SttError as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e))
+    logging.getLogger("jarvis.stt").info("Ses: %.1f sn → %d ms (%s), %d karakter",
+                                         heard.audio_seconds, heard.took_ms, heard.device, len(heard.text))
+    if not heard.text:
+        raise HTTPException(422, "Seni duyamadım, tekrar söyler misin?")
+    out = await _answer(heard.text[:4000], device)
+    out.heard = heard.text
+    return out
+
+
+@app.get("/api/tts/{message_id}")
+async def api_tts(message_id: int, device: Device = Depends(require_device)) -> Response:
+    """Jarvis'in bir cevabının sesli hali (speak alanı). Hangi motorun okuduğu X-Jarvis-TTS'te."""
+    from jarvis.voice import tts
+
+    with session() as s:
+        msg = s.get(Message, message_id)
+    if msg is None or msg.role != "jarvis":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Mesaj bulunamadı.")
+    try:
+        speech = await asyncio.to_thread(tts.synthesize, msg.speak or msg.text)
+    except tts.TtsError as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e))
+    return Response(content=speech.audio, media_type=speech.mime,
+                    headers={"X-Jarvis-TTS": speech.engine, "Cache-Control": "no-store"})
+
+
+@app.get("/api/voice/status")
+async def api_voice_status(device: Device = Depends(require_device)) -> dict:
+    from jarvis.voice import stt, tts
+
+    return {"stt": stt.status(), "tts": await asyncio.to_thread(tts.status)}
 
 
 @app.get("/api/messages", response_model=list[MessageOut])

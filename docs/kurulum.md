@@ -138,6 +138,41 @@ uv run jarvis-school simulate-grade   # test: en son notu "yeni" gibi göster �
 uv run jarvis-school reminders        # teslim hatırlatmalarını şimdi çalıştır
 ```
 
+## Aşama 3 — Ses
+
+### Nasıl çalışıyor
+- Telefonda mikrofon butonu **basılı tutulur**, bırakınca kayıt (m4a) PC'ye gider (`POST /api/voice`).
+- PC'de **faster-whisper** (`large-v3-turbo`, CUDA) yazıya çevirir → yazılı komutla aynı yol (yönlendirici
+  ya da Claude) → cevap. Ses kaydı saklanmaz.
+- Telefon cevabın `speak` kısmını ister (`GET /api/tts/{mesaj_id}`) ve çalar. Sıra: **ElevenLabs → edge-tts**.
+  Balonun altında hangi sesin okuduğu yazar ("ses: ElevenLabs" / "ses: yedek (edge)"). Yazılı cevaplarda
+  hoparlör simgesine dokununca okunur.
+- Üretilen her ses `%LOCALAPPDATA%\Jarvis\tts_cache`'te saklanır: aynı cümle bir daha kredi harcamaz.
+- ElevenLabs kullanımı API'den okunur; %90'a gelince yedek sese geçilir ve bir kez bildirim gider.
+- Model `%LOCALAPPDATA%\Jarvis\models`'ta; servis açılırken yüklenip ısıtılır (~10 sn, ~1,6 GB VRAM).
+
+### ElevenLabs anahtarı (bir kere)
+1. elevenlabs.io → Developers → API Keys → **Create Key**. "Restrict key" açık; yetkiler:
+   **Text to Speech: Access**, **User: Read** (kalan krediyi okumak için). Gerisi kapalı.
+2. Anahtar bir kere gösterilir: **Kopyala**'ya bas, hiçbir yere yapıştırma.
+3. Windows Terminal'de elle yaz:
+   ```powershell
+   cd C:\GitHub\Jarvis\server
+   uv run python -m jarvis.setup_credentials elevenlabs_api_key --pano
+   ```
+   `uv run` çalışan servise takılırsa: `.\.venv\Scripts\python.exe -m jarvis.setup_credentials elevenlabs_api_key --pano`
+4. Servisi yeniden başlatmak gerekmez; bir sonraki cevap ElevenLabs'ten gelir.
+
+### Yedeği denemek
+`server\config.toml` → `[voice] tts_engine = "edge"` → `scripts\jarvis-servis.ps1 durdur` + `baslat`.
+Cevaplar "ses: yedek (edge)" ile okunmalı. Geri almak için satırı sil ya da `"elevenlabs"` yap.
+
+### Doğrulananlar (13 Kasım 2026)
+- RTX 5060 Laptop (Blackwell, sürücü 617.42) + CTranslate2 4.9.0 + `nvidia-cublas-cu12` 12.9.2.10 +
+  `nvidia-cudnn-cu12` 9.28: **CUDA çalışıyor.** 9,4 sn'lik Türkçe ses ısındıktan sonra ~0,6 sn'de çözülüyor.
+- PyAV 19 faster-whisper 1.2.1 ile uyumsuz (`metadata_errors`), `av<17` sabitlendi.
+- `nvidia-cublas-cu12` 12.9.3.13'ün Windows tekerleği yok, `<=12.9.2.10` sabitlendi.
+
 ## Kurulumda doğrulananlar (13 Kasım 2026)
 
 | Konu | Durum | Etkisi |

@@ -61,7 +61,25 @@ class SchoolConfig:
 
 
 @dataclass
+class VoiceConfig:
+    # faster-whisper modeli. large-v3-turbo: RTX 5060'ta ~1,6 GB VRAM, Türkçe'de iyi ve hızlı.
+    stt_model: str = "large-v3-turbo"
+    stt_device: str = "auto"  # "auto" (cuda, olmazsa cpu) | "cuda" | "cpu"
+    # "elevenlabs" (anahtar yoksa/kota dolunca/hata verince edge'e düşer) | "edge" (yedeği zorla)
+    tts_engine: str = "elevenlabs"
+    elevenlabs_voice_id: str = "j82ax9yhzfYwq9lDvRWL"
+    # eleven_flash_v2_5: karakter başı 0,5 kredi, hızlı. eleven_multilingual_v2: 1 kredi, daha doğal.
+    elevenlabs_model: str = "eleven_flash_v2_5"
+    elevenlabs_speed: float = 1.0
+    # Aylık kredinin bu oranına gelince yedek sese geç (brief §6)
+    quota_switch_ratio: float = 0.9
+    edge_voice: str = "tr-TR-AhmetNeural"
+    edge_rate: str = "+0%"
+
+
+@dataclass
 class Config:
+    voice: VoiceConfig = field(default_factory=VoiceConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     notify: NotifyConfig = field(default_factory=NotifyConfig)
@@ -77,4 +95,5 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         brain=BrainConfig(**raw.get("brain", {})),
         notify=NotifyConfig(**raw.get("notify", {})),
         school=SchoolConfig(**raw.get("school", {})),
+        voice=VoiceConfig(**raw.get("voice", {})),
     )

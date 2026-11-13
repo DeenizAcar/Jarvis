@@ -1,6 +1,20 @@
 package com.deniz.jarvis.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.core.content.ContextCompat
+import com.deniz.jarvis.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,8 +90,18 @@ fun ChatScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(vm.items, key = { it.key }) { Bubble(it) }
+            items(vm.items, key = { it.key }) { item ->
+                Bubble(item, speaking = vm.speakingKey == item.key, onSpeak = { vm.speak(item) })
+            }
             if (vm.sending) item(key = "typing") { Typing() }
+        }
+        vm.voiceHint?.let {
+            Text(
+                it,
+                Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         Row(
             Modifier
@@ -85,27 +109,84 @@ fun ChatScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Jarvis'e yaz…") },
-                maxLines = 4,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { send() }),
-            )
-            IconButton(
-                onClick = { send() },
-                enabled = vm.paired && !vm.sending && input.isNotBlank(),
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gönder")
+            if (vm.recording) {
+                Text(
+                    "Dinliyorum… bırakınca gönderilir",
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Jarvis'e yaz…") },
+                    maxLines = 4,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { send() }),
+                )
+            }
+            if (input.isNotBlank() && !vm.recording) {
+                IconButton(onClick = { send() }, enabled = vm.paired && !vm.sending) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gönder")
+                }
+            } else {
+                Spacer(Modifier.width(8.dp))
+                MicButton(vm)
             }
         }
     }
 }
 
+/** Bas-konuş: basılı tutarken kaydeder, bırakınca gönderir. */
 @Composable
-private fun Bubble(item: ChatItem) {
+private fun MicButton(vm: MainViewModel) {
+    val context = LocalContext.current
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val enabled = vm.paired && !vm.sending
+    val colors = MaterialTheme.colorScheme
+    // Kayıt sırasında ses seviyesine göre büyür.
+    val scale by animateFloatAsState(if (vm.recording) 1.15f + vm.micLevel * 0.5f else 1f, label = "mic")
+    Box(
+        Modifier
+            .size(56.dp)
+            .scale(scale)
+            .clip(CircleShape)
+            .background(
+                when {
+                    vm.recording -> colors.error
+                    enabled -> colors.primary
+                    else -> colors.surfaceVariant
+                }
+            )
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                detectTapGestures(onPress = {
+                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                        PackageManager.PERMISSION_GRANTED
+                    if (!granted) {
+                        askMic.launch(Manifest.permission.RECORD_AUDIO)
+                        return@detectTapGestures
+                    }
+                    vm.startRecording()
+                    val released = tryAwaitRelease()
+                    vm.finishRecording(cancel = !released)
+                })
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_mic),
+            contentDescription = "Konuşmak için basılı tut",
+            tint = if (vm.recording) colors.onError else if (enabled) colors.onPrimary else colors.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun Bubble(item: ChatItem, speaking: Boolean, onSpeak: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val bg = when {
         item.failed -> colors.errorContainer
@@ -137,7 +218,24 @@ private fun Bubble(item: ChatItem) {
                     "router" -> "Hızlı komut"
                     else -> "Hata"
                 }
-                Text(label, color = fg.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall)
+                val voice = when (item.voice) {
+                    null -> ""
+                    "elevenlabs" -> " · ses: ElevenLabs"
+                    else -> " · ses: yedek (${item.voice})"
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label + voice, color = fg.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall)
+                    if (item.serverId != null && !item.failed) {
+                        IconButton(onClick = onSpeak, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                painterResource(if (speaking) R.drawable.ic_stop else R.drawable.ic_volume),
+                                contentDescription = if (speaking) "Durdur" else "Sesli oku",
+                                tint = fg.copy(alpha = 0.8f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }

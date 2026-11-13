@@ -17,6 +17,7 @@ KNOWN_KEYS: dict[str, str] = {
     "learn_password": "IEULearn şifresi",
     "obs_student_no": "OBS öğrenci numarası",
     "obs_password": "OBS şifresi",
+    "elevenlabs_api_key": "ElevenLabs API anahtarı (yetki: Text to Speech + User okuma)",
 }
 
 

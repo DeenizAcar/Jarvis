@@ -11,6 +11,12 @@ dependencies = [
     "firebase-admin>=6.5",
     "beautifulsoup4>=4.12",
     "apscheduler>=3.10,<4",
+    # Ses (Aşama 3). nvidia-*: CTranslate2'nin CUDA 12 / cuDNN 9 DLL'leri (ayrı CUDA kurulumu gerekmez).
+    "faster-whisper>=1.1",
+    "av<17",  # PyAV 19, faster-whisper'ın kullandığı av.open(metadata_errors=...) parametresini kaldırdı
+    "nvidia-cublas-cu12<=12.9.2.10; sys_platform == 'win32'",  # sonraki sürümün Windows tekerleği yok
+    "nvidia-cudnn-cu12>=9,<10; sys_platform == 'win32'",
+    "edge-tts>=7",
 ]
 
 [project.scripts]

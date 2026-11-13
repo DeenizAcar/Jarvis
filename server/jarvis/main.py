@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 import time
 
@@ -43,6 +44,9 @@ def main() -> int:
             time.sleep(3)
             waited += 3
 
+    # jarvis.* logları (ses, zamanlayıcı) da konsola/servis loguna düşsün; uvicorn kendi loglarını ayrı kurar.
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s:     %(name)s: %(message)s")
+    logging.getLogger("jarvis").setLevel(logging.INFO)
     print(f"Jarvis dinliyor: http://{host}:{args.port}/", flush=True)
     uvicorn.run("jarvis.api.app:app", host=host, port=args.port, log_level="info")
     return 0

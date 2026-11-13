@@ -6,8 +6,9 @@ Deniz'le **Türkçe** konuş.
 ## Çalışma şekli
 - brief.md §9'daki aşamaları sırayla yap. Her aşamanın sonunda kabul kriterlerini kendin doğrula,
   sonra **Deniz test etsin diye dur**. Test geçince commit at. Push için sor.
-- Durum: **Aşama 0, 1, 2 ve otomatik başlatma (yol haritası 1) tamam.** Sıradaki: **Aşama 3 — Ses** (mikrofon → faster-whisper →
-  cevap → ElevenLabs → telefonda çalma, yedek TTS'ler). GPU: RTX 5060 Laptop 8 GB.
+- Durum: **Aşama 0, 1, 2, otomatik başlatma ve Aşama 3'ün ses hattı tamam** (telefonda sesli soru →
+  sesli cevap, ElevenLabs + edge yedeği Deniz'in testinden geçti). Sıradaki: **HUD ekranı + PC'de konuşma**,
+  sonra Aşama 4. GPU: RTX 5060 Laptop 8 GB.
 
 ## Yol haritası (13 Kasım 2026, Pro plan)
 **17:30'dan itibaren tek Fable 5.2 oturumu** (Opus yerine). Haftalık limit ve Fable payı 20:00'da sıfırlanıyor:
@@ -45,9 +46,8 @@ PC hoparlöründen çalar; telefonla aynı anda konuşulursa çakışmasın.
 **Deniz'in hazırlıkları (13 Kas, yapıldı):** telefonda Tailscale "Her zaman açık VPN" + pil "Kısıtlanmamış";
 eski Firebase anahtarı silindi; kullanılmayan setup-token'lar iptal edildi.
 **ElevenLabs (Aşama 3 için):** ses seçildi, `voice_id = "j82ax9yhzfYwq9lDvRWL"` (gizli değil, config'e girer).
-Kota 39.088 kredi/ay (13 Kas: 2.937 kullanılmış); kalan krediyi API'den oku, sabit yazma. API anahtarı **henüz
-yok**: ElevenLabs anahtarı bir kere gösterir, o yüzden önce `elevenlabs_api_key`'i `secrets.KNOWN_KEYS`'e ekle,
-sonra Deniz anahtarı oluşturup hemen `setup_credentials ... --pano` ile girsin (yetki: TTS + Voices okuma).
+Kota 39.088 kredi/ay (13 Kas: 2.937 kullanılmış); kalan kredi API'den okunur, sabit yazılmaz. API anahtarı
+keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 
 ## Güvenlik (brief §8'e ek, deneyerek öğrenildi)
 - Gizli bilgiyi (şifre, token) sohbette, ekran görüntüsünde, dosyada, log'da isteme. Deniz
@@ -80,6 +80,19 @@ sonra Deniz anahtarı oluşturup hemen `setup_credentials ... --pano` ile girsin
 - Bildirim: `uv run jarvis-notify ...`; kanallar okul/takvim/sosyal/sistem (Android'dekiyle aynı).
 - Git Bash'te `curl -d` Türkçe karakterleri bozar; JSON'u UTF-8 dosyadan `--data-binary @dosya` gönder.
   Uzun heredoc'lu bash betikleri tırnak hatası verebiliyor; dosyaları Write aracıyla yaz.
+
+## Ses (`jarvis/voice/stt.py`, `tts.py`)
+- STT: faster-whisper `large-v3-turbo`, **CUDA çalışıyor** (RTX 5060; 9 sn ses ≈ 0,6 sn). Model
+  `%LOCALAPPDATA%\Jarvis\models`'ta, sunucu açılırken ısıtılır. Sabitlemeler: `av<17` (PyAV 19 uyumsuz),
+  `nvidia-cublas-cu12<=12.9.2.10` (sonrakinin Windows tekerleği yok). CUDA DLL'leri pip tekerleklerinden.
+- TTS: ElevenLabs (`eleven_flash_v2_5`) → edge-tts (`tr-TR-AhmetNeural`). Piper ertelendi. Önbellek
+  `%LOCALAPPDATA%\Jarvis\tts_cache`. `[voice] tts_engine = "edge"` yedeği zorlar.
+- Uç noktalar: `POST /api/voice` (ham ses gövdesi → `heard` + cevap), `GET /api/tts/{mesaj_id}`
+  (mp3, `X-Jarvis-TTS` başlığı motoru söyler), `GET /api/voice/status`.
+- Uç nokta testi için telefon token'ı gerekmez: `app.dependency_overrides[require_device]` + geçici
+  `JARVIS_DATA_DIR` ile 127.0.0.1'de ayrı sunucu aç.
+- Android: bas-konuş `voice/Recorder.kt` (m4a 16 kHz), çalma `voice/Player.kt`. PC kapalıyken
+  Android STT/TTS henüz yok (Aşama 8).
 
 ## claude -p köprüsü (`jarvis/brain/claude_bridge.py`)
 - Abonelik token'ı keyring'de (`claude_oauth_token`, `claude setup-token`, 1 yıl), alt sürece

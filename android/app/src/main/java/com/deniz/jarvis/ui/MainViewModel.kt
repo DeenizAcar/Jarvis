@@ -17,6 +17,8 @@ import androidx.lifecycle.viewModelScope
 import com.deniz.jarvis.JarvisApp
 import com.deniz.jarvis.data.ApiException
 import com.deniz.jarvis.push.FcmRegistrar
+import com.deniz.jarvis.voice.Player
+import com.deniz.jarvis.voice.Recorder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -27,6 +29,10 @@ data class ChatItem(
     val text: String,
     val source: String? = null,
     val failed: Boolean = false,
+    /** PC'deki mesaj numarası: cevabı seslendirmek için (/api/tts/{id}). */
+    val serverId: Long? = null,
+    /** Bu cevabı en son hangi ses okudu: "elevenlabs" | "edge". */
+    val voice: String? = null,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -70,7 +76,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { api.messages() }.onSuccess { list ->
                 items.clear()
                 list.forEach {
-                    items += ChatItem(nextKey++, it.role == "user", it.text, it.source, it.source == "error")
+                    items += ChatItem(nextKey++, it.role == "user", it.text, it.source, it.source == "error",
+                        serverId = it.id.takeIf { _ -> it.role != "user" })
                 }
             }
         }
@@ -85,18 +92,121 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val r = api.chat(t)
-                items += ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok)
+                items += ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id)
             } catch (e: ApiException) {
-                items += ChatItem(nextKey++, false, e.message ?: "Hata", "error", failed = true)
-                if (e.status == 401) {
-                    unpair()
-                    pairStatus = "PC bu telefonu tanımadı, tekrar eşleştir."
-                }
+                showError(e)
             } finally {
                 sending = false
             }
         }
         return true
+    }
+
+    private fun showError(e: ApiException) {
+        items += ChatItem(nextKey++, false, e.message ?: "Hata", "error", failed = true)
+        if (e.status == 401) {
+            unpair()
+            pairStatus = "PC bu telefonu tanımadı, tekrar eşleştir."
+        }
+    }
+
+    // ── Ses (Aşama 3): bas-konuş ve cevabı sesli çalma ──
+    private val recorder = Recorder(app)
+    private val player = Player(app)
+    var recording by mutableStateOf(false)
+        private set
+    /** Kayıt sırasındaki anlık ses seviyesi, 0..1. */
+    var micLevel by mutableStateOf(0f)
+        private set
+    /** Şu an seslendirilen balonun anahtarı. */
+    var speakingKey by mutableStateOf<Long?>(null)
+        private set
+    var voiceHint by mutableStateOf<String?>(null)
+        private set
+
+    fun startRecording() {
+        if (recording || sending || !paired) return
+        stopSpeaking()
+        voiceHint = null
+        if (!recorder.start()) {
+            voiceHint = "Mikrofon açılamadı."
+            return
+        }
+        recording = true
+        viewModelScope.launch {
+            while (recording) {
+                micLevel = recorder.level()
+                delay(80)
+            }
+            micLevel = 0f
+        }
+    }
+
+    /** Buton bırakıldı: kaydı gönder. cancel=true ise at. */
+    fun finishRecording(cancel: Boolean = false) {
+        if (!recording) return
+        recording = false
+        val file = recorder.stop()
+        if (cancel) return
+        if (file == null) {
+            voiceHint = "Konuşurken butonu basılı tut."
+            return
+        }
+        val placeholder = ChatItem(nextKey++, fromUser = true, text = "🎤 …")
+        items += placeholder
+        sending = true
+        viewModelScope.launch {
+            try {
+                val r = api.voice(file)
+                replace(placeholder.key) { it.copy(text = r.heard ?: "🎤") }
+                val reply = ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id)
+                items += reply
+                speak(reply) // sesli soruya sesli cevap
+            } catch (e: ApiException) {
+                items.removeAll { it.key == placeholder.key }
+                if (e.status == 422) voiceHint = e.message else showError(e)
+            } finally {
+                sending = false
+                file.delete()
+            }
+        }
+    }
+
+    /** Bir cevabı seslendirir; aynı balon çalıyorsa durdurur. */
+    fun speak(item: ChatItem) {
+        val id = item.serverId ?: return
+        if (speakingKey == item.key) {
+            stopSpeaking()
+            return
+        }
+        stopSpeaking()
+        speakingKey = item.key
+        viewModelScope.launch {
+            try {
+                val speech = api.tts(id)
+                if (speakingKey != item.key) return@launch // bu arada durduruldu
+                replace(item.key) { it.copy(voice = speech.engine) }
+                player.play(speech.audio) { if (speakingKey == item.key) speakingKey = null }
+            } catch (e: ApiException) {
+                if (speakingKey == item.key) speakingKey = null
+                voiceHint = "Seslendirilemedi: ${e.message}"
+            }
+        }
+    }
+
+    fun stopSpeaking() {
+        player.stop()
+        speakingKey = null
+    }
+
+    private fun replace(key: Long, change: (ChatItem) -> ChatItem) {
+        val i = items.indexOfFirst { it.key == key }
+        if (i >= 0) items[i] = change(items[i])
+    }
+
+    override fun onCleared() {
+        recorder.stop()
+        player.stop()
     }
 
     fun pair(code: String) {

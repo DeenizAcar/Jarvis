@@ -34,7 +34,12 @@ data class ChatResponse(
     val source: String,
     val intent: String? = null,
     val error: String? = null,
+    /** Sesli komutta Whisper'ın duyduğu metin. */
+    val heard: String? = null,
 )
+
+/** Seslendirilmiş cevap; engine: "elevenlabs" | "edge". */
+class Speech(val audio: ByteArray, val engine: String?)
 
 @Serializable
 data class MessageDto(val id: Long, val role: String, val text: String, val source: String? = null)
@@ -200,9 +205,26 @@ class JarvisApi(private val settings: Settings) {
         return if (serializer == null) Unit as T else json.decodeFromString(serializer, bytes.decodeToString())
     }
 
-    private suspend fun send(path: String, body: String?, auth: Boolean): ByteArray = withContext(Dispatchers.IO) {
+    // ── Ses (Aşama 3) ──
+    /** Kaydedilen sesi gönderir; PC yazıya çevirip komutu çalıştırır. */
+    suspend fun voice(audio: java.io.File): ChatResponse {
+        val body = withContext(Dispatchers.IO) { audio.readBytes() }.toRequestBody("audio/mp4".toMediaType())
+        return json.decodeFromString(ChatResponse.serializer(), raw("/api/voice", body, true).first.decodeToString())
+    }
+
+    /** Bir cevabın sesli hali (mp3). */
+    suspend fun tts(messageId: Long): Speech {
+        val (bytes, engine) = raw("/api/tts/$messageId", null, true)
+        return Speech(bytes, engine)
+    }
+
+    private suspend fun send(path: String, body: String?, auth: Boolean): ByteArray =
+        raw(path, body?.toRequestBody(jsonType), auth).first
+
+    /** Cevap gövdesi + X-Jarvis-TTS başlığı. */
+    private suspend fun raw(path: String, body: okhttp3.RequestBody?, auth: Boolean): Pair<ByteArray, String?> = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(settings.serverUrl + path)
-        if (body != null) request.post(body.toRequestBody(jsonType))
+        if (body != null) request.post(body)
         if (auth) {
             val token = settings.token ?: throw ApiException("Önce Ayarlar'dan PC ile eşleştir.", 401)
             request.header("Authorization", "Bearer $token")
@@ -217,7 +239,7 @@ class JarvisApi(private val settings: Settings) {
             if (!it.isSuccessful) {
                 throw ApiException(detail(bytes.decodeToString()) ?: "Hata: HTTP ${it.code}", it.code)
             }
-            bytes
+            bytes to it.header("X-Jarvis-TTS")
         }
     }
 
