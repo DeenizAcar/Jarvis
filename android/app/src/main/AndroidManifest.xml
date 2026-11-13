@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- PC'yi uyandır (Wake-on-LAN): paketi Wi-Fi ağına bağlamak için ağ listesi okunur -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Bas-konuş: ses sadece butona basılıyken kaydedilir ve PC'ye (Tailscale) gider -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -35,6 +37,17 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- "Güzin acil": izlenen kişiden WhatsApp bildirimi → PC'ye sadece gönderen adı -->
+        <service
+            android:name=".push.MessageWatcher"
+            android:exported="true"
+            android:label="Jarvis: önemli mesajlar"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
 

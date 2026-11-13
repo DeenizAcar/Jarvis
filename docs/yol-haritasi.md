@@ -47,9 +47,9 @@ derse ayrıca açıklama beklemeden sıradaki ⏳ adıma başla; bitince bu list
 | # | Adım | Durum |
 |---|---|---|
 | 1 | Yönlendirici zenginleştirme + Claude selamı + günaydın + ders ders ödev + takma adlar + günaydın müziği | ✅ 13 Kas (APK 0.4.1) |
-| 2 | **Aşama 5 = PC kontrolü:** PC güç (uyut/kapat/kilitle + WoL ayarları, BIOS'a Deniz bakar) + Spotify + "YouTube <arama>" + modlar + Control Center profilleri (aşağıda "PC kontrolü"). Sonunda vakit kalırsa **bakım:** veritabanının günlük yedeği, IEULearn/OBS kontrolü üst üste başarısız olursa tek bildirim. | ⏳ |
+| 2 | **Aşama 5 = PC kontrolü** (14 Kas gecesi bitti + commit, bakım dahil; telefonla yapılacak testler ve ışığı artırma hatası `docs/test-listesi.md`'de): PC güç (uyut/kapat/kilitle + WoL ayarları, BIOS'a Deniz bakar) + Spotify + "YouTube <arama>" + modlar + Control Center profilleri (aşağıda "PC kontrolü"). Sonunda vakit kalırsa **bakım:** veritabanının günlük yedeği, IEULearn/OBS kontrolü üst üste başarısız olursa tek bildirim. | ✅ 14 Kas (kalan testler listede) |
 | 3 | **V1 istatistik:** 2 YouTube kanalı (Data API, OAuth; Deniz Google Cloud projesinde izin verir) + 2 TikTok hesabı (Studio, kalıcı tarayıcı profili; Deniz bir kez giriş yapar). Sabah özetinde hesap başına satır. | ⏳ |
-| 4 | **V2 yorum/oy + V3 konu önerisi** → masaüstü dosyası → telefondan/HUD'dan onay. | ⏳ |
+| 4 | **V2 yorum/oy + V3 konu önerisi** → masaüstü dosyası → telefondan/HUD'dan onay. V3'ün aday toplama kısmı yapıldı (14 Kas, `topics.py`, "neden konuları"); onay akışı ve hikâye oyları kaldı. | ⏳ |
 | 5 | **V4 üretim** (SecimliTiktok'ta kısıtlı `claude -p`, Sonnet). | ⏳ |
 | 6 | **V5 otomatik paylaşım** (15 dk iptal bildirimi + ilk yorum). → **1.0** | ⏳ |
 | 7 | **1.0 kapanışı:** tanışma soru-cevabı (günlük düzen, alışkanlıklar, hedefler) → 2.0 planı ("Hey Jarvis", diyet/spor programı + soru-cevaptan çıkanlar); Aşama 8 (offline/röle) 2.0'a mı kalsın kararı. | ⏳ |
@@ -150,6 +150,21 @@ Markdown, Türkçe, olabildiğince somut olsun. Bu sohbette gerçekte nasıl ça
    Claude aboneliği var).
 9. Bu sohbetteki bilgilerle cevaplayamadığın, bana sorulması gereken noktalar (ayrı liste).
 ```
+
+## Güzin modları (14 Kas, Deniz'in isteği; Aşama 5'in devamı)
+- **"Güzin film":** açık değilse Discord yan monitörde, Chrome ana monitörde açılır; SmartThings ile oda
+  ışığı %10; Discord ve Chrome dışında gereksiz uygulamalar kapanır.
+- **"Güzin oyun":** açık değilse Discord yan monitörde, Steam ana monitörde açılır; oda ışığı %100.
+- **"Güzin acil":** telefonda Güzin'den (WhatsApp) mesaj gelince Jarvis sormadan "Güzin yazdı" der;
+  2 dk içinde WhatsApp açılmazsa PC'de Chrome'da WhatsApp Web'i kendisi açar.
+- Teknik: pencere yerleştirme `pc.py`'de hazır. Işık: SmartThings API (kişisel token kısa ömürlü olabilir,
+  kurulumda kontrol et) ya da SmartThings Windows uygulamasının UI otomasyonu (Control Center gibi).
+  "Güzin yazdı": Android `NotificationListenerService` (özel izin), sadece gönderen adı okunur, mesaj içeriği
+  okunmaz/kaydedilmez. Uygulama kapatma: zorla öldürme değil, nazik kapatma (kaydedilmemiş iş sorulur).
+- **14 Kas gecesi yazıldı** (Deniz cevap vermeden, varsayılanlarla; değiştirilebilir): açıksa da monitöre taşır;
+  kapatma = belirli liste, nazik (Spotify ve Chrome/Discord kapanmaz); "Güzin yazdı" PC açık ve kilitsizse PC'de,
+  değilse telefonda; Güzin acil varsayılan AÇIK, sesle kapatılır; telefonda bildirime bakmak = WhatsApp Web
+  açılmaz; PC uyandırılmaz; WhatsApp'taki ad "Güzin" varsayıldı (`[watch] names`).
 
 ## 2.0: birlikte planlanacak
 Seçilenler (13 Kasım):

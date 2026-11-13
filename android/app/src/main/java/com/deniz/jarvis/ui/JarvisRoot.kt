@@ -62,6 +62,7 @@ fun JarvisRoot(vm: MainViewModel) {
             .imePadding()
     ) {
         UpdateBanner(vm)
+        WakeBanner(vm)
         Box(Modifier.weight(1f)) {
             HorizontalPager(
                 state = pager,
@@ -129,6 +130,22 @@ private fun UpdateBanner(vm: MainViewModel) {
             vm.updateProgress?.let {
                 LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
+        }
+    }
+}
+
+/** PC'ye ulaşılamıyorsa (uyuyor/kapalı) üstte "PC'yi uyandır" şeridi (Wake-on-LAN, ev ağında). */
+@Composable
+private fun WakeBanner(vm: MainViewModel) {
+    if (vm.online != false || !vm.canWake) return
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                vm.wakeStatus ?: "PC'ye ulaşılamıyor (uyuyor ya da kapalı).",
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(onClick = { vm.wakePc() }) { Text("PC'yi uyandır") }
         }
     }
 }

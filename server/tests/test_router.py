@@ -1,0 +1,105 @@
+"""Yönlendirici kalıp testi: yan etkili modüller (güç, Spotify, pencereler) sahte; sadece eşleşme ve cevaplar.
+
+    uv run python tests/test_router.py
+"""
+import os, sys, tempfile, types
+
+os.environ["JARVIS_DATA_DIR"] = tempfile.mkdtemp()
+os.environ["JARVIS_NO_SCHEDULER"] = "1"
+sys.stdout.reconfigure(encoding="utf-8")
+
+from jarvis.modules import pc, spotify  # noqa: E402
+from jarvis.router import intents  # noqa: E402
+
+calls = []
+pc.power = lambda a: calls.append(("power", a)) or True
+pc.open_url = lambda u, monitor=None: calls.append(("url", u)) or True
+pc.media_key = lambda n, times=1: calls.append(("key", n, times))
+pc.run_mode_async = lambda n: calls.append(("mode", n))
+from jarvis.modules import topics
+topics.todays = lambda today=None: ["Süt neden kesilir?", "Deniz neden tuzludur?"]
+pc.cancel_shutdown = lambda: calls.append(("cancel",)) or True
+R = spotify.Result
+spotify.configured = lambda: True
+spotify.play = lambda q, where=None, playlist_only=False: calls.append(("play", q, where, playlist_only)) or R(True, f"çal:{q}")
+spotify.pause = lambda: calls.append(("pause",)) or R(True, "dur")
+spotify.resume = lambda where=None: calls.append(("resume",)) or R(True, "devam")
+spotify.skip = lambda previous=False: calls.append(("skip", previous)) or R(True, "geç")
+spotify.volume = lambda percent=None, delta=0: calls.append(("vol", percent, delta)) or R(True, "ses")
+spotify.shuffle = lambda on: calls.append(("shuffle", on)) or R(True, "kar")
+spotify.now_playing = lambda: calls.append(("now",)) or R(True, "np")
+spotify.transfer = lambda w: calls.append(("transfer", w)) or R(True, "akt")
+
+CASES = [
+    # (metin, beklenen niyet (None = Claude), beklenen çağrı ya da None)
+    ("Bilgisayarı kilitle", "pc_guc", ("power", "kilitle")),
+    ("PC'yi uyut.", "pc_guc", ("power", "uyut")),
+    ("Jarvis, bilgisayarı kapat", "pc_guc_onay", None),
+    ("Evet", "pc_guc", ("power", "kapat")),
+    ("evet", None, None),  # bekleyen yok → Claude
+    ("bilgisayarı yeniden başlat", "pc_guc_onay", None),
+    ("hayır", "pc_guc", None),
+    ("iptal", "pc_guc", ("cancel",)),
+    ("PC'yi aç", "pc_guc", None),
+    ("Bilgisayarı kilitli", "pc_guc", ("power", "kilitle")),
+    ("Seri Uyut", "pc_guc", ("power", "uyut")),
+    ("pisiyi uyut", "pc_guc", ("power", "uyut")),
+    ("uyut", "pc_guc", ("power", "uyut")),
+    ("bilgisayarı uyutur musun", "pc_guc", ("power", "uyut")),
+    ("bilgisayarı kilitler misin", "pc_guc", ("power", "kilitle")),
+    ("PC yi kapatır mısın", "pc_guc_onay", None),
+    ("hayır", "pc_guc", None),
+    ("kapat", None, None),
+    ("kilitli", "pc_guc", ("power", "kilitle")),
+    ("YouTube Dost Kayaoğlu", "youtube", ("url", "https://www.youtube.com/results?search_query=dost+kayao%C4%9Flu")),
+    ("YouTube'da lofi müzik aç", "youtube", ("url", "https://www.youtube.com/results?search_query=lofi+m%C3%BCzik")),
+    ("YouTube'u aç", "youtube", ("url", "https://www.youtube.com")),
+    ("YouTube için başlık öner", None, None),
+    ("YouTube videom kaç izlendi", None, None),
+    ("Chill listemi PC'de çal", "muzik", ("play", "chill", "pc", True)),
+    ("spor listesini telefonda aç", "muzik", ("play", "spor", "telefon", True)),
+    ("Tarkan çal", "muzik", ("play", "tarkan", None, False)),
+    ("Spotify'da Duman telefonda çal", "muzik", ("play", "duman", "telefon", False)),
+    ("müzik çal", "muzik", ("resume",)),
+    ("Müziği durdur", "muzik", ("pause",)),
+    ("müziğe devam et", "muzik", ("resume",)),
+    ("sonraki şarkı", "muzik", ("skip", False)),
+    ("şarkıyı geç", "muzik", ("skip", False)),
+    ("önceki şarkıya dön", "muzik", ("skip", True)),
+    ("sesi yüzde 40 yap", "muzik", ("vol", 40, 0)),
+    ("sesi kıs", "muzik", ("vol", None, -10)),
+    ("müziğin sesini aç", "muzik", ("vol", None, 10)),
+    ("karıştırmayı kapat", "muzik", ("shuffle", False)),
+    ("ne çalıyor", "muzik", ("now",)),
+    ("müziği telefona al", "muzik", ("transfer", "telefon")),
+    ("oyun modu", "mod", ("mode", "oyun")),
+    ("Oyun modunu aç", "mod", ("mode", "oyun")),
+    ("uçak modu", None, None),
+    ("neden konuları", "konu", None),
+    ("yeni konular neler", "konu", None),
+    ("neden için konu öner", "konu", None),
+    ("neden konuşmuyorsun", None, None),
+    ("güzin film", "mod", ("mode", "guzin_film")),
+    ("Güzin oyun modu", "mod", ("mode", "guzin_oyun")),
+    ("güzin film modunu aç", "mod", ("mode", "guzin_film")),
+    ("güzin acil modu", "guzin_acil", None),
+    ("iyi geceler", "iyi_geceler", ("mode", "iyi_geceler")),
+    # eskiler bozulmadı mı
+    ("saat kaç", "saat", None),
+    ("ödevlerimi aç", "odev_ac", None),
+    ("selam", "selam", None),
+    ("bana bir şiir yaz", None, None),
+    ("bu hafta ne var", "takvim", None),
+    ("arkadaşım beni çaldırdı ne yapayım", None, None),
+    ("piyano çalmayı nasıl öğrenirim", None, None),
+]
+bad = 0
+for text, intent, call in CASES:
+    calls.clear()
+    r = intents.route(text)
+    got = r.intent if r else None
+    ok = got == intent and (call is None or call in calls)
+    bad += not ok
+    print("OK  " if ok else "FAIL", repr(text), "→", got, calls if not ok else "", "|", r.speak[:70] if r else "")
+print("\nHATALI:", bad)
+sys.exit(1 if bad else 0)

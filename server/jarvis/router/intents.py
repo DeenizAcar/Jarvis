@@ -71,11 +71,19 @@ def _help(_: str) -> RouterReply:
         "- \"bugün ne var\", \"yarın ne var\", \"bu hafta ne var\", \"cuma ne var\"\n"
         "- \"sabah özeti\" / \"günün özeti\"\n"
         "- \"saat kaç\", \"bugün ayın kaçı\"\n"
-        "- \"yeni konu\": sohbeti sıfırlar\n\n"
-        "Yakında: Spotify ve PC güç kontrolü (Aşama 5), YouTube (6), TikTok (7)."
+        "- \"yeni konu\": sohbeti sıfırlar\n"
+        "- PC: \"bilgisayarı kilitle / uyut / kapat / yeniden başlat\" (kapatmada onay sorar, \"iptal\" durdurur)\n"
+        "- \"YouTube <arama>\": PC'de YouTube'da arar\n"
+        "- Spotify (PC'de): \"omagad listemi çal\", \"<sanatçı ya da şarkı> çal\", \"müziği durdur\", \"sonraki şarkı\", "
+        "\"sesi yüzde 40 yap\", \"ne çalıyor\"\n"
+        "- Modlar: \"oyun modu\", \"iyi geceler\" (sessiz profil), \"günaydın\", \"güzin film\", \"güzin oyun\"\n"
+        "- \"güzin acil modu\" / \"güzin acil kapat\": Güzin yazınca haber veririm\n"
+        "- \"neden konuları\": Neden? serisi için konu adayları\n\n"
+        "Yakında: YouTube ve TikTok istatistikleri."
     )
     return _say("yardim", "Ödevlerini, notlarını, devamsızlığını ve takvimini söyleyebilirim, günün özetini "
-                          "verebilirim; geri kalan her şeyi de sorabilirsin.", display)
+                          "verebilirim, bilgisayarı ve Spotify'ı yönetebilirim; geri kalan her şeyi de sorabilirsin.",
+                display)
 
 
 # Sayının okunuşuna göre bulunma eki: 2'de, 3'te, 4'te, 5'te, 6'da, 7'de, 8'de
@@ -266,6 +274,9 @@ def _ozet(t: str) -> RouterReply:
 
     # "günaydın …" selamla başlar (saate göre), "günün özeti" doğrudan içeriğe girer
     if t.startswith("günaydın"):  # "gunaydin": istemciler arkada müzik çalar
+        from jarvis.modules import pc
+
+        pc.run_mode_async("gunaydin")  # Control Center → Entertainment
         return _say("gunaydin", *briefing.build("morning"))
     return _say("ozet", *briefing.build("ask"))
 
@@ -283,7 +294,9 @@ def _tesekkur(_: str) -> RouterReply:
 
 def _iyi_geceler(_: str) -> RouterReply:
     from jarvis.modules import calendar as cal
+    from jarvis.modules import pc
 
+    pc.run_mode_async("iyi_geceler")  # Control Center → Quiet (gece PC AFK kalıyor)
     tomorrow = datetime.now().date() + timedelta(days=1)
     evs = [e for e in cal.events_on(tomorrow) if not e.all_day]
     if evs:
@@ -293,9 +306,213 @@ def _iyi_geceler(_: str) -> RouterReply:
     return _say("iyi_geceler", "İyi geceler Deniz.")
 
 
+# ── PC kontrolü (Aşama 5): güç, YouTube, Spotify, modlar ────────────────────
+_GUC_SORU = {"kilitle": "Bilgisayarı kilitleyeyim mi?", "uyut": "Bilgisayarı uyutayım mı?",
+             "kapat": "Bilgisayarı kapatayım mı?", "yeniden_baslat": "Bilgisayarı yeniden başlatayım mı?"}
+# Whisper "PC'yi"yi "pisiyi", "seri", "pc yi" diye; "kilitle"yi "kilitli" diye duyabiliyor (13 Kas log'u).
+_PC_ADI = r"(pc ?yi|pc|pisi ?yi|pisi|seri|bilgisayar(ı|ımı|i)?|laptop(u|umu)?|ekranı)"
+_PC_GUC = re.compile(
+    rf"^({_PC_ADI} )?(?P<a>kilitle|kilitli|kilitler misin|kilitle(yebilir misin)?)$"
+    rf"|^({_PC_ADI} )?(?P<b>uyut|uyutur musun|uyku moduna al|uykuya al|uyusun)$"
+    rf"|^{_PC_ADI} (?P<c>kapat|kapatır mısın|kapansın|yeniden başlat|yeniden başlatır mısın|aç)$")
+
+
+def _do_power(action: str) -> RouterReply:
+    from jarvis.config import load_config
+    from jarvis.modules import pc
+
+    if not pc.power(action):
+        return _say("pc_guc", "Bunu yapamadım, Windows izin vermedi.")
+    secs = load_config().pc.shutdown_delay_seconds
+    text = {"kilitle": "Bilgisayarı kilitliyorum.",
+            "uyut": "Bilgisayarı uyutuyorum.",
+            "kapat": f"Bilgisayar {secs} saniye sonra kapanacak. Vazgeçersen iptal de.",
+            "yeniden_baslat": f"Bilgisayar {secs} saniye sonra yeniden başlayacak. Vazgeçersen iptal de."}[action]
+    return _say("pc_guc", text)
+
+
+def _pc_guc(t: str) -> RouterReply:
+    from jarvis.config import load_config
+    from jarvis.modules import pc
+
+    m = _PC_GUC.match(t)
+    if m.group("a"):
+        action = "kilitle"
+    elif m.group("b"):
+        action = "uyut"
+    elif m.group("c") == "aç":  # bu cevap geldiyse PC zaten açık; kapalıyken telefon "PC'yi uyandır" düğmesini kullanır
+        return _say("pc_guc", "Bilgisayar zaten açık.")
+    else:
+        action = "yeniden_baslat" if m.group("c").startswith("yeniden") else "kapat"
+    if action in load_config().pc.confirm:
+        pc.set_pending(action)
+        return _say("pc_guc_onay", _GUC_SORU[action] + " Emin misin?")
+    return _do_power(action)
+
+
+def _onay(_: str) -> RouterReply | None:
+    from jarvis.modules import pc
+
+    action = pc.take_pending()
+    return _do_power(action) if action else None  # bekleyen iş yoksa "evet" Claude'a gider
+
+
+def _iptal(_: str) -> RouterReply | None:
+    from jarvis.modules import pc
+
+    if pc.take_pending():
+        return _say("pc_guc", "Tamam, vazgeçtim.")
+    if pc.cancel_shutdown():
+        return _say("pc_guc", "Kapatmayı iptal ettim.")
+    return None
+
+
+# "YouTube için başlık öner", "YouTube videom kaç izlendi" gibi cümleler arama değildir.
+_YT_DEGIL = re.compile(r"\b(için|öner\w*|yaz\w*|nasıl|neden|niye|kaç|videom\w*|videolarım\w*|kanalım\w*|"
+                       r"istatistik\w*|yorum\w*|başlık\w*|açıklama\w*|yükle\w*|izlen\w*|abone\w*|hakkında)\b")
+_YOUTUBE = re.compile(r"^youtube(da|dan|de|a|u|yu)?( (?P<q>.+?))??( (ara|arat|aç|bul|izle|oynat))?$"
+                      r"|^(?P<q2>.+) youtubeda (ara|arat|aç|bul|izle)$")
+
+
+def _youtube(t: str) -> RouterReply | None:
+    from jarvis.modules import pc
+
+    m = _YOUTUBE.match(t)
+    q = (m.group("q") or m.group("q2") or "").strip()
+    if not q:
+        ok = pc.open_url("https://www.youtube.com")
+        return _say("youtube", "YouTube'u açtım." if ok else "YouTube'u açamadım.")
+    if _YT_DEGIL.search(q) or len(q.split()) > 8:
+        return None
+    ok = pc.youtube_search(q)
+    return _say("youtube", f"YouTube'da {q} aramasını açtım." if ok else "YouTube'u açamadım.")
+
+
+_NEREDE = r"(?: (?P<where>pcde|pc de|bilgisayarda|telefonda|telefonumda))?"
+_SPOTIFY_YOK = "Spotify henüz bağlı değil. Bağlama adımları kurulum belgesinde."
+
+
+def _where(m: re.Match) -> str | None:
+    w = m.groupdict().get("where")
+    return None if not w else ("telefon" if w.startswith("telefon") else "pc")
+
+
+def _music(kind: str) -> Callable[[str], RouterReply | None]:
+    """Spotify komutları. API bağlı değilse temel tuşlar klavyenin medya tuşlarıyla yapılır."""
+    def handler(t: str) -> RouterReply | None:
+        from jarvis.modules import pc, spotify
+
+        m = _MUSIC[kind].match(t)
+        api = spotify.configured()
+        if kind in ("liste", "cal"):
+            q = m.group("q").strip()
+            if kind == "cal" and (len(q.split()) > 6 or q in ("müzik", "şarkı", "bir şeyler", "bir şey")):
+                return _music("devam")(t) if len(q.split()) <= 2 else None
+            if not api:
+                return _say("muzik", _SPOTIFY_YOK)
+            r = spotify.play(q, _where(m), playlist_only=kind == "liste")
+        elif kind == "aktar":
+            if not api:
+                return _say("muzik", _SPOTIFY_YOK)
+            r = spotify.transfer("telefon" if m.group("to").startswith("telefon") else "pc")
+        elif kind == "ne":
+            if not api:
+                return _say("muzik", _SPOTIFY_YOK)
+            r = spotify.now_playing()
+        elif kind == "karistir":
+            if not api:
+                return _say("muzik", _SPOTIFY_YOK)
+            r = spotify.shuffle(m.groupdict().get("s") != "kapat")
+        elif kind == "ses":
+            n, up = m.group("n"), (m.group("dir") or "") in ("aç", "yükselt", "artır")
+            if api:
+                r = spotify.volume(int(n)) if n else spotify.volume(delta=10 if up else -10)
+            elif n:
+                return _say("muzik", _SPOTIFY_YOK)
+            else:  # sistem sesi: her basış 2 birim
+                pc.media_key("volume_up" if up else "volume_down", 5)
+                return _say("muzik", "Sesi açtım." if up else "Sesi kıstım.")
+        else:  # durdur | devam | sonraki | onceki
+            if not api:
+                pc.media_key({"durdur": "play_pause", "devam": "play_pause", "sonraki": "next",
+                              "onceki": "previous"}[kind])
+                return _say("muzik", "Tamam.")
+            r = {"durdur": spotify.pause, "devam": spotify.resume, "sonraki": spotify.skip,
+                 "onceki": lambda: spotify.skip(previous=True)}[kind]()
+        return _say("muzik", r.text)
+    return handler
+
+
+_MUSIC: dict[str, re.Pattern] = {
+    "liste": re.compile(rf"^(spotifyda |spotifydan )?(?P<q>.+?) (çalma )?liste(mi|sini|si|m|yi){_NEREDE} (çal|aç|başlat)$"),
+    "durdur": re.compile(r"^(müziği|şarkıyı|spotifyı|çalmayı) (durdur|duraklat|kapat|kes)$|^duraklat$"),
+    "devam": re.compile(r"^(müziği|şarkıyı|spotifyı) (aç|başlat|devam ettir|oynat)$|^müziğe devam( et)?$"
+                        r"|^(müzik|şarkı|bir şeyler) (aç|çal)$"),
+    "sonraki": re.compile(r"^(sonraki|sıradaki) (şarkı|parça)(ya geç|yı aç)?$|^(şarkıyı|parçayı|bunu) (geç|değiştir|atla)$"),
+    "onceki": re.compile(r"^(bir )?önceki (şarkı|parça)(ya (dön|geç)|yı aç)?$"),
+    "ses": re.compile(r"^(müziğin |spotifyın )?sesi(ni)? (yüzde )?(?P<n>\d{1,3})( yap| olsun)?$"
+                      r"|^(müziğin |spotifyın )?sesi(ni)? (?P<dir>aç|yükselt|artır|kıs|azalt|düşür)$"),
+    "karistir": re.compile(r"^karıştır(mayı)?( (?P<s>aç|kapat))?$|^karışık çal$"),
+    "ne": re.compile(r"^(şu an |şimdi )?(ne|hangi şarkı|hangi parça) çalıyor$|^(bu|çalan) şarkı(nın adı)? ne$"),
+    "aktar": re.compile(r"^(müziği|şarkıyı|spotifyı) (?P<to>pcye|bilgisayara|telefona|telefonuma) (al|aktar|geçir|ver)$"),
+    "cal": re.compile(rf"^(spotifyda |spotifydan )?(?P<q>.+?){_NEREDE} çal$"),
+}
+
+_ACIL = re.compile(r"^güzin acil( modu(nu)?)?( (?P<s>aç|başlat|açık|kapat|kapalı|durdur))?$")
+
+
+def _acil(t: str) -> RouterReply:
+    from jarvis.modules import watch
+
+    s = _ACIL.match(t).group("s") or "aç"
+    on = s not in ("kapat", "kapalı", "durdur")
+    watch.set_enabled(on)
+    return _say("guzin_acil", "Güzin acil açık: Güzin yazınca haber vereceğim." if on
+                else "Güzin acil kapalı.")
+
+
+_KONU = re.compile(r"^(neden (konuları|için konu(lar)?( öner)?|serisi(ne|nin)? (konu|konuları)( öner)?)"
+                   r"|yeni (video )?konular(ı)?( neler)?|konu önerileri(ni)?( (söyle|oku|ver))?)$")
+
+
+def _konu(_: str) -> RouterReply:
+    from jarvis.modules import topics
+
+    qs = topics.todays()
+    if not qs:
+        return _say("konu", "Şu an konu önerisi bulamadım.")
+    top = qs[:5]
+    speak = "Neden serisi için ilk beş aday: " + " ".join(f"{i}, {q}" for i, q in enumerate(top, 1)) + \
+            " Tam liste masaüstünde, Jarvis klasöründe."
+    display = "**Neden? konu adayları**\n" + "\n".join(f"{i}. {q}" for i, q in enumerate(qs[:15], 1)) + \
+              "\n\n_Tam liste: Masaüstü\\Jarvis\\konular-<tarih>.md_"
+    return _say("konu", speak, display)
+
+
+_MOD = re.compile(r"^(?P<m>[a-zçğıöşü ]+?) modu(nu|na)?( aç| başlat| geç| al)?$"
+                  r"|^(?P<m2>güzin (film|oyun|dizi))( aç| başlat| zamanı)?$")
+_ASCII = str.maketrans("çğıöşü", "cgiosu")
+
+
+def _mod(t: str) -> RouterReply | None:
+    from jarvis.modules import pc
+
+    m = _MOD.match(t)
+    name = (m.group("m") or m.group("m2")).strip().replace(" ", "_")
+    modes = pc.modes()
+    if name not in modes:
+        name = name.translate(_ASCII)  # "güzin_film" → "guzin_film"
+    mode = modes.get(name)
+    if not mode:
+        return None
+    pc.run_mode_async(name)
+    return _say("mod", mode.get("say") or f"{name.replace('_', ' ').capitalize()} modu açılıyor.")
+
+
 # (isim, kalıp, işleyici). Sıra önemli: ilk eşleşen kazanır. Kalıplar normalize edilmiş
-# metne uygulanır (küçük harf, kesme işareti ve noktalama yok).
-INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply]]] = [
+# metne uygulanır (küçük harf, kesme işareti ve noktalama yok). İşleyici None dönerse
+# sıradaki kalıplara (en sonda Claude'a) geçilir.
+INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("yeni_konu", re.compile(r"^(yeni (konu|sohbet)|konuyu değiştir(elim)?|baştan başla(yalım)?)$"), _reset),
     ("saat", re.compile(r"^(saat kaç|saat ne|saati söyle)( oldu)?$"), _time),
     ("tarih", re.compile(r"^(bugün )?(ayın kaçı|günlerden ne|tarih ne|bugünün tarihi|hangi gündeyiz)$"), _date),
@@ -316,10 +533,14 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply]]] = [
                          r"( ?(nasılsın|naber|ne haber|iyi misin))?$"), _selam),
     ("tesekkur", re.compile(r"^(çok )?(teşekkürler|teşekkür ederim|sağ ol|sağol|eyvallah)( jarvis)?$"), _tesekkur),
     ("iyi_geceler", re.compile(r"^iyi geceler$"), _iyi_geceler),
-    ("spotify", re.compile(r"\b(spotify|listemi çal|şarkıyı (geç|değiştir)|sonraki şarkı|müziği (durdur|aç|kapat)|ne çalıyor)\b"),
-     _soon("Spotify kontrolü", 5)),
-    ("pc_guc", re.compile(r"\b(pcyi|bilgisayarı) (kapat|uyut|kilitle|aç|yeniden başlat)\b"),
-     _soon("PC güç kontrolü", 5)),
+    ("pc_guc", _PC_GUC, _pc_guc),
+    ("onay", re.compile(r"^(evet|evet eminim|eminim|onayla|onaylıyorum|evet (kapat|uyut|kilitle|yap|başlat))$"), _onay),
+    ("iptal", re.compile(r"^(hayır|iptal|iptal et|vazgeç|vazgeçtim|boş ?ver|kapatma|kapatmayı iptal et)$"), _iptal),
+    ("guzin_acil", _ACIL, _acil),
+    ("konu", _KONU, _konu),
+    ("mod", _MOD, _mod),
+    ("youtube", _YOUTUBE, _youtube),
+    *[(f"muzik_{k}", p, _music(k)) for k, p in _MUSIC.items()],
 ]
 
 
@@ -332,5 +553,7 @@ def route(text: str) -> RouterReply | None:
         return _say("ping", "Buradayım Deniz.") if normalize(text) else _say("bos", "Bir şey yazmadın.")
     for _name, pattern, handler in INTENTS:
         if pattern.search(t):
-            return handler(t)
+            reply = handler(t)
+            if reply is not None:
+                return reply
     return None

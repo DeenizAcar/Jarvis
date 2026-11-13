@@ -31,6 +31,20 @@ class Settings(context: Context) {
         get() = prefs.getLong("last_calendar_sync", 0L)
         set(value) = prefs.edit { putLong("last_calendar_sync", value) }
 
+    /** PC'nin Ethernet MAC'i ve ev ağının yayın adresi (PC açıkken /api/status'tan; gizli değil). */
+    var wolMac: String?
+        get() = prefs.getString("wol_mac", null)
+        set(value) = prefs.edit { putString("wol_mac", value) }
+
+    var wolBroadcast: String?
+        get() = prefs.getString("wol_broadcast", null)
+        set(value) = prefs.edit { putString("wol_broadcast", value) }
+
+    /** "Güzin acil": WhatsApp'ta izlenen adlar (PC'den, /api/status → watch). */
+    var watchNames: Set<String>
+        get() = prefs.getStringSet("watch_names", null) ?: setOf("Güzin")
+        set(value) = prefs.edit { putStringSet("watch_names", value) }
+
     val deviceName: String
         get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 }

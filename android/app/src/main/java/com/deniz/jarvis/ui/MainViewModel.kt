@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.deniz.jarvis.BuildConfig
 import com.deniz.jarvis.data.ApkInfo
 import com.deniz.jarvis.data.PanelDto
+import com.deniz.jarvis.data.WakeOnLan
 import com.deniz.jarvis.update.Updater
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +65,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             while (isActive) {
+                val was = online
                 online = api.health()
+                if (online == true && was != true) {
+                    wakeStatus = null
+                    learnWol()
+                }
                 delay(if (online == true) 15_000 else 5_000)
             }
         }
@@ -293,6 +299,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         settings.serverUrl = url
         serverUrl = settings.serverUrl
         online = null
+    }
+
+    // ── PC'yi uyandır (Aşama 5, Wake-on-LAN) ──
+    var canWake by mutableStateOf(settings.wolMac != null)
+        private set
+    var wakeStatus by mutableStateOf<String?>(null)
+        private set
+    val watchNames: String
+        get() = settings.watchNames.joinToString(", ")
+
+    /** PC açıkken ağ kartı adresini öğren: PC uyuyunca lazım olacak. */
+    private suspend fun learnWol() {
+        if (!paired) return
+        val status = runCatching { api.status() }.getOrNull() ?: return
+        status.watch?.let { settings.watchNames = it.toSet() }
+        val wol = status.wol ?: return
+        settings.wolMac = wol.mac
+        settings.wolBroadcast = wol.broadcast
+        canWake = true
+    }
+
+    fun wakePc() {
+        val mac = settings.wolMac ?: return
+        viewModelScope.launch {
+            wakeStatus = "Uyandırma paketi gönderiliyor…"
+            val error = WakeOnLan.send(getApplication(), mac, settings.wolBroadcast ?: "255.255.255.255")
+            wakeStatus = error ?: "Paket gönderildi. PC 10–30 saniyede açılır."
+        }
     }
 
     // ── Panel ve OBS güvenlik kodu (Aşama 2) ──

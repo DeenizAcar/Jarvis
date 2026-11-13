@@ -1,0 +1,95 @@
+"""Bakım + Güzin acil testi (ağ, ses ve bildirim sahte; geçici veri klasörü).
+
+    uv run python tests/test_maintenance.py
+"""
+import os
+import sys
+import tempfile
+import time
+from datetime import date, timedelta
+
+os.environ["JARVIS_DATA_DIR"] = tempfile.mkdtemp()
+os.environ["JARVIS_NO_SCHEDULER"] = "1"
+sys.stdout.reconfigure(encoding="utf-8")
+
+from jarvis import config  # noqa: E402
+from jarvis.storage import backup  # noqa: E402
+from jarvis.storage.db import kv_get, kv_set  # noqa: E402
+
+bad = 0
+
+
+def check(name, cond):
+    global bad
+    bad += not cond
+    print("OK  " if cond else "FAIL", name)
+
+
+# ── Yedek ──
+kv_set("x", "1")  # veritabanı oluşsun
+d0 = date(2026, 11, 1)
+for i in range(9):
+    backup.backup_if_needed(d0 + timedelta(days=i))
+files = sorted(p.name for p in backup.backup_dir().glob("jarvis-*.db"))
+check("yedek: en fazla 7 dosya", len(files) == backup.KEEP)
+check("yedek: en yenisi duruyor", files[-1] == "jarvis-2026-11-09.db")
+check("yedek: aynı gün ikinci kez alınmaz", backup.backup_if_needed(d0 + timedelta(days=8)) is None)
+
+# ── Okul kontrolü üst üste başarısız → tek bildirim ──
+from jarvis.modules import school  # noqa: E402
+from jarvis.notify import fcm  # noqa: E402
+
+sent = []
+fcm.send = lambda title, body, channel="sistem", data=None: sent.append(title)
+
+
+def boom():
+    raise school.learn_mod.LearnError("bağlantı yok")
+
+
+for _ in range(5):
+    school.checked("learn", boom)
+check("3 hatadan sonra tek bildirim", sent == ["IEULearn kontrol edilemiyor"])
+school.checked("learn", lambda: None)
+check("düzelince 'yine çalışıyor'", sent[-1] == "IEULearn yine çalışıyor")
+check("sayaç sıfırlandı", '"count": 0' in (kv_get("check_fail_learn") or ""))
+sent.clear()
+school.checked("learn", boom)
+school.checked("learn", lambda: None)
+check("tek hata bildirimsiz düzelir", sent == [])
+
+# ── Güzin acil ──
+from jarvis.modules import pc, watch  # noqa: E402
+
+cfg = config.load_config()
+cfg.watch.open_after_seconds = 1
+cfg.watch.names = ["Güzin"]
+watch.load_config = lambda *a, **k: cfg
+opened, spoken = [], []
+pc.open_url = lambda u, monitor=None: opened.append(u) or True
+pc.windows_of = lambda exes: []
+watch.speak_on_pc = lambda t: spoken.append(t) or True
+watch.session_unlocked = lambda: True
+watch.set_enabled(True)
+
+check("başkası duyurulmaz", not watch.incoming("Ahmet")["alert"])
+r = watch.incoming("GÜZİN")
+check("Güzin → PC'de duyuru", r["alert"] and r["spoken_on"] == "pc" and spoken == ["Güzin yazdı."])
+check("5 dk içinde tekrar duyurulmaz", not watch.incoming("Güzin")["alert"])
+time.sleep(1.5)
+check("bakılmazsa WhatsApp Web açılır", opened == [watch.WHATSAPP_WEB])
+watch._last_alert.clear()
+opened.clear()
+watch.incoming("Güzin")
+check("telefonda bakılınca iptal", watch.seen("Güzin"))
+time.sleep(1.5)
+check("iptalden sonra açılmaz", opened == [])
+watch.session_unlocked = lambda: False
+watch._last_alert.clear()
+check("PC kilitliyse telefon söyler", watch.incoming("Güzin")["spoken_on"] == "phone")
+watch.set_enabled(False)
+watch._last_alert.clear()
+check("kapalıyken duyuru yok", not watch.incoming("Güzin")["alert"])
+
+print("\nHATALI:", bad)
+sys.exit(1 if bad else 0)

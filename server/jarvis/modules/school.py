@@ -368,4 +368,41 @@ def _safe(fn) -> None:
         log.exception("%s başarısız", fn.__name__)
 
 
+FAIL_LIMIT = 3  # üst üste bu kadar başarısız kontrol → tek bildirim
+_SITE = {"learn": "IEULearn", "obs": "OBS"}
+
+
+def checked(name: str, fn) -> None:
+    """Zamanlanmış okul kontrolü. Üst üste FAIL_LIMIT kez başarısız olursa telefona BİR kez haber verir;
+    ilk başarılı kontrolde sayaç sıfırlanır ve (bildirim gittiyse) "düzeldi" denir."""
+    key = f"check_fail_{name}"
+    state = _load(key) or {"count": 0, "notified": False}
+    try:
+        fn()
+    except Exception as e:
+        state["count"] += 1
+        state["last_error"] = str(e)[:200]
+        (log.warning if isinstance(e, (ObsError, learn_mod.LearnError)) else log.exception)(
+            "%s kontrolü başarısız (%d. kez): %s", name, state["count"], e)
+        if state["count"] >= FAIL_LIMIT and not state["notified"]:
+            try:
+                from jarvis.notify.fcm import send
+                send(f"{_SITE[name]} kontrol edilemiyor",
+                     f"Üst üste {state['count']} kontrol başarısız oldu. Son hata: {state['last_error'][:120]}",
+                     "sistem")
+                state["notified"] = True
+            except Exception as ne:
+                log.warning("Bildirim gönderilemedi: %s", ne)
+        _store(key, state)
+        return
+    if state["count"]:
+        if state["notified"]:
+            try:
+                from jarvis.notify.fcm import send
+                send(f"{_SITE[name]} yine çalışıyor", "Kontroller tekrar başarılı.", "sistem")
+            except Exception as ne:
+                log.warning("Bildirim gönderilemedi: %s", ne)
+        _store(key, {"count": 0, "notified": False})
+
+
 # Zamanlama: jarvis/scheduler/jobs.py

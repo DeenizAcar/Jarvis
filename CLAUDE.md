@@ -4,6 +4,12 @@ Plan: [brief.md](brief.md). Kurulum ve doğrulamalar: [docs/kurulum.md](docs/kur
 **Hedef senaryo (1.0/2.0) ve sıralama:** [docs/yol-haritasi.md](docs/yol-haritasi.md): planlamayı buna göre yap.
 Deniz'le **Türkçe** konuş.
 
+## Model kuralı (14 Kas, Deniz: yanlışlıkla Fable'la çalışıp limiti bitirdi)
+- Her oturumda **hangi modelle çalıştığını bil** (sistem isteminde yazar) ve ilk cevabında bir satırla söyle.
+- **Fable ise:** prompt gelince HİÇBİR araç çağırmadan dur ve sadece sor: "Fable ile çalışıyorum (pahalı,
+  haftalık payın yarısı). Fable ile devam edeyim mi, yoksa `/model` ile Opus'a mı geçersin?" Deniz açıkça
+  "Fable ile devam" demeden iş yapma. Onay o sohbet için geçerli.
+
 ## Çalışma şekli
 - **"Devam":** Deniz sadece "devam" derse docs/yol-haritasi.md "İş kuyruğu"ndaki sıradaki ⏳ adıma başla
   (her adım yeni sohbette). Adım bitince test için dur; geçince kuyrukta ✅ yap.
@@ -12,8 +18,15 @@ Deniz'le **Türkçe** konuş.
 - Durum: **Aşama 0–3 tamam** (otomatik başlatma, ses hattı, HUD, PC'de konuşma; 13 Kas Deniz'in testinden
   geçti). **Aşama 4 tamam** (takvim + sabah özeti + PC açılış özeti, APK 0.4.0; 13 Kas testten geçti).
   Yönlendirici zenginleştirildi (Claude selamı, günaydın, ders ders ödev, takma adlar, günaydın müziği;
-  APK 0.4.1). Sıradaki: **Aşama 5 = PC kontrolü** (güç + Spotify + YouTube araması + modlar + Control Center
-  profilleri; ayrıntı docs/yol-haritasi.md "PC kontrolü"). Yeni sohbette. GPU: RTX 5060 Laptop 8 GB.
+  APK 0.4.1). **Aşama 5 = PC kontrolü yazıldı** (güç + WoL + Spotify + YouTube araması + modlar + Control
+  Center profilleri, APK 0.5.0). 13 Kas testi: oyun modu + "YouTube …" çalıştı, güç komutları Whisper
+  duyuşları ("Bilgisayarı kilitli", "Seri Uyut") yüzünden tutmuyordu → 14 Kas gecesi düzeltildi + uyku için
+  SeShutdownPrivilege açılıyor. Aynı gece: Spotify API yerine arayüz otomasyonu (Deniz'in kararı),
+  Güzin modları (film/oyun/acil, SmartThings ışık), APK 0.5.1, bakım (yedek + hata bildirimi), Neden? konu
+  adayları. **Aşama 5 commit'lendi (14 Kas).** Telefonla yapılacak testler: `docs/test-listesi.md`.
+  **Sıradaki: kuyruk 3 = V1 istatistik (brief Aşama 6 YouTube).** Önce Deniz'den kanal/hesap adları + Google Cloud
+  projesi (OAuth izni) gerekiyor; sorularla başla.
+  GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
   (`stt.MIN_AVG_LOGPROB`, emin değilse "Tam anlayamadım"). Teşhis için `[voice] debug_keep_audio = true`
@@ -148,6 +161,43 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   (ayrı profil `%LOCALAPPDATA%\Jarvis\hud_profile`: Edge arka planda açıkken bayraklar yok sayılıyor;
   `--autoplay-policy=no-user-gesture-required`; Job'dan `CREATE_BREAKAWAY_FROM_JOB` ile çıkar).
   Test: `scripts\jarvis-servis.ps1 acilis`. `uv run jarvis-school ozet | sabah-ozeti | takvim-iste`.
+
+## PC kontrolü (`jarvis/modules/pc.py`, `spotify.py`, `control_center.py`; Aşama 5)
+- **Güç:** kilitle/uyut ~8 sn gecikmeli (cevap önce okunsun), kapat/yeniden başlat onaylı (`pc_pending` KV,
+  60 sn) + `shutdown /t 30` ("iptal" → `shutdown /a`). Uyku: `SetSuspendState(0,0,0)` (S3; rundll32 yolu hazırda bekletir).
+- **WoL:** kart ayarları açık (S3 + S5). `/api/status` → `wol {mac, broadcast}`; telefon saklar, PC'ye
+  ulaşamayınca "PC'yi uyandır" şeridi (`data/WakeOnLan.kt`, soket Wi-Fi ağına bağlanır; sadece evde).
+  Kapalıdan uyanma için Hızlı Başlatma + BIOS Deniz'de (docs/kurulum.md).
+- **Control Center profili:** API yok, FnKey.exe kodu gizlenmiş (EC'ye doğrudan yazma denenmedi, riskli).
+  `scripts/control-center-profil.ps1` tepsi menüsünü tıklar; menü kendi çizildiği için UIA öğesi yok, satırlar
+  menü yüksekliğine oranla, seçili profil onay işareti pikselinden okunur. Betik **ASCII kalmalı** (PS 5.1
+  BOM'suz UTF-8'i yanlış okur) ve PowerShell değişken adları büyük/küçük harf ayırmaz (`$ICON` = `$icon`).
+  Oturum kilitliyken çalışmaz.
+- **Pencere yerleştirme:** `pc.monitors()` (birincil = "ana", diğeri = "yan"), iş parçacığı DPI farkında
+  yapılır. Tarayıcı monitöre gidecekse `--new-window` ile YENİ pencere açılır (mevcut pencere taşınmaz).
+- **Modlar:** `pc.DEFAULT_MODES` + `config.toml [modes.<ad>]`. "iyi geceler" → Quiet, "günaydın" ve oturum
+  açılışı (`/api/briefing` startup, 25 sn sonra) → Entertainment, "oyun modu".
+- **Spotify:** API YOK (Deniz istemedi). `scripts/spotify-ui.ps1` UIA Invoke ile düğmelere basar ("Çal: <liste>",
+  Çal/Duraklat/Sonraki/Önceki). Kitaplık sanal liste: ekranda olmayan satır ağaçta yok → kitaplık filtre
+  kutusuna ValuePattern ile yazılır. Görülen adlar KV `spotify_known`. Sadece PC'de çalar.
+- **Işık:** `scripts/smartthings-isik.ps1` (SmartThings uygulaması, "Işıklar" özet penceresi, DimmerSlider'a
+  orana göre tıklama + okunan değerle düzeltme; ışık kapalıysa önce ActionButton Invoke). Azaltma ve kapalıdan
+  açma çalışıyor; **artırma (%50 → %100) tıklamayla tutmuyor** → sürükleme gerekebilir, gündüz Deniz'le dene.
+- **Güzin acil** (`modules/watch.py`, Android `push/MessageWatcher.kt` NotificationListenerService): sadece
+  gönderen adı gelir; PC kilitli değilse PC hoparlöründen (`winsound`, TTS mp3 → wav), değilse telefon
+  Android TTS. 2 dk sonra WhatsApp Web (`/api/watch/seen` iptal eder).
+- **PowerShell betikleri:** değişken adları büyük/küçük harf ayırmaz (`$C` = `$c`); iki kez bu yüzden bozuldu.
+- **Testler:** `uv run python tests/test_router.py` (kalıplar, yan etkiler sahte) ve `tests/test_maintenance.py`
+  (yedek, okul hata bildirimi, Güzin acil). Yeni kalıp eklerken test_router'a satır ekle. Ses/ışık gece denenmez.
+- **Bakım:** veritabanı yedeği `data/backups/jarvis-<tarih>.db` (son 7, `storage/backup.py`, 6 saatte bir bakılır);
+  IEULearn/OBS kontrolü üst üste 3 kez başarısızsa tek "sistem" bildirimi, düzelince "yine çalışıyor" (`school.checked`).
+- **Neden? konu adayları** (`modules/topics.py`, V3'ün ilk parçası): YouTube/Google otomatik tamamlama
+  (`suggestqueries`, ücretsiz) + konu tohumları → şarkı/kişisel/sağlık ve yapılmış bölümler (SecimliTiktok
+  `episodes/neden-*.json`) elenir → `Masaüstü\Jarvis\konular-<tarih>.md`. Claude çağrılmaz. Sesle: "neden konuları".
+  Masaüstü OneDrive'a yönlenmiş (`User Shell Folders`); Bash sandbox oraya yazamaz, PowerShell/Terminal ile çalıştır.
+- KV sadece metin tutar: sözlükleri `json.dumps` ile yaz.
+- Elle deneme: `uv run python -m jarvis.pc_cli profil|mod <ad>|sor "<komut>"|spotify-giris|spotify-durum|wol|monitor`
+  (yeni `[project.scripts]` girişi eklemek `uv sync` ister, o da servisi durdurmayı; bu yüzden `-m`).
 
 ## Okul (`jarvis/modules/learn.py`, `obs.py`, `school.py`)
 - **CAPTCHA kuralı:** OBS güvenlik kodunu Claude ASLA okumaz/çözmez/hesaplamaz (işlem olsa bile).

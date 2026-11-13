@@ -47,6 +47,33 @@ hud_on_login = true                # oturum açılınca HUD açılsın + sesli a
 # Günaydın/sabah özetinin arkasındaki müzik. Boş = %LOCALAPPDATA%\Jarvis\music\gunaydin.mp3 (yoksa müziksiz).
 music_file = ""
 
+[pc]
+power_delay_seconds = 8            # kilitle/uyut: cevap söylendikten sonra bu kadar bekle
+shutdown_delay_seconds = 30        # kapat/yeniden başlat sayacı ("iptal" ile durur)
+confirm = ["kapat", "yeniden_baslat"]   # "Emin misin?" sorulacak işlemler (kilitle, uyut da eklenebilir)
+control_center = true              # modların "profile" adımı Control Center tepsi menüsünü kullansın
+
+# Çalma listesi takma adları (sesle söylenen → Spotify'daki ad)
+[spotify.aliases]
+# "chill" = "Chill Guy"
+
+# Modlar: "<ad> modu" komutuyla çalışır. Yerleşikler: oyun, iyi_geceler, gunaydin, guzin_film, guzin_oyun
+# (aynı adla ezilebilir).
+# Adımlar: {profile = "performance|entertainment|quiet"} · {app = "steam|spotify|discord", monitor = "ana|yan"}
+#          {url = "https://…", monitor = "ana|yan"} · {spotify = "liste adı"}
+#          {ensure = "discord|steam|chrome", monitor = "ana|yan"} (açık değilse aç, açıksa taşı)
+#          {light = 0-100} (SmartThings) · {close = ["Code.exe", …]} (nazik kapatma)
+# [modes.ders]
+# say = "Ders modu hazır."
+# steps = [{ profile = "quiet" }, { url = "https://learn.ieu.edu.tr", monitor = "ana" }, { spotify = "lofi" }]
+
+# "Güzin acil": WhatsApp'ta bu adlardan biri yazınca haber ver, 2 dk bakılmazsa PC'de WhatsApp Web aç
+[watch]
+enabled = true
+names = ["Güzin"]
+open_after_seconds = 120
+cooldown_seconds = 300
+
 [school]
 check_hours = "8,11,14,17,20,23"   # IEULearn/OBS kontrol saatleri (gece yok)
 active_hours = "8-23"              # hatırlatma ve OBS "canlı tut" saatleri

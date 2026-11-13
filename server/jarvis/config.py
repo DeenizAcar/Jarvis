@@ -111,7 +111,41 @@ class BriefingConfig:
 
 
 @dataclass
+class PcConfig:
+    # Kilitle/uyut bu kadar saniye sonra yapılır (cevap önce seslendirilsin).
+    power_delay_seconds: int = 8
+    # Kapat/yeniden başlat için Windows sayacı; bu sürede "iptal" denebilir.
+    shutdown_delay_seconds: int = 30
+    # Onay sorulacak güç işlemleri ("Emin misin?"): kilitle | uyut | kapat | yeniden_baslat
+    confirm: list = field(default_factory=lambda: ["kapat", "yeniden_baslat"])
+    # Control Center profili tepsi menüsünden değiştirilsin mi (modların "profile" adımı)
+    control_center: bool = True
+
+
+@dataclass
+class SpotifyConfig:
+    # Spotify masaüstü uygulaması arayüzden yönetilir (API yok). Liste takma adları: {"chill": "Chill Guy"}
+    aliases: dict = field(default_factory=dict)
+
+
+@dataclass
+class WatchConfig:
+    # "Güzin acil": WhatsApp'ta bu adlardan biri yazınca haber ver (ad, bildirim başlığında geçmeli).
+    enabled: bool = True
+    names: list = field(default_factory=lambda: ["Güzin"])
+    # Telefonda bakılmazsa bu kadar saniye sonra PC'de WhatsApp Web açılır (0 = açma).
+    open_after_seconds: int = 120
+    # Aynı kişiden art arda mesajlarda tekrar haber verme süresi
+    cooldown_seconds: int = 300
+
+
+@dataclass
 class Config:
+    pc: PcConfig = field(default_factory=PcConfig)
+    watch: WatchConfig = field(default_factory=WatchConfig)
+    spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
+    # Modlar: {"oyun": {"say": "...", "steps": [{"profile": "performance"}, {"app": "steam", "monitor": "ana"}]}}
+    modes: dict = field(default_factory=dict)
     voice: VoiceConfig = field(default_factory=VoiceConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
@@ -131,4 +165,8 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         school=SchoolConfig(**raw.get("school", {})),
         voice=VoiceConfig(**raw.get("voice", {})),
         briefing=BriefingConfig(**raw.get("briefing", {})),
+        pc=PcConfig(**raw.get("pc", {})),
+        watch=WatchConfig(**raw.get("watch", {})),
+        spotify=SpotifyConfig(**raw.get("spotify", {})),
+        modes=raw.get("modes", {}),
     )

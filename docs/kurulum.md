@@ -185,6 +185,68 @@ Tek dosya: `hud/index.html` (Canvas ile çizilir). Durumlar: hazır, dinliyorum,
 - PyAV 19 faster-whisper 1.2.1 ile uyumsuz (`metadata_errors`), `av<17` sabitlendi.
 - `nvidia-cublas-cu12` 12.9.3.13'ün Windows tekerleği yok, `<=12.9.2.10` sabitlendi.
 
+## Aşama 5 — PC kontrolü (güç, YouTube, Spotify, modlar)
+
+### Komutlar (sesle ya da yazarak; telefon + PC HUD)
+- **Güç:** "bilgisayarı kilitle / uyut / kapat / yeniden başlat" (Whisper'ın "kilitli", "seri uyut",
+  "pisiyi uyut" gibi duyuşları da tutar; tek başına "uyut" / "kilitle" da olur). Kapat ve yeniden başlat önce "Emin misin?"
+  diye sorar ("evet" / "hayır"); sonra Windows 30 sn sayar, bu sürede "iptal" durdurur. Kilitle ve uyut
+  cevabı söyledikten ~8 sn sonra yapılır. Ayar: `[pc]` (`confirm`, `power_delay_seconds`, `shutdown_delay_seconds`).
+- **YouTube:** "YouTube Dost Kayaoğlu", "YouTube'da lofi aç" → PC'de arama sayfası; "YouTube'u aç".
+- **Spotify:** "omagad listemi çal", "Tarkan çal", "müziği durdur", "müziğe devam", "sonraki şarkı",
+  "önceki şarkı", "sesi yüzde 40 yap", "sesi kıs", "ne çalıyor" (aşağıda "Spotify").
+- **Modlar:** "oyun modu" (Control Center Performance + Steam ana monitörde + YouTube yan monitörde),
+  "iyi geceler" (Quiet), "günaydın" ve oturum açılışı (Entertainment). Kendi modun: `config.toml`'da
+  `[modes.<ad>]` (örnek `config.example.toml`'da).
+
+### Spotify (API ve giriş yok, 14 Kas)
+Jarvis PC'deki Spotify uygulamasının düğmelerine arayüz otomasyonuyla basar (`scripts\spotify-ui.ps1`,
+fare oynamaz): soldaki kitaplıkta listenin "Çal" düğmesi, alttaki Çal/Duraklat/Sonraki/Önceki.
+Ekranda görünmeyen listeler için kitaplığın kendi arama kutusu kullanılır. Spotify kapalıysa açılır.
+Sadece PC'de çalar; "telefonda çal" ve "müziği telefona al" yok. Ses = Windows sesi. "Tarkan çal" gibi
+liste olmayan aramalarda Spotify arama sayfası açılıp ilk sonuç çalınır.
+Liste adı sesle zor anlaşılıyorsa takma ad: `[spotify.aliases]` → `"chill" = "Chill Guy"`.
+Elle: `scripts\spotify-ui.ps1 listeler | cal "<ad>" | tus cal|duraklat|sonraki|onceki | durum`.
+
+### Işık (SmartThings, 14 Kas)
+`scripts\smartthings-isik.ps1 durum | <0-100>`: SmartThings uygulamasındaki "Işıklar" penceresinin
+parlaklık çubuğuna tıklar (fare ~1 sn), okunan değere göre düzeltir, sonra pencereyi küçültür.
+Konumdaki tüm ışıklar ("Deniz Oda"). Oturum kilitliyken çalışmaz.
+
+### Güzin modları (14 Kas)
+- **"Güzin film"**: Discord yan monitör, Chrome ana monitör (açık değilse açar, açıksa taşır), ışık %10,
+  bazı uygulamalar nazikçe kapanır (Epic, VS Code, Visual Studio, Unity, GitHub Desktop, Aseprite,
+  CurseForge, WPS, Xbox, Steam penceresi). Liste `config.toml` `[modes.guzin_film]` ile değiştirilir.
+  Kaydedilmemiş işi olan uygulama "kaydet?" diye sorar (zorla kapatılmaz).
+- **"Güzin oyun"**: Discord yan, Steam ana, ışık %100.
+- **"Güzin acil"** (varsayılan açık; "güzin acil kapat" / "güzin acil modu"): telefonda WhatsApp'ta Güzin'den
+  bildirim gelince PC açıksa (kilitli değilse) PC hoparlöründen, değilse telefondan "Güzin yazdı" der.
+  2 dk içinde telefonda bildirim açılmaz/kaldırılmazsa PC'de WhatsApp Web açılır (PC kilitliyse açılmaz).
+  5 dk boyunca tekrar haber vermez. **Kurulum:** telefonda Jarvis → Ayarlar → "Bildirim erişimini aç" →
+  Jarvis'i işaretle (APK 0.5.1+). Sadece gönderenin adına bakılır; mesaj içeriği okunmaz/gönderilmez.
+  Ayar: `[watch]` (names, open_after_seconds, cooldown_seconds).
+
+### Control Center profili
+`scripts\control-center-profil.ps1 durum|performance|entertainment|quiet`. Uygulamanın API'si yok;
+betik tepsi simgesine sağ tıklayıp satırı tıklar (fare ~1 sn oynar), seçili profili onay işaretinden okur.
+Fan eğrisine dokunmaz. **Oturum kilitliyken çalışmaz** (telefondan "iyi geceler" dersen PC kilitliyse
+profil değişmez; log'da uyarı olur). Kapatmak için `[pc] control_center = false`.
+Elle: `uv run python -m jarvis.pc_cli profil quiet`, `... mod oyun`, `... sor "youtube lofi"`.
+
+### PC'yi telefondan uyandırma (Wake-on-LAN)
+- PC'ye ulaşılamayınca uygulamanın üstünde **"PC'yi uyandır"** şeridi çıkar (0.5.0+). Telefon, PC açıkken
+  öğrendiği Ethernet MAC'ine ev Wi-Fi'si üzerinden sihirli paket yollar. **Sadece evde** (aynı ağda) çalışır;
+  dışarıdan uyandırma röle telefonla (Aşama 8).
+- Ağ kartı ayarları 13 Kasım'da okundu, **zaten açık**: "Sihirli Paket Eşleştirme Uyanması" ve
+  "Yerel Ağ Üzerinden Kapat" (S5) etkin; uyku durumu S3 (Modern Standby yok).
+- **Uykudan** uyandırma için başka ayar gerekmez. **Tamamen kapalıdan** uyandırma için:
+  1. Hızlı Başlatma'yı kapat (yönetici Terminal'de, Deniz çalıştırır):
+     ```powershell
+     reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f
+     ```
+  2. BIOS (açılışta F2): "Wake on LAN" / "Power On By PCI-E" açık, "ErP" kapalı. Deniz bakar.
+  Kapalıdan uyanmıyorsa "kapat" yerine "uyut" kullan.
+
 ## Kurulumda doğrulananlar (13 Kasım 2026)
 
 | Konu | Durum | Etkisi |
