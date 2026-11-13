@@ -10,15 +10,21 @@ Deniz'le **Türkçe** konuş.
   cevap → ElevenLabs → telefonda çalma, yedek TTS'ler). GPU: RTX 5060 Laptop 8 GB.
 
 ## Yol haritası (13 Kasım 2026, Pro plan)
-**17:30–20:00 (Opus, haftalık limitte ~%14 kaldı):**
+**17:30'dan itibaren tek Fable 5.2 oturumu** (Opus yerine). Haftalık limit ve Fable payı 20:00'da sıfırlanıyor:
+17:30–20:00 arası kalan haftalık pay zaten boşa giderdi. 5 saatlik pencere (17:30–22:30) tüm modellerde ortak. Sıra:
 1. Servisin PC açılınca kendiliğinden başlaması (brief §4, Görev Zamanlayıcı): betiği Claude yazar,
-   yönetici komutunu Deniz çalıştırır. Şu an servis sadece Terminal sekmesi açıkken çalışıyor.
-2. Aşama 3 ön keşfi: faster-whisper RTX 5060'ta (Blackwell) CUDA ile çalışıyor mu, kısa deneme.
-3. Vakit kalırsa: "ödevim var mı" cevabında "açık N test var ama hepsini çözmüşsün" bilgisi;
+   yönetici komutunu Deniz çalıştırır. Şu an servis sadece Terminal sekmesi açıkken çalışıyor. Notlar:
+   tetikleyici "oturum açılınca", Deniz'in hesabıyla (keyring kullanıcıya özel; "oturum açık olmasa da
+   çalıştır"/S4U keyring'i okuyamaz). Açılışta Tailscale IP'si hazır olmayabilir (`resolve_host` → BindError):
+   bekle/yeniden dene. Konsol penceresi açılmasın (Windows Terminal varsayılanken `-WindowStyle Hidden`
+   güvenilmez; ör. `[project.gui-scripts]` ile pencere-siz exe), log `%LOCALAPPDATA%\Jarvis\logs`.
+   Çökünce yeniden başlasın. `uv sync` öncesi durdurma komutu olsun; çocuk python süreçleri de ölüyor mu, doğrula.
+2. Aşama 3 (ses), faster-whisper'ın RTX 5060'ta (Blackwell) CUDA ile çalışıp çalışmadığını deneyerek başla. Sonra HUD.
+3. Aşama 4 (takvim + sabah özeti).
+4. Vakit kalırsa: "ödevim var mı" cevabında "açık N test var ama hepsini çözmüşsün" bilgisi;
    IEULearn/OBS kontrolü üst üste başarısız olursa bir kez bildirim; veritabanının ara ara yedeği.
 
-**20:00 sonrası (Fable 5.2, yeni oturum):** Aşama 3 (ses), Aşama 4 (takvim + sabah özeti).
-Fable payı bitince "Fable reset" (17 Kasım 10:59'a kadar) → Aşama 5 (Spotify + PC güç, BIOS'a Deniz
+5 saatlik pencere 22:30'dan önce dolarsa ya da Fable payı bitince "Fable reset" (17 Kasım 10:59'a kadar) → Aşama 5 (Spotify + PC güç, BIOS'a Deniz
 bakar), Aşama 6 (YouTube). "Full reset" acil durum için saklanıyor.
 
 **HUD ekranı (Aşama 3'ün sonu, ses hattı çalışınca; telefon + PC):** referans
