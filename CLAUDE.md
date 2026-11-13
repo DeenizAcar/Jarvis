@@ -9,6 +9,24 @@ Deniz'le **Türkçe** konuş.
 - Durum: **Aşama 0, 1 ve 2 tamam.** Sıradaki: **Aşama 3 — Ses** (mikrofon → faster-whisper →
   cevap → ElevenLabs → telefonda çalma, yedek TTS'ler). GPU: RTX 5060 Laptop 8 GB.
 
+## Yol haritası (13 Kasım 2026, Pro plan)
+**17:30–20:00 (Opus, haftalık limitte ~%14 kaldı):**
+1. Servisin PC açılınca kendiliğinden başlaması (brief §4, Görev Zamanlayıcı): betiği Claude yazar,
+   yönetici komutunu Deniz çalıştırır. Şu an servis sadece Terminal sekmesi açıkken çalışıyor.
+2. Aşama 3 ön keşfi: faster-whisper RTX 5060'ta (Blackwell) CUDA ile çalışıyor mu, kısa deneme.
+3. Vakit kalırsa: "ödevim var mı" cevabında "açık N test var ama hepsini çözmüşsün" bilgisi;
+   IEULearn/OBS kontrolü üst üste başarısız olursa bir kez bildirim; veritabanının ara ara yedeği.
+
+**20:00 sonrası (Fable 5.2, yeni oturum):** Aşama 3 (ses), Aşama 4 (takvim + sabah özeti).
+Fable payı bitince "Fable reset" (17 Kasım 10:59'a kadar) → Aşama 5 (Spotify + PC güç, BIOS'a Deniz
+bakar), Aşama 6 (YouTube). "Full reset" acil durum için saklanıyor.
+
+**Ertelenebilir:** Aşama 7 TikTok (kırılgan, bot tespiti riski), Piper (edge-tts + Android TTS yeterli olabilir).
+
+**Deniz'in kendi yapacakları (Claude gerektirmez):** telefonda Tailscale "Her zaman açık VPN" + pil
+"Kısıtlanmamış"; Google Cloud'da eski Firebase anahtarını (`1afd76ef82…`) silmek; claude.ai'de kullanılmayan
+setup-token'ları iptal; ElevenLabs API anahtarı + Türkçe ses seçimi + aylık karakter kotası (Aşama 3 için).
+
 ## Güvenlik (brief §8'e ek, deneyerek öğrenildi)
 - Gizli bilgiyi (şifre, token) sohbette, ekran görüntüsünde, dosyada, log'da isteme. Deniz
   **Windows Terminal**'de girer: `uv run python -m jarvis.setup_credentials <anahtar> --pano`
