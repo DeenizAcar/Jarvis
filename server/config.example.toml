@@ -1,0 +1,23 @@
+# Jarvis PC servisi ayarları.
+# Kullanmak için bu dosyayı "config.toml" adıyla kopyala (config.toml git'e girmez).
+# ŞİFRE / TOKEN BURAYA YAZILMAZ — onlar keyring'de durur.
+
+[server]
+# "tailscale" = sadece Tailscale IP'sini dinle (varsayılan, güvenli).
+# "127.0.0.1" = sadece bu bilgisayardan erişilebilir (yerel test).
+# 0.0.0.0 bilerek yasak: servis açılmaz.
+host = "tailscale"
+port = 8765
+
+[brain]
+# claude CLI'nin yolu. Boşsa otomatik bulunur.
+claude_path = ""
+# Boş = Claude Code'un varsayılan modeli.
+# Örnekler: "sonnet", "opus", "haiku" veya tam ad ("claude-sonnet-5-5").
+model = ""
+# Ana model meşgulse kullanılacak yedek model (boş = yok).
+fallback_model = ""
+# Düşünme seviyesi: "", "low", "medium", "high" (boş = varsayılan).
+effort = ""
+# Bir cevap için en fazla bekleme süresi (saniye).
+timeout_seconds = 120

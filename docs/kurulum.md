@@ -1,0 +1,65 @@
+# Kurulum notları
+
+## Aşama 0 — PC servisi + Tailscale + claude -p
+
+### 1. Tailscale (PC)
+```powershell
+winget install --id Tailscale.Tailscale -e
+```
+Kurulunca sistem tepsisindeki Tailscale simgesinden **Log in** → tarayıcıda hesabınla gir.
+Kontrol: `& "C:\Program Files\Tailscale\tailscale.exe" ip -4` → `100.x.y.z` vermeli.
+
+### 2. Tailscale (telefon)
+Play Store → **Tailscale** → aynı hesapla giriş → VPN iznini onayla.
+
+### 3. Claude token'ı (abonelikle `claude -p` için)
+Masaüstü uygulamasının girişi Jarvis servisine geçmiyor. Bilgisayardaki CLI token'ının
+süresi 4 Kasım 2026'da dolmuş. Jarvis için uzun ömürlü ayrı bir token alınır:
+
+1. **Windows Terminal**'de (Başlat'a sağ tık → Terminal; Claude uygulamasının terminal panelinde değil):
+   ```powershell
+   cd C:\GitHub\Jarvis\server
+   claude setup-token
+   ```
+   Tarayıcıda onayla.
+2. Token'ı fareyle seç → **Ctrl+C**. **Hiçbir yere yapıştırma** (komut satırına yapıştırılırsa
+   PowerShell geçmiş dosyasına yazılır).
+3. Komutu elle yaz:
+   ```powershell
+   uv run python -m jarvis.setup_credentials claude_oauth_token --pano
+   ```
+   Araç token'ı panodan alır (fazladan satır seçildiyse token'ı içinden bulur), uzunluğunu ve
+   `sk-ant-` ile başladığını kontrol eder, keyring'e kaydeder ve panoyu temizler.
+4. `cls` → terminali kapat. Token'ın göründüğü ekranın görüntüsünü kimseyle paylaşma.
+
+Not: Eski konsol penceresinde (conhost) kopyala/yapıştır güvenilir çalışmadı; Windows Terminal kullan.
+
+Test: `uv run jarvis-brain-test` → iki cevap ve "Oturum devam etti mi: evet".
+
+### 4. Servisi başlat
+```powershell
+cd C:\GitHub\Jarvis\server
+uv run jarvis-server
+```
+Servis sadece Tailscale IP'sini dinler. Telefonun tarayıcısından `http://100.x.y.z:8765/` aç.
+Sadece bu PC'den denemek için: `uv run jarvis-server --host 127.0.0.1`.
+
+### 5. Güvenlik duvarı (bir kere, yönetici Terminal'de)
+Windows Defender gelen bağlantıları varsayılan olarak engeller. En dar izin: sadece 8765 portu,
+sadece Tailscale ağ kartı, sadece Tailscale adresleri (100.64.0.0/10):
+```powershell
+New-NetFirewallRule -DisplayName "Jarvis (sadece Tailscale)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -RemoteAddress 100.64.0.0/10 -InterfaceAlias Tailscale -Profile Private
+```
+"Windows Güvenlik Uyarısı" penceresi çıkarsa **İptal'e basma**: İptal, Python için engelleme
+kuralı oluşturur ve engelleme kuralları izinleri ezer.
+
+Kontrol: servis logunda telefonun Tailscale IP'sinden `GET / 200 OK` satırı görünmeli.
+
+## Kurulumda doğrulananlar (13 Kasım 2026)
+
+| Konu | Durum | Etkisi |
+|---|---|---|
+| `claude -p` abonelikle | claude.ai ile girişte `claude -p` ve Agent SDK **abonelik limitinden** düşüyor. 15 Haziran 2026'da duyurulan ayrı kredi değişikliği **askıya alındı**. Hesap: **Pro**. | Plan değişmiyor. Pro limitleri dar olduğu için niyet yönlendirici (brief §2.4) önemli. |
+| CLI flag'leri (v2.1.129) | `-p`, `--output-format json`, `--json-schema`, `--resume`, `--mcp-config`, `--strict-mcp-config`, `--allowedTools`, `--tools ""`, `--model`, `--fallback-model`, `--effort` mevcut. | `--bare` **kullanılmaz**: abonelik girişini okumaz, API anahtarı ister. |
+| YouTube private kısıtı | Google'ın güncel `videos.insert` sayfası: doğrulanmamış projelerden yüklenen videolar artık private'a **kilitlenmiyor**. Yükleme kotası ayrı havuzdan, 1 birim, günde 100. | "Zaten private kalır" güvencesi yok. Kod `privacyStatus=private`'ı **her zaman kendisi** göndermeli ve public'e hiç izin vermemeli (Aşama 6). |
+| Spotify dev mode | Şubat 2026'dan beri dev mode uygulama sahibinin **Premium** olmasını şart koşuyor; uygulama başına en fazla 5 test kullanıcısı. Bazı uç noktalar (yeni çıkanlar, sanatçı top şarkıları) kaldırıldı. | Jarvis tek kullanıcılı ve Premium var. Gereken uç noktalar (çalma kontrolü, çalma listeleri) etkilenmiyor. |

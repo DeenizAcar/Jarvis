@@ -1,0 +1,59 @@
+# ── Gizli bilgiler (brief §8) — ASLA commit'lenmez ──────────────
+.env
+.env.*
+!.env.example
+storage_state/
+browser_profiles/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# OAuth token / istemci sırları (YouTube, Spotify, Firebase)
+token*.json
+*_token.json
+*.token
+.cache
+.cache-*
+client_secret*.json
+credentials*.json
+*firebase-adminsdk*.json
+service-account*.json
+google-services.json
+
+# Gerçek ayar dosyası (örneği commit'lenir: config.example.toml)
+server/config.toml
+
+# Çalışma zamanı verisi
+server/data/
+logs/
+*.log
+screenshots/
+
+# ── Python ───────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+
+# ── Android ──────────────────────────────────────────────────
+android/.gradle/
+android/**/build/
+android/local.properties
+android/.idea/
+android/captures/
+*.keystore
+*.jks
+*.apk
+*.aab
+
+# ── Editör / sistem ──────────────────────────────────────────
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

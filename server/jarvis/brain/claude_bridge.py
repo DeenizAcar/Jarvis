@@ -1,0 +1,231 @@
+"""`claude -p` köprüsü (brief §3.2).
+
+Deniz'in Claude aboneliğiyle giriş yapılmış Claude Code'u headless modda çağırır.
+Ücretli API anahtarı kullanılmaz: ANTHROPIC_API_KEY alt sürece hiç geçirilmez.
+
+Güvenlik notları:
+- claude.exe doğrudan çağrılır (cmd.exe / .cmd sarmalayıcısı yok), komut metni
+  argüman olarak değil stdin'den gider. Böylece kullanıcı metni komut satırına
+  hiç karışmaz.
+- Yerleşik araçlar (Bash, Edit, ...) kapalı: --tools "". Kullanıcının kendi
+  MCP sunucuları yüklenmez: --strict-mcp-config. Jarvis araçları ileride
+  sadece --mcp-config + --allowedTools ile açılır (brief §8).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from jarvis.config import DATA_DIR, BrainConfig
+from jarvis.secrets import get_secret
+
+SYSTEM_PROMPT = """Sen Jarvis'sin, Deniz'in kişisel asistanısın.
+Her zaman Türkçe konuş. Kısa ve net ol.
+Cevabını iki alanda ver:
+- speak: sesli okunacak kısa özet. En fazla 2-3 cümle. Markdown, madde işareti, emoji, link yok.
+- display: telefonda ekranda gösterilecek metin. Gerekirse daha ayrıntılı olabilir, sade markdown kullanabilirsin.
+Bilmediğin bir şeyi uydurma; emin değilsen söyle."""
+
+RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "speak": {"type": "string"},
+        "display": {"type": "string"},
+    },
+    "required": ["speak", "display"],
+    "additionalProperties": False,
+}
+
+# Kullanıcıya gösterilecek hata mesajları (brief §3.2).
+MSG_BUSY = "Claude şu an meşgul, basit komutlar çalışıyor."
+MSG_TIMEOUT = "Claude zamanında cevap vermedi. Biraz sonra tekrar dene; basit komutlar çalışıyor."
+MSG_AUTH = "Claude girişi geçersiz. PC'de Claude token'ının yenilenmesi gerekiyor; basit komutlar çalışıyor."
+MSG_FAILED = "Claude'a şu an ulaşılamıyor, basit komutlar çalışıyor."
+
+_LIMIT_RE = re.compile(r"usage limit|hit your limit|rate.?limit|limit reached|quota", re.I)
+_BUSY_RE = re.compile(r"overloaded|529|capacity", re.I)
+_AUTH_RE = re.compile(r"authenticat|oauth|log ?in|401", re.I)
+_NO_SESSION_RE = re.compile(r"no conversation found|session.*not found", re.I)
+
+# Alt sürece geçmeyecek ortam değişkenleri:
+# - ANTHROPIC_*: ücretli API anahtarı / başka bir proxy kullanılmasın.
+# - CLAUDE_CODE_* / CLAUDE_AGENT_SDK_*: geliştirme sırasında Jarvis başka bir Claude Code
+#   oturumunun içinden çalıştırılırsa o oturumun iç ayarları sızmasın.
+_STRIP_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_", "CLAUDE_AGENT_SDK_")
+_STRIP_EXACT = {"CLAUDECODE", "CLAUDE_PID"}
+_KEEP = {"CLAUDE_CODE_GIT_BASH_PATH"}
+
+
+@dataclass
+class BrainReply:
+    ok: bool
+    speak: str
+    display: str
+    session_id: str | None = None
+    error: str | None = None  # "timeout" | "quota" | "busy" | "auth" | "failed"
+    duration_ms: int = 0
+    model: str | None = None
+    usage: dict | None = None
+
+
+class ClaudeNotFound(RuntimeError):
+    pass
+
+
+def find_claude(configured: str = "") -> Path:
+    """claude.exe'yi bulur. .cmd/.ps1 sarmalayıcıları bilerek kullanılmaz."""
+    candidates: list[Path] = []
+    if configured:
+        candidates.append(Path(configured))
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        candidates.append(Path(appdata) / "npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe")
+    candidates.append(Path.home() / ".local/bin/claude.exe")
+    found = shutil.which("claude.exe")
+    if found:
+        candidates.append(Path(found))
+    for c in candidates:
+        if c.is_file() and c.suffix.lower() == ".exe":
+            return c
+    raise ClaudeNotFound(
+        "claude.exe bulunamadı. config.toml'da [brain] claude_path ile yolunu ver."
+    )
+
+
+def _child_env() -> dict[str, str]:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k in _KEEP or not (k.startswith(_STRIP_PREFIXES) or k in _STRIP_EXACT)
+    }
+    token = get_secret("claude_oauth_token")
+    if token:
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = token
+    return env
+
+
+class ClaudeBridge:
+    def __init__(self, cfg: BrainConfig):
+        self.cfg = cfg
+        self.exe = find_claude(cfg.claude_path)
+        # claude boş bir klasörde çalışır: repo'daki CLAUDE.md / ayarlar yüklenmez.
+        self.workdir = DATA_DIR / "brain_workspace"
+        self.workdir.mkdir(parents=True, exist_ok=True)
+
+    def _args(self, resume: str | None) -> list[str]:
+        args = [
+            str(self.exe),
+            "-p",
+            "--output-format", "json",
+            "--system-prompt", SYSTEM_PROMPT,
+            "--json-schema", json.dumps(RESPONSE_SCHEMA),
+            "--tools", "",
+            "--strict-mcp-config",
+            "--permission-mode", "dontAsk",
+            "--disable-slash-commands",
+            "--setting-sources", "project",
+        ]
+        if self.cfg.model:
+            args += ["--model", self.cfg.model]
+        if self.cfg.fallback_model:
+            args += ["--fallback-model", self.cfg.fallback_model]
+        if self.cfg.effort:
+            args += ["--effort", self.cfg.effort]
+        if resume:
+            args += ["--resume", resume]
+        return args
+
+    def ask_sync(self, prompt: str, session_id: str | None = None) -> BrainReply:
+        reply = self._run(prompt, session_id)
+        # Saklanan oturum artık yoksa yeni oturumla bir kez daha dene.
+        if session_id and reply.error == "failed" and reply.usage and reply.usage.get("_no_session"):
+            reply = self._run(prompt, None)
+        return reply
+
+    async def ask(self, prompt: str, session_id: str | None = None) -> BrainReply:
+        return await asyncio.to_thread(self.ask_sync, prompt, session_id)
+
+    def _run(self, prompt: str, session_id: str | None) -> BrainReply:
+        started = time.monotonic()
+        try:
+            proc = subprocess.run(
+                self._args(session_id),
+                input=prompt.encode("utf-8"),
+                capture_output=True,
+                cwd=self.workdir,
+                env=_child_env(),
+                timeout=self.cfg.timeout_seconds,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except subprocess.TimeoutExpired:
+            return BrainReply(False, MSG_TIMEOUT, MSG_TIMEOUT, session_id, "timeout",
+                              int((time.monotonic() - started) * 1000))
+        elapsed = int((time.monotonic() - started) * 1000)
+        stdout = proc.stdout.decode("utf-8", "replace").strip()
+        stderr = proc.stderr.decode("utf-8", "replace").strip()
+
+        try:
+            data = json.loads(stdout)
+        except json.JSONDecodeError:
+            return self._error(stderr or stdout, session_id, elapsed, status=None)
+
+        sid = data.get("session_id") or session_id
+        if data.get("is_error") or proc.returncode != 0:
+            return self._error(str(data.get("result", "")) + " " + stderr, sid, elapsed,
+                               status=data.get("api_error_status"))
+
+        speak, display = _extract(data)
+        return BrainReply(
+            ok=True,
+            speak=speak,
+            display=display,
+            session_id=sid,
+            duration_ms=elapsed,
+            model=_main_model(data.get("modelUsage") or {}),
+            usage=data.get("usage"),
+        )
+
+    @staticmethod
+    def _error(text: str, sid: str | None, elapsed: int, status: int | None) -> BrainReply:
+        if status == 401 or (status is None and _AUTH_RE.search(text)):
+            kind, msg = "auth", MSG_AUTH
+        elif status == 429 or _LIMIT_RE.search(text):
+            kind, msg = "quota", MSG_BUSY
+        elif status == 529 or _BUSY_RE.search(text):
+            kind, msg = "busy", MSG_BUSY
+        else:
+            kind, msg = "failed", MSG_FAILED
+        usage = {"_detail": text.strip()[:500]}
+        if _NO_SESSION_RE.search(text):
+            usage["_no_session"] = True
+        return BrainReply(False, msg, msg, sid, kind, elapsed, usage=usage)
+
+
+def _main_model(model_usage: dict) -> str | None:
+    """Cevabı yazan model: en çok çıktı üreten. (Claude Code arka planda başka model de çağırabilir.)"""
+    if not model_usage:
+        return None
+    return max(model_usage.items(), key=lambda kv: (kv[1] or {}).get("outputTokens", 0))[0]
+
+
+def _extract(data: dict) -> tuple[str, str]:
+    """speak/display alanlarını çıkarır. Şema çıktısı yoksa düz metne düşer."""
+    structured = data.get("structured_output")
+    if not isinstance(structured, dict):
+        try:
+            structured = json.loads(data.get("result") or "")
+        except (json.JSONDecodeError, TypeError):
+            structured = None
+    if isinstance(structured, dict) and structured.get("speak"):
+        speak = str(structured["speak"]).strip()
+        return speak, str(structured.get("display") or speak).strip()
+    text = str(data.get("result") or "").strip()
+    return text, text
