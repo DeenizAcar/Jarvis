@@ -1,0 +1,153 @@
+"""Sabah özeti ve PC açılış özeti (brief §1, §5.3; CLAUDE.md yol haritası 3. madde).
+
+İçerik: bugünün takvimi (akşamsa yarınınki de), yaklaşan ödev/testler, son 24 saatte gelen
+yeni notlar ve devamsızlık değişiklikleri. `speak` kısa tutulur (ElevenLabs kotası),
+ayrıntı `display`'de.
+
+Sabah özeti FCM bildirimi olarak gider; dokununca telefon mesajı sesli okur (message_id).
+Açılış özeti PC'de HUD penceresi açılınca seslendirilir.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import date, datetime, timedelta
+
+from jarvis.modules import calendar as cal
+from jarvis.storage.db import Message, kv_get, kv_set, session
+
+log = logging.getLogger("jarvis.briefing")
+SOON = timedelta(days=3)
+
+
+def _greeting(now: datetime) -> str:
+    h = now.hour
+    if 5 <= h < 11:
+        return "Günaydın Deniz."
+    if 11 <= h < 17:
+        return "Merhaba Deniz."
+    if 17 <= h < 23:
+        return "İyi akşamlar Deniz."
+    return "İyi geceler Deniz."
+
+
+def _calendar_part(now: datetime, startup: bool) -> tuple[list[str], list[str]]:
+    speak, display = [], []
+    snap = cal.snapshot()
+    today = now.date()
+    if not snap:
+        display.append("**Takvim:** henüz telefondan alınmadı.")
+        return speak, display
+    days: list[date] = [today]
+    if now.hour >= 18:
+        days.append(today + timedelta(days=1))
+    for day in days:
+        evs = cal.events_on(day, snap)
+        if day == today and startup:  # açılışta bitmiş etkinlikleri sayma
+            evs = [e for e in evs if e.all_day or e.end > now or e.end == e.start and e.start >= now]
+        label = cal.fmt_day(day, today)
+        display.append(f"**{label}**\n" + ("\n".join(cal.line(e, day) for e in evs) or "- boş"))
+        if evs:
+            speak.append(cal.speak_day(evs, day, today, limit=3))
+        elif day == today:
+            speak.append("Bugün için takviminde başka bir şey yok." if startup else "Bugün takviminde bir şey yok.")
+        else:
+            speak.append("Yarın takviminde bir şey yok.")
+    note = cal.stale_note(snap, now)
+    if note:
+        display.append(f"_{note}_")
+    return speak, display
+
+
+def _school_part(now: datetime) -> tuple[list[str], list[str]]:
+    from jarvis.modules import school
+
+    speak, display = [], []
+    snap = school.learn_snapshot(max_age_min=120)  # eskiyse tazeler; ulaşamazsa kayıtlıyı kullanır
+    if snap:
+        items = school.pending_work(snap, now)
+        soon = [it for it in items if datetime.fromisoformat(it["due"]) - now <= SOON]
+        if soon:
+            first = soon[0]
+            speak.append(f"Üç gün içinde {len(soon)} teslimin var; en yakını {first['title']}, "
+                         f"{school.fmt_left(first['due'], now)}." if len(soon) > 1 else
+                         f"Yaklaşan teslim: {first['title']}, {school.fmt_left(first['due'], now)}.")
+        elif items:
+            speak.append(f"Yakın teslim yok; toplam {len(items)} bekleyen işin var.")
+        else:
+            speak.append("Bekleyen ödevin yok.")
+        if items:
+            display.append("**Bekleyen ödev ve testler**\n" + "\n".join(
+                f"- {it['title']} ({it['course']}, {it['kind']}) · {school.fmt_left(it['due'], now)}" for it in items[:6]))
+        solved = school.solved_open_tests(snap, now)
+        if solved:
+            display.append(f"_Açık {solved} test daha var ama hepsini çözmüşsün._")
+    else:
+        display.append("**IEULearn:** şu an ulaşılamadı.")
+
+    events = school.recent_events(24, now)
+    grades = [e for e in events if e["title"] in ("Yeni not", "Harf notu")]
+    absence = [e for e in events if e["title"].startswith("Devamsızlık")]
+    if grades:
+        speak.append(f"Son 24 saatte {len(grades)} yeni not geldi." if len(grades) > 1
+                     else f"Yeni not: {grades[0]['body']}.")
+    if absence:
+        speak.append("Devamsızlığında değişiklik var, panelden bakabilirsin.")
+    if grades or absence:
+        display.append("**Son 24 saat**\n" + "\n".join(f"- {e['title']}: {e['body']}" for e in grades + absence))
+    if school.kv_get("obs_session") == "expired":
+        display.append("_OBS oturumu kapalı: notlar güncel olmayabilir (Panel → güvenlik kodu)._")
+    return speak, display
+
+
+def build(kind: str = "morning", now: datetime | None = None) -> tuple[str, str]:
+    """(speak, display). kind: "morning" (sabah bildirimi) | "startup" (PC açılışı) | "ask" (sorulunca)."""
+    now = now or datetime.now()
+    startup = kind == "startup"
+    c_speak, c_disp = _calendar_part(now, startup)
+    try:
+        s_speak, s_disp = _school_part(now)
+    except Exception:
+        log.exception("Özetin okul kısmı hazırlanamadı")
+        s_speak, s_disp = [], ["**Okul:** bilgi alınamadı."]
+    speak = " ".join([_greeting(now)] + c_speak + s_speak) if kind != "ask" else " ".join(c_speak + s_speak)
+    title = {"morning": "Sabah özeti", "startup": "Açılış özeti"}.get(kind, "Özet")
+    display = f"**{title}** · {now.day} {cal.AY[now.month - 1]} {cal.GUN[now.weekday()]}\n\n" + "\n\n".join(c_disp + s_disp)
+    return speak, display
+
+
+def save(kind: str, now: datetime | None = None) -> Message:
+    """Özeti mesaj geçmişine yazar (telefon sesini /api/tts/{id}'den alır)."""
+    speak, display = build(kind, now)
+    with session() as s:
+        msg = Message(device_id=None, role="jarvis", text=display, speak=speak, source="router",
+                      intent=f"ozet_{kind}")
+        s.add(msg)
+        s.commit()
+        s.refresh(msg)
+        return msg
+
+
+def send_morning(force: bool = False) -> Message | None:
+    """Sabah özeti bildirimi (günde bir kez)."""
+    today = date.today().isoformat()
+    if not force and kv_get("briefing_sent") == today:
+        return None
+    msg = save("morning")
+    from jarvis.notify.fcm import send
+
+    body = msg.speak.removeprefix("Günaydın Deniz.").strip() or msg.speak
+    send("Günaydın Deniz ☀️", body[:400], "takvim", {"action": "briefing", "message_id": str(msg.id)})
+    kv_set("briefing_sent", today)
+    log.info("Sabah özeti gönderildi (mesaj %s)", msg.id)
+    return msg
+
+
+def request_calendar_sync() -> None:
+    """Telefona sessiz (data-only) istek: takvimi şimdi gönder. Sabah özetinden önce çalışır."""
+    from jarvis.notify.fcm import send_data
+
+    try:
+        send_data({"action": "calendar_sync"})
+    except Exception as e:
+        log.warning("Takvim senkron isteği gönderilemedi: %s", e)

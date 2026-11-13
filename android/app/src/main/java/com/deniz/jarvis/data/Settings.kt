@@ -26,6 +26,11 @@ class Settings(context: Context) {
             if (value == null) remove("sent_fcm_token") else putString("sent_fcm_token", value)
         }
 
+    /** Takvimin PC'ye en son gönderildiği an (epoch ms). */
+    var lastCalendarSync: Long
+        get() = prefs.getLong("last_calendar_sync", 0L)
+        set(value) = prefs.edit { putLong("last_calendar_sync", value) }
+
     val deviceName: String
         get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 }

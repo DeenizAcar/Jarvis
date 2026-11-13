@@ -61,7 +61,21 @@ data class ApkInfo(
 )
 
 @Serializable
-data class PanelDto(val learn: LearnPanel? = null, val obs: ObsPanel, val errors: List<String> = emptyList())
+data class PanelDto(
+    val learn: LearnPanel? = null,
+    val obs: ObsPanel,
+    val calendar: CalendarPanel? = null,
+    val errors: List<String> = emptyList(),
+)
+
+@Serializable
+data class CalendarPanel(@SerialName("fetched_at") val fetchedAt: String, val days: List<CalendarDayDto> = emptyList())
+
+@Serializable
+data class CalendarDayDto(val label: String, val events: List<CalendarItemDto> = emptyList())
+
+@Serializable
+data class CalendarItemDto(val time: String, val title: String, val location: String = "")
 
 @Serializable
 data class LearnPanel(
@@ -184,6 +198,14 @@ class JarvisApi(private val settings: Settings) {
             }
         }
     }
+
+    // ── Takvim + özet (Aşama 4) ──
+    suspend fun calendarSync(body: CalendarSyncRequest) {
+        call<Unit>("/api/calendar/sync", json.encodeToString(CalendarSyncRequest.serializer(), body), null)
+    }
+
+    /** Tek bir Jarvis mesajı (sabah özeti bildirimi bunu açar). */
+    suspend fun message(id: Long): ChatResponse = call("/api/messages/$id", null, ChatResponse.serializer())
 
     // ── Okul (Aşama 2) ──
     suspend fun panel(): PanelDto = call("/api/panel", null, PanelDto.serializer())

@@ -103,7 +103,8 @@ def _enter_kill_on_close_job() -> int | None:
     if not job:
         return None
     info = _ExtendedLimits()
-    info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    # KILL_ON_JOB_CLOSE | BREAKAWAY_OK (HUD'un Edge penceresi isteyerek Job dışında başlar)
+    info.BasicLimitInformation.LimitFlags = 0x2000 | 0x800
     ok = k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))  # 9 = ExtendedLimitInformation
     ok = ok and k32.AssignProcessToJobObject(job, k32.GetCurrentProcess())
     return job if ok else None
@@ -157,6 +158,59 @@ def _kill_tree(child: subprocess.Popen) -> None:
         pass
 
 
+HUD_PROFILE = LOCAL_DIR / "hud_profile"
+
+
+def edge_path() -> str | None:
+    import shutil
+
+    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
+        if base and (p := Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe").is_file():
+            return str(p)
+    return shutil.which("msedge")
+
+
+def open_hud(greet: bool = False) -> bool:
+    """HUD'u çerçevesiz Edge penceresinde açar.
+
+    Ayrı profil (`hud_profile`): Edge zaten arka planda çalışıyorsa (başlangıç hızlandırma) komut
+    satırı bayrakları yok sayılır; ayrı profil ayrı tarayıcı süreci demek, bayraklar uygulanır.
+    `--autoplay-policy`: açılış özeti tıklama beklemeden seslendirilsin. Mikrofon izni bu profilde
+    bir kez verilir. (scripts/jarvis-servis.ps1 hud aynı profili kullanır.)
+    """
+    edge = edge_path()
+    if not edge:
+        return False
+    url = "http://127.0.0.1:8765/hud" + ("#greet" if greet else "")
+    args = [edge, f"--app={url}", f"--user-data-dir={HUD_PROFILE}", "--window-size=900,820",
+            "--autoplay-policy=no-user-gesture-required", "--no-first-run", "--no-default-browser-check"]
+    # Gözetmenin Job'undan ayrıl: servis durunca/yeniden başlayınca pencere kapanmasın.
+    breakaway = 0x01000000  # CREATE_BREAKAWAY_FROM_JOB
+    try:
+        subprocess.Popen(args, close_fds=True, creationflags=breakaway)
+    except OSError:
+        subprocess.Popen(args, close_fds=True)
+    return True
+
+
+def _hud_when_ready(log: logging.Logger, stop: "_StopEvent") -> None:
+    """Oturum açılışında: sunucu cevap verince HUD'u aç (açılış özeti onu seslendirir)."""
+    import urllib.request
+
+    deadline = time.monotonic() + 300  # Tailscale + Whisper ısınması uzun sürebilir
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8765/health", timeout=3) as r:
+                if r.status == 200:
+                    log.info("HUD açılıyor (açılış özeti)." if open_hud(greet=True) else "Edge bulunamadı, HUD açılamadı.")
+                    return
+        except OSError:
+            pass
+        if stop.wait(3):
+            return
+    log.warning("Sunucu 5 dk içinde hazır olmadı; HUD açılmadı.")
+
+
 def main() -> int:
     log = _setup_logging()
     stop = _StopEvent()
@@ -168,6 +222,18 @@ def main() -> int:
     job = _enter_kill_on_close_job()  # noqa: F841 — tanıtıcı süreç boyunca açık kalmalı
     if job is None:
         log.warning("Job nesnesi kurulamadı: gözetmen zorla öldürülürse sunucu yetim kalabilir.")
+    # Görev Zamanlayıcı "--login" ile çalıştırır: sadece oturum açılışında HUD + açılış özeti
+    # (elle "baslat"ta ve çökme sonrası yeniden başlatmada açılmaz).
+    if "--login" in sys.argv[1:]:
+        from jarvis.config import load_config
+
+        try:
+            wanted = load_config().briefing.hud_on_login
+        except Exception as e:
+            log.warning("config.toml okunamadı (%s); HUD açılmayacak.", e)
+            wanted = False
+        if wanted:
+            threading.Thread(target=_hud_when_ready, args=(log, stop), daemon=True, name="hud").start()
     backoff = _BACKOFF_START
     while True:
         started = time.monotonic()

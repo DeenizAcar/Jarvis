@@ -54,6 +54,22 @@ def fmt_left(iso: str | None, now: datetime | None = None) -> str:
     return f"{h // 24} gün {h % 24} saat kaldı" if h >= 24 else f"{h} saat {int(left.total_seconds() // 60) % 60} dk kaldı"
 
 
+def _record(events: list[tuple[str, str]], now: datetime | None = None) -> None:
+    """Olayları zaman damgasıyla saklar: sabah/açılış özeti "son 24 saatte ne oldu" diye buradan okur."""
+    if not events:
+        return
+    now = now or datetime.now()
+    cutoff = (now - timedelta(days=14)).isoformat()
+    kept = [e for e in (_load("school_events") or []) if e["at"] >= cutoff]
+    kept += [{"at": now.isoformat(timespec="seconds"), "title": t, "body": b} for t, b in events]
+    _store("school_events", kept[-200:])
+
+
+def recent_events(hours: int = 24, now: datetime | None = None) -> list[dict]:
+    cutoff = ((now or datetime.now()) - timedelta(hours=hours)).isoformat()
+    return [e for e in (_load("school_events") or []) if e["at"] >= cutoff]
+
+
 def _notify(title: str, body: str, data: dict | None = None) -> None:
     try:
         from jarvis.notify.fcm import send
@@ -69,6 +85,7 @@ def check_learn(notify: bool = True) -> dict:
         old = _load("learn_snapshot")
         events = diff_learn(old, new) if old else []
         _store("learn_snapshot", new)
+        _record(events)
     if notify:
         for title, body in events:
             _notify(title, body)
@@ -117,6 +134,14 @@ def pending_work(snap: dict, now: datetime | None = None) -> list[dict]:
                 and datetime.fromisoformat(t["closes"]) > now:
             items.append({"kind": "test", "id": f"t{t['id']}", "title": t["title"], "course": t["course"], "due": t["closes"]})
     return sorted(items, key=lambda x: x["due"])
+
+
+def solved_open_tests(snap: dict, now: datetime | None = None) -> int:
+    """Hâlâ açık olan ama zaten çözülmüş (not defterinde exam:<id> notlanmış) test sayısı."""
+    now = now or datetime.now()
+    done = {g["key"] for g in snap["grades"] if g["status"] in ("graded", "submitted")}
+    return sum(1 for t in snap["tests"] if t["status"] == "open" and f"exam:{t['id']}" in done
+               and (not t["closes"] or datetime.fromisoformat(t["closes"]) > now))
 
 
 def check_reminders(now: datetime | None = None) -> list[tuple[str, str]]:
@@ -234,6 +259,7 @@ def check_obs(notify: bool = True) -> dict:
             old = _load("obs_snapshot")
             events = diff_obs(old, new) if old else []
             _store("obs_snapshot", new)
+            _record(events)
     except ObsSessionExpired:
         _obs_expired()
         return {"skipped": "expired"}

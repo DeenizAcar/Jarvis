@@ -9,23 +9,35 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import com.deniz.jarvis.data.CalendarSync
 import com.deniz.jarvis.ui.JarvisRoot
 import com.deniz.jarvis.ui.JarvisTheme
 import com.deniz.jarvis.ui.MainViewModel
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
-    private val askNotifications =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val askPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+            if (granted[Manifest.permission.READ_CALENDAR] == true) vm.syncCalendar(force = true)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= 33 && !Notifications.canPost(this)) {
-            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        val missing = buildList {
+            if (Build.VERSION.SDK_INT >= 33 && !Notifications.canPost(this@MainActivity)) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            if (!CalendarSync.hasPermission(this@MainActivity)) add(Manifest.permission.READ_CALENDAR)
         }
+        if (missing.isNotEmpty()) askPermissions.launch(missing.toTypedArray())
         if (savedInstanceState == null) handleAction(intent)
         setContent { JarvisTheme { JarvisRoot(vm) } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        vm.syncCalendar() // en fazla 5 dakikada bir
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -38,6 +50,7 @@ class MainActivity : ComponentActivity() {
         when (intent?.getStringExtra("action")) {
             "obs_login" -> vm.requestObsLogin()
             "update" -> vm.startUpdate()
+            "briefing" -> intent.getStringExtra("message_id")?.toLongOrNull()?.let { vm.playMessage(it) }
         }
     }
 }

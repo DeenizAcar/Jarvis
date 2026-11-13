@@ -7,9 +7,10 @@
 #   .\scripts\jarvis-servis.ps1 durum    # calisiyor mu + son log satirlari
 #   .\scripts\jarvis-servis.ps1 log      # logu canli izle (Ctrl+C ile cik)
 #   .\scripts\jarvis-servis.ps1 hud      # PC'de HUD penceresini ac
+#   .\scripts\jarvis-servis.ps1 acilis   # HUD'u sesli acilis ozetiyle ac (oturum acilisi testi)
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('kur', 'kaldir', 'baslat', 'durdur', 'durum', 'log', 'hud')]
+    [ValidateSet('kur', 'kaldir', 'baslat', 'durdur', 'durum', 'log', 'hud', 'acilis')]
     [string]$Komut = 'durum'
 )
 
@@ -49,7 +50,8 @@ switch ($Komut) {
         if (-not (Test-Admin)) { throw 'Bu komut YONETICI Terminal ister (Baslat''a sag tik -> Terminal (Yonetici)).' }
         Require-Exe
         $user = "$env:USERDOMAIN\$env:USERNAME"
-        $action = New-ScheduledTaskAction -Execute $Exe -WorkingDirectory $ServerDir
+        # --login: oturum acilisinda HUD penceresi + sesli acilis ozeti (config: [briefing] hud_on_login)
+        $action = New-ScheduledTaskAction -Execute $Exe -Argument '--login' -WorkingDirectory $ServerDir
         $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
         # Interactive: sadece oturum acikken, kullanicinin kendi hesabiyla (keyring okunabilsin). Yukseltilmis degil.
         $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
@@ -111,9 +113,15 @@ switch ($Komut) {
             Get-Content $LogFile -Tail 15 -Encoding UTF8
         }
     }
-    'hud' {
-        # HUD'u cercevesiz Edge penceresinde acar (mikrofon icin 127.0.0.1 sart).
-        Start-Process 'msedge.exe' -ArgumentList '--app=http://127.0.0.1:8765/hud', '--window-size=900,820'
+    { $_ -in 'hud', 'acilis' } {
+        # HUD'u cercevesiz Edge penceresinde acar (mikrofon icin 127.0.0.1 sart). Ayri profil:
+        # servisin oturum acilisinda actigi pencereyle ayni (mikrofon izni bir kez verilir).
+        # 'acilis': oturum acilisindaki gibi sesli acilis ozetiyle acar (test icin).
+        $hudProfile = Join-Path $env:LOCALAPPDATA 'Jarvis\hud_profile'
+        $url = 'http://127.0.0.1:8765/hud'
+        if ($Komut -eq 'acilis') { $url += '#greet' }
+        Start-Process 'msedge.exe' -ArgumentList "--app=$url", "--user-data-dir=`"$hudProfile`"", `
+            '--window-size=900,820', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check'
     }
     'log' {
         Get-Content $LogFile -Tail 30 -Wait -Encoding UTF8

@@ -80,12 +80,23 @@ class VoiceConfig:
 
 
 @dataclass
+class BriefingConfig:
+    # Sabah özeti bildirimi (brief §5.3). Boş = kapalı.
+    morning_time: str = "08:00"
+    # Telefon takvimi bu saatlerde (ve sabah özetinden 10 dk önce) sessiz FCM isteğiyle tazelenir.
+    calendar_sync_hours: str = "9-22/3"
+    # PC'de oturum açılınca HUD penceresini aç ve sesli açılış özeti ver.
+    hud_on_login: bool = True
+
+
+@dataclass
 class Config:
     voice: VoiceConfig = field(default_factory=VoiceConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     notify: NotifyConfig = field(default_factory=NotifyConfig)
     school: SchoolConfig = field(default_factory=SchoolConfig)
+    briefing: BriefingConfig = field(default_factory=BriefingConfig)
 
 
 def load_config(path: Path = CONFIG_PATH) -> Config:
@@ -98,4 +109,5 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         notify=NotifyConfig(**raw.get("notify", {})),
         school=SchoolConfig(**raw.get("school", {})),
         voice=VoiceConfig(**raw.get("voice", {})),
+        briefing=BriefingConfig(**raw.get("briefing", {})),
     )

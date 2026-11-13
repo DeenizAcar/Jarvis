@@ -16,6 +16,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.deniz.jarvis.JarvisApp
 import com.deniz.jarvis.data.ApiException
+import com.deniz.jarvis.data.CalendarSync
 import com.deniz.jarvis.push.FcmRegistrar
 import com.deniz.jarvis.voice.Player
 import com.deniz.jarvis.voice.Recorder
@@ -66,6 +67,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (paired) {
             loadHistory()
             syncPush()
+            syncCalendar()
         } else {
             pushStatus = "Bildirimler için önce eşleştir."
         }
@@ -254,6 +256,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 pairStatus = "Eşleştirildi."
                 loadHistory()
                 syncPush(force = true)
+                syncCalendar(force = true)
             } catch (e: ApiException) {
                 pairStatus = e.message
             }
@@ -359,6 +362,47 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             obsBusy = false
+        }
+    }
+
+    // ── Takvim + sabah özeti (Aşama 4) ──
+    /** Panel'de gösterilen son takvim senkron durumu. */
+    var calendarStatus by mutableStateOf<String?>(null)
+        private set
+
+    fun syncCalendar(force: Boolean = false) {
+        if (!paired) return
+        val ctx = getApplication<Application>()
+        if (!CalendarSync.hasPermission(ctx)) {
+            calendarStatus = "Takvim izni verilmedi: Ayarlar → Uygulamalar → Jarvis → İzinler → Takvim."
+            return
+        }
+        viewModelScope.launch {
+            calendarStatus = try {
+                val n = CalendarSync.sync(ctx, settings, api, force) ?: return@launch
+                if (force) loadPanel()
+                "Takvim gönderildi: $n etkinlik."
+            } catch (e: ApiException) {
+                "Takvim gönderilemedi: ${e.message}"
+            }
+        }
+    }
+
+    /** Bildirimden açılan mesajı (sabah özeti) HUD'da gösterip sesli okur. */
+    fun playMessage(id: Long) {
+        if (!paired) return
+        requestedTab = 3 // HUD
+        viewModelScope.launch {
+            try {
+                val m = api.message(id)
+                val item = items.firstOrNull { it.serverId == id }
+                    ?: ChatItem(nextKey++, false, m.display, m.source, serverId = m.id).also { items += it }
+                lastHeard = ""
+                lastReply = m.speak
+                speak(item)
+            } catch (e: ApiException) {
+                voiceHint = "Özet açılamadı: ${e.message}"
+            }
         }
     }
 

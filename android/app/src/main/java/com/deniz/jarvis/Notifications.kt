@@ -37,14 +37,22 @@ object Notifications {
             PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission")
-    fun show(context: Context, channel: String?, title: String, body: String, action: String? = null) {
+    fun show(
+        context: Context,
+        channel: String?,
+        title: String,
+        body: String,
+        action: String? = null,
+        extras: Map<String, String> = emptyMap(),
+    ) {
         if (!canPost(context)) return
         val ch = if (channel != null && channel in CHANNELS) channel else "sistem"
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         if (action != null) intent.putExtra("action", action) // ör. "obs_login": güvenlik kodu penceresi
+        extras.forEach { (k, v) -> intent.putExtra(k, v) }  // ör. "message_id": sabah özeti
         val open = PendingIntent.getActivity(
             context,
-            action?.hashCode() ?: 0,
+            (action to extras).hashCode(),
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

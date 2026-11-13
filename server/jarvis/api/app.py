@@ -316,6 +316,73 @@ def api_fcm(body: FcmIn, device: Device = Depends(require_device)) -> dict:
     return {"status": "ok"}
 
 
+# ── Takvim + özet (Aşama 4) ──────────────────────────────────────────────────
+class CalendarEventIn(BaseModel):
+    title: str | None = Field(default=None, max_length=500)
+    begin: int  # epoch ms
+    end: int | None = None
+    all_day: bool = False
+    location: str | None = Field(default=None, max_length=500)
+    calendar: str | None = Field(default=None, max_length=200)
+
+
+class CalendarSyncIn(BaseModel):
+    events: list[CalendarEventIn] = Field(max_length=2000)
+    range_start: int | None = None
+    range_end: int | None = None
+
+
+class BriefingIn(BaseModel):
+    kind: str = Field(default="startup", pattern="^(startup|morning|ask)$")
+
+
+@app.post("/api/calendar/sync")
+def api_calendar_sync(body: CalendarSyncIn, device: Device = Depends(require_device)) -> dict:
+    """Telefon, CalendarContract'tan okuduğu etkinlikleri (tüm takvimler) gönderir."""
+    from jarvis.modules import calendar as cal
+
+    n = cal.store([e.model_dump() for e in body.events], body.range_start, body.range_end)
+    return {"status": "ok", "events": n}
+
+
+@app.post("/api/briefing", response_model=ChatOut)
+async def api_briefing(body: BriefingIn, device: Device = Depends(require_device)) -> ChatOut:
+    """Özet üretip mesaj olarak kaydeder (PC'de HUD açılınca seslendirir)."""
+    from jarvis.modules import briefing
+
+    msg = await asyncio.to_thread(briefing.save, body.kind)
+    return ChatOut(id=msg.id, ok=True, speak=msg.speak or "", display=msg.text, source="router",
+                   intent=msg.intent, created_at=msg.created_at)
+
+
+@app.get("/api/messages/{message_id}", response_model=ChatOut)
+def api_message(message_id: int, device: Device = Depends(require_device)) -> ChatOut:
+    """Tek bir Jarvis mesajı (sabah özeti bildirimine dokununca telefon bunu açar)."""
+    with session() as s:
+        msg = s.get(Message, message_id)
+    if msg is None or msg.role != "jarvis":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Mesaj bulunamadı.")
+    return ChatOut(id=msg.id, ok=msg.source != "error", speak=msg.speak or msg.text, display=msg.text,
+                   source=msg.source or "router", intent=msg.intent, created_at=msg.created_at)
+
+
+def _calendar_panel() -> dict | None:
+    from datetime import timedelta
+
+    from jarvis.modules import calendar as cal
+
+    snap = cal.snapshot()
+    if not snap:
+        return None
+    today = datetime.now().date()
+    days = []
+    for d in (today, today + timedelta(days=1)):
+        days.append({"label": cal.fmt_day(d, today),
+                     "events": [{"time": cal.clock(e, d), "title": e.title, "location": e.location}
+                                for e in cal.events_on(d, snap)]})
+    return {"fetched_at": snap["synced_at"], "days": days}
+
+
 # ── Okul: panel, OBS güvenlik kodu, elle kontrol ────────────────────────────
 class ObsLoginIn(BaseModel):
     code: str = Field(min_length=1, max_length=12)
@@ -327,7 +394,8 @@ def _panel() -> dict:
     learn = school._load("learn_snapshot")
     obs = school.obs_view()
     out: dict = {"learn": None, "obs": {"session": school.obs_session_state(), "fetched_at": None,
-                                       "grades": [], "attendance": []}}
+                                       "grades": [], "attendance": []},
+                 "calendar": _calendar_panel()}
     if learn:
         graded = sorted((g for g in learn["grades"] if g.get("score")), key=lambda g: g.get("date") or "",
                         reverse=True)

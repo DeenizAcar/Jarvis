@@ -37,9 +37,23 @@ def school_main() -> int:
 
     _utf8()
     p = argparse.ArgumentParser(prog="jarvis-school")
-    p.add_argument("komut", choices=["check", "simulate-grade", "reminders"])
+    p.add_argument("komut", choices=["check", "simulate-grade", "reminders", "ozet", "sabah-ozeti", "takvim-iste"])
     a = p.parse_args()
-    if a.komut == "check":
+    if a.komut == "ozet":  # özetin metnini göster (bildirim gitmez)
+        from jarvis.modules import briefing
+
+        speak, display = briefing.build("morning")
+        print("SESLİ:", speak, "\n\nEKRAN:\n" + display)
+    elif a.komut == "sabah-ozeti":  # kabul testi: sabah özeti bildirimini şimdi gönder
+        from jarvis.modules import briefing
+
+        msg = briefing.send_morning(force=True)
+        print(f"Gönderildi (mesaj {msg.id}):", msg.speak)
+    elif a.komut == "takvim-iste":  # telefondan takvimi şimdi iste (sessiz FCM)
+        from jarvis.notify.fcm import send_data
+
+        print(send_data({"action": "calendar_sync"}))
+    elif a.komut == "check":
         print("IEULearn:", school.check_learn())
         print("OBS:", school.check_obs())
     elif a.komut == "simulate-grade":

@@ -64,8 +64,29 @@ def send(title: str, body: str, channel: str = "sistem", data: dict[str, str] | 
         )
         for d in devices
     ]
-    resp = messaging.send_each(messages, app=app)
+    return _deliver(devices, messages, app)
 
+
+def send_data(data: dict[str, str]) -> SendResult:
+    """Görünmez (data-only) mesaj: telefonda bildirim çıkmaz, uygulama arka planda iş yapar
+    (ör. {"action": "calendar_sync"})."""
+    from firebase_admin import messaging
+
+    app = _firebase()
+    with session() as s:
+        devices = [d for d in s.exec(select(Device)) if d.fcm_token]
+    if not devices:
+        raise NotifyError("Bildirim alacak cihaz yok.")
+    messages = [messaging.Message(token=d.fcm_token, data=data,
+                                  android=messaging.AndroidConfig(priority="high", ttl=3600))
+                for d in devices]
+    return _deliver(devices, messages, app)
+
+
+def _deliver(devices, messages, app) -> SendResult:
+    from firebase_admin import messaging
+
+    resp = messaging.send_each(messages, app=app)
     removed = 0
     with session() as s:
         for device, r in zip(devices, resp.responses):

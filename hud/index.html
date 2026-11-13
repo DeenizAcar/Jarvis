@@ -316,6 +316,8 @@
   }
 
   async function speak(id) {
+    audioCtx = audioCtx || new AudioContext();  // açılış özetinde henüz tuşa basılmamış olabilir
+    try { await audioCtx.resume(); } catch (_) {}
     const audio = new Audio(URL.createObjectURL(await (await api("/api/tts/" + id)).blob()));
     const src = audioCtx.createMediaElementSource(audio);
     outAn = audioCtx.createAnalyser(); outAn.fftSize = 1024;
@@ -338,6 +340,33 @@
     cv.addEventListener("pointerup", stopRec);
     cv.addEventListener("pointercancel", stopRec);
     window.addEventListener("blur", stopRec);
+
+    // Oturum açılışı (servis #greet ile açar): sesli açılış özeti. Hash hemen silinir ki sayfa
+    // yenilenince (ör. servis yeniden başlayınca) özet tekrar okunmasın.
+    if (location.hash === "#greet") {
+      history.replaceState(null, "", location.pathname);
+      (async () => {
+        busy = true; hud.setState("thinking"); hud.setCaption("", "Günün özeti hazırlanıyor…");
+        let id = null;
+        try {
+          const r = await (await api("/api/briefing", { method: "POST", body: JSON.stringify({ kind: "startup" }),
+                                                      headers: { "Content-Type": "application/json" } })).json();
+          id = r.id;
+          hud.setCaption("", r.speak || "");
+          await speak(id);
+        } catch (e) {
+          hud.setState("idle");
+          if (e.name === "NotAllowedError" && id) {  // tarayıcı otomatik sesi engelledi: Enter'la oku
+            hud.setCaption(null, "Özeti dinlemek için Enter'a bas.");
+            const once = ev => { if (ev.key === "Enter") { window.removeEventListener("keydown", once); speak(id).catch(() => {}); } };
+            window.addEventListener("keydown", once);
+          } else {
+            hud.setCaption(null, e.message);
+          }
+        }
+        busy = false;
+      })();
+    }
   }
 
   // Tasarımı denemek için: hud.html#demo durumları sırayla gösterir

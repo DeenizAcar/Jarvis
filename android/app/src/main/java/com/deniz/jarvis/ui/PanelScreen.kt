@@ -72,6 +72,26 @@ fun PanelScreen(vm: MainViewModel) {
         if (p == null) return@LazyColumn
 
         item {
+            PanelCard("Takvim", p.calendar?.fetchedAt) {
+                val c = p.calendar
+                if (c == null) Text("Takvim henüz PC'ye gönderilmedi.")
+                c?.days?.forEach { day ->
+                    Text(day.label, fontWeight = FontWeight.SemiBold)
+                    if (day.events.isEmpty()) Text("Boş", style = MaterialTheme.typography.bodySmall)
+                    day.events.forEach { e ->
+                        Row {
+                            Text(e.time, Modifier.width(96.dp), style = MaterialTheme.typography.bodySmall)
+                            Text(e.title + (if (e.location.isNotBlank()) " · ${e.location}" else ""),
+                                 Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                vm.calendarStatus?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+                TextButton(onClick = { vm.syncCalendar(force = true) }) { Text("Takvimi şimdi gönder") }
+            }
+        }
+
+        item {
             val ok = p.obs.session == "ok"
             PanelCard("OBS oturumu", if (ok) p.obs.fetchedAt else null) {
                 Text(if (ok) "✓ Açık. Notlar ve devamsızlık gün içinde kendiliğinden kontrol ediliyor."

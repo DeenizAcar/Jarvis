@@ -65,13 +65,15 @@ def _help(_: str) -> RouterReply:
     display = (
         "Şu an yapabildiklerim:\n"
         "- Serbest sohbet ve soru-cevap (Claude)\n"
+        "- \"ödevim var mı\", \"notlarım\", \"devamsızlığım\"\n"
+        "- \"bugün ne var\", \"yarın ne var\", \"bu hafta ne var\", \"cuma ne var\"\n"
+        "- \"sabah özeti\" / \"günün özeti\"\n"
         "- \"saat kaç\", \"bugün ayın kaçı\"\n"
         "- \"yeni konu\": sohbeti sıfırlar\n\n"
-        "Yakında: ödevler ve notlar (Aşama 2), sesli komut (3), takvim (4), "
-        "Spotify ve PC güç kontrolü (5), YouTube (6), TikTok (7)."
+        "Yakında: Spotify ve PC güç kontrolü (Aşama 5), YouTube (6), TikTok (7)."
     )
-    return _say("yardim", "Şimdilik sohbet edebiliyorum, saati ve tarihi söyleyebiliyorum. "
-                          "Okul, takvim, Spotify ve PC kontrolü sırayla geliyor.", display)
+    return _say("yardim", "Ödevlerini, notlarını, devamsızlığını ve takvimini söyleyebilirim, günün özetini "
+                          "verebilirim; geri kalan her şeyi de sorabilirsin.", display)
 
 
 # Sayının okunuşuna göre bulunma eki: 2'de, 3'te, 4'te, 5'te, 6'da, 7'de, 8'de
@@ -93,14 +95,18 @@ def _odev(_: str) -> RouterReply:
     if not snap:
         return _say("odev", "IEULearn'e şu an ulaşamadım, birazdan tekrar dene.")
     items = school.pending_work(snap)
+    solved = school.solved_open_tests(snap)
+    solved_note = f"Açık {solved} test var ama hepsini çözmüşsün." if solved else ""
     if not items:
-        return _say("odev", "Teslim bekleyen ödevin ya da açık testin yok.")
+        return _say("odev", ("Teslim bekleyen ödevin yok. " + solved_note).strip()
+                    if solved else "Teslim bekleyen ödevin ya da açık testin yok.")
     lines = [f"- {it['title']} ({it['course']}, {it['kind']}) · {school.fmt_due(it['due'])} · "
              f"{school.fmt_left(it['due'])}" for it in items]
     first = items[0]
     speak = (f"{len(items)} bekleyen işin var. En yakını {first['title']}, "
              f"{school.fmt_left(first['due'])}.")
     return _say("odev", speak, "**Bekleyen ödev ve testler**\n" + "\n".join(lines)
+                + (f"\n\n_{solved_note}_" if solved else "")
                 + f"\n\n_IEULearn: {school.fmt_due(snap['fetched_at'])}_")
 
 
@@ -168,6 +174,47 @@ def _devamsizlik(_: str) -> RouterReply:
                 + f"\n\n_OBS: {school.fmt_due(obs['fetched_at'])}_")
 
 
+# ── Takvim + özet (Aşama 4) ──────────────────────────────────────────────────
+_GUN_ADLARI = ["pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"]
+_GUN = r"bugün(kü)?|yarın(ki)?|öbür gün|yarından sonra|bu hafta(ki)?|hafta ?sonu|haftaya|gelecek hafta|" \
+       + "|".join(_GUN_ADLARI)
+_TAKVIM = re.compile(
+    rf"^({_GUN})( günü)?( için)? "
+    r"(ne var|neler var|ne yapıyorum|programım( ne)?|planım( ne)?|etkinliklerim|takvimim(de ne var)?|"
+    r"(bir şey|etkinlik|program|plan) var mı)( acaba)?$"
+    r"|^takvim(im|imde ne var|e bak|imi oku)$")
+
+
+def _takvim(t: str) -> RouterReply:
+    from jarvis.modules import calendar as cal
+
+    today = datetime.now().date()
+    if t.startswith("takvim") or t.startswith("bu hafta"):
+        days = cal.week_days(today, "bu hafta") if t.startswith("bu hafta") else cal.week_days(today, "7gün")
+    elif re.match(r"hafta ?sonu", t):
+        days = cal.week_days(today, "hafta sonu")
+    elif t.startswith(("haftaya", "gelecek hafta")):
+        days = cal.week_days(today, "haftaya")
+    elif t.startswith(("öbür gün", "yarından sonra")):
+        days = [today + timedelta(days=2)]
+    elif t.startswith("yarın"):
+        days = [today + timedelta(days=1)]
+    elif t.startswith("bugün"):
+        days = [today]
+    else:
+        wd = _GUN_ADLARI.index(t.split()[0])
+        days = [today + timedelta(days=(wd - today.weekday()) % 7)]
+    speak, display = cal.answer_days(days)
+    return _say("takvim", speak, display)
+
+
+def _ozet(_: str) -> RouterReply:
+    from jarvis.modules import briefing
+
+    speak, display = briefing.build("ask")
+    return _say("ozet", speak, display)
+
+
 # (isim, kalıp, işleyici). Sıra önemli: ilk eşleşen kazanır. Kalıplar normalize edilmiş
 # metne uygulanır (küçük harf, kesme işareti ve noktalama yok).
 INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply]]] = [
@@ -182,7 +229,9 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply]]] = [
     ("devamsizlik", re.compile(r"\b(devamsızlığım|devamsızlık durumum|devamsızlık(ım)? ne durumda)\b"),
      _devamsizlik),
     ("not", re.compile(r"\b(notlarım|notum geldi mi|yeni not var mı|notlar(ım)? ne durumda)\b"), _notlar),
-    ("takvim", re.compile(r"^(bugün|yarın|bu hafta) ne var$|\btakvimim\b"), _soon("Takvim", 4)),
+    ("takvim", _TAKVIM, _takvim),
+    ("ozet", re.compile(r"^(sabah özeti|günün özeti|bugünün özeti|özet ver|özet geç|bana (bir )?özet (ver|geç)|"
+                        r"günü özetle|günümü özetle|günüm nasıl)$"), _ozet),
     ("spotify", re.compile(r"\b(spotify|listemi çal|şarkıyı (geç|değiştir)|sonraki şarkı|müziği (durdur|aç|kapat)|ne çalıyor)\b"),
      _soon("Spotify kontrolü", 5)),
     ("pc_guc", re.compile(r"\b(pcyi|bilgisayarı) (kapat|uyut|kilitle|aç|yeniden başlat)\b"),

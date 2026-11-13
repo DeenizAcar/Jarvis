@@ -36,6 +36,11 @@ quota_switch_ratio = 0.9
 edge_voice = "tr-TR-AhmetNeural"    # diğeri: tr-TR-EmelNeural
 edge_rate = "+0%"
 
+[briefing]
+morning_time = "08:00"             # sabah özeti bildirimi ("" = kapalı)
+calendar_sync_hours = "9-22/3"     # telefondan takvimi bu saatlerde iste (sessiz FCM)
+hud_on_login = true                # oturum açılınca HUD açılsın + sesli açılış özeti
+
 [school]
 check_hours = "8,11,14,17,20,23"   # IEULearn/OBS kontrol saatleri (gece yok)
 active_hours = "8-23"              # hatırlatma ve OBS "canlı tut" saatleri

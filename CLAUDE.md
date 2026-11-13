@@ -7,7 +7,8 @@ Deniz'le **Türkçe** konuş.
 - brief.md §9'daki aşamaları sırayla yap. Her aşamanın sonunda kabul kriterlerini kendin doğrula,
   sonra **Deniz test etsin diye dur**. Test geçince commit at. Push için sor.
 - Durum: **Aşama 0–3 tamam** (otomatik başlatma, ses hattı, HUD, PC'de konuşma; 13 Kas Deniz'in testinden
-  geçti). Sıradaki: **Aşama 4** (takvim + sabah özeti). GPU: RTX 5060 Laptop 8 GB.
+  geçti). **Aşama 4** (takvim + sabah özeti + PC açılış özeti) yazıldı, Deniz'in testini bekliyor
+  (APK 0.4.0). GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
   (`stt.MIN_AVG_LOGPROB`, emin değilse "Tam anlayamadım"). Teşhis için `[voice] debug_keep_audio = true`
@@ -119,6 +120,20 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Çalışma klasörü repo **dışında** (`%LOCALAPPDATA%\Jarvis\brain_workspace`): Claude üst
   klasörlerdeki CLAUDE.md'leri de okur, bu dosya beyne sızmamalı.
 - Hesap **Pro**: kota dar. Basit komutlar yönlendiricide kalmalı (brief §2.4).
+
+## Takvim + özet (`jarvis/modules/calendar.py`, `briefing.py`; Aşama 4)
+- Telefon (`data/CalendarSync.kt`) TÜM takvimleri `CalendarContract.Instances` ile okur (dün → +15 gün,
+  iptal/reddedilen hariç) ve `POST /api/calendar/sync`'e yollar; PC KV'de `calendar_snapshot` tutar.
+  Senkron: uygulama açılınca/öne gelince (5 dk'da bir) + PC'nin sessiz FCM'i (`send_data` →
+  `{"action":"calendar_sync"}`, `[briefing] calendar_sync_hours` ve sabah özetinden 10 dk önce).
+  Tüm gün etkinlikler UTC gece yarısında gelir (`calendar._from_phone`).
+- Sabah özeti: `[briefing] morning_time` → FCM "takvim" kanalı, `data={action: briefing, message_id}`;
+  dokununca telefon HUD'a geçip mesajı sesli okur. Günde bir kez (`briefing_sent`).
+  Okul olayları `school_events` KV'sinde zaman damgalı (son 24 saat özetteki "yeni not" için).
+- Açılış: Görev Zamanlayıcı `jarvis-service.exe --login` → sunucu hazır olunca Edge `--app=/hud#greet`
+  (ayrı profil `%LOCALAPPDATA%\Jarvis\hud_profile`: Edge arka planda açıkken bayraklar yok sayılıyor;
+  `--autoplay-policy=no-user-gesture-required`; Job'dan `CREATE_BREAKAWAY_FROM_JOB` ile çıkar).
+  Test: `scripts\jarvis-servis.ps1 acilis`. `uv run jarvis-school ozet | sabah-ozeti | takvim-iste`.
 
 ## Okul (`jarvis/modules/learn.py`, `obs.py`, `school.py`)
 - **CAPTCHA kuralı:** OBS güvenlik kodunu Claude ASLA okumaz/çözmez/hesaplamaz (işlem olsa bile).
