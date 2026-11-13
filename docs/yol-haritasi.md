@@ -49,7 +49,7 @@ derse ayrıca açıklama beklemeden sıradaki ⏳ adıma başla; bitince bu list
 | 1 | Yönlendirici zenginleştirme + Claude selamı + günaydın + ders ders ödev + takma adlar + günaydın müziği | ✅ 13 Kas (APK 0.4.1) |
 | 2 | **Aşama 5 = PC kontrolü** (14 Kas gecesi bitti + commit, bakım dahil; telefonla yapılacak testler ve ışığı artırma hatası `docs/test-listesi.md`'de): PC güç (uyut/kapat/kilitle + WoL ayarları, BIOS'a Deniz bakar) + Spotify + "YouTube <arama>" + modlar + Control Center profilleri (aşağıda "PC kontrolü"). Sonunda vakit kalırsa **bakım:** veritabanının günlük yedeği, IEULearn/OBS kontrolü üst üste başarısız olursa tek bildirim. | ✅ 14 Kas (kalan testler listede) |
 | 3 | **V1 istatistik:** 2 YouTube kanalı (Data API, OAuth; Deniz Google Cloud projesinde izin verir) + 2 TikTok hesabı (Studio, kalıcı tarayıcı profili; Deniz bir kez giriş yapar). Sabah özetinde hesap başına satır. **14 Kas gecesi:** YouTube kısmı yazıldı + commit (`youtube.py`, sahte verili test); Deniz'in kurulumu (Google Cloud + `giris`) ve testi bekliyor (test-listesi §6). TikTok kısmı Deniz'in onayı/kullanıcı adlarını bekliyor. | 🔶 YouTube yazıldı, TikTok bekliyor |
-| 4 | **V2 yorum/oy + V3 konu önerisi** → masaüstü dosyası → telefondan/HUD'dan onay. V3'ün aday toplama kısmı yapıldı (14 Kas, `topics.py`, "neden konuları"). **14 Kas gecesi:** YouTube yorumlarından A/B oy sayımı yazıldı (`votes.py`, "oylar ne durumda"); kalan: TikTok yorumları, "kazanan + yüzdeler + yorumlar" dosyası, onay akışı. | ⏳ (oy sayımı hazır) |
+| 4 | **V2 yorum/oy + V3 konu önerisi** → masaüstü dosyası → telefondan/HUD'dan onay. V3'ün aday toplama kısmı yapıldı (14 Kas, `topics.py`, "neden konuları"). **14 Kas gecesi:** YouTube yorumlarından A/B oy sayımı yazıldı (`votes.py`, "oylar ne durumda") + yayından 24 saat sonra `Masaüstü\Jarvis\oy-<hesap>-<tarih>-<video>.md` (kazanan, yüzdeler, gerçek yorumlar, `previousResult` taslağı) ve tek "sosyal" bildirimi; kalan: TikTok yorumları, onay akışı. | ⏳ (oy sayımı hazır) |
 | 5 | **V4 üretim** (SecimliTiktok'ta kısıtlı `claude -p`, Sonnet). | ⏳ |
 | 6 | **V5 otomatik paylaşım** (15 dk iptal bildirimi + ilk yorum). → **1.0** | ⏳ |
 | 7 | **1.0 kapanışı:** tanışma soru-cevabı (günlük düzen, alışkanlıklar, hedefler) → 2.0 planı ("Hey Jarvis", diyet/spor programı + soru-cevaptan çıkanlar); Aşama 8 (offline/röle) 2.0'a mı kalsın kararı. | ⏳ |
@@ -70,6 +70,9 @@ Deniz bu oturumu başlatıp uyuyor; soru sorulamaz. 5 saatlik pencerenin ~%50'si
 - **Bitince:** CLAUDE.md "Durum" ve bu kuyruğu güncelle, commit'le, `docs/test-listesi.md`'ye sabah denenecekleri ekle,
   sonra **PC'yi kapat** (Deniz'in isteği): `shutdown /s /t 120 /c "Jarvis: gece işi bitti"`. Kapatmadan önce
   başka açık iş/süreç kalmadığından emin ol. Limit ortada biterse PC açık kalır, sorun değil.
+  **Ek (14 Kas, Deniz):** iş bitince **hemen kapatma**; Deniz limitine bakmak isteyebilir. Önce kalan Deniz'siz
+  işleri yap; kapatma sayacını en son, Deniz'in gördüğü bir mesajla ve uzun süreyle (ör. 10 dk, `shutdown /a` iptal) kur.
+  Deniz uyanıksa (mesaj yazıyorsa) kapatmayı ona sor.
 
 ### Deniz'in günlük düzeni (13 Kas)
 - Hafta içi ~08:00 uyanır → sabah özeti 08:00 (`[briefing] morning_time`).

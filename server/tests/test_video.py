@@ -73,7 +73,7 @@ check("yazarsız birebir kopya tek oy", (noauthor.a, noauthor.b) == (1, 1), noau
 secrets_store = {"youtube_token_secim_sende": json.dumps({"refresh_token": "r1"})}
 youtube.get_secret = secrets_store.get
 youtube._client = lambda: {"client_id": "id", "client_secret": "sec"}
-now = datetime(2026, 11, 14, 9, 0, tzinfo=timezone.utc)
+now = datetime.now(timezone.utc).replace(microsecond=0)
 pub_old = (now - timedelta(days=2)).isoformat().replace("+00:00", "Z")
 pub_new = (now - timedelta(hours=30)).isoformat().replace("+00:00", "Z")
 requests = []
@@ -119,6 +119,13 @@ def fake_http(method, url, data=None, headers=None, timeout=30):
 
 
 youtube._http = fake_http
+from jarvis.modules import topics  # noqa: E402
+from jarvis.notify import fcm  # noqa: E402
+
+fake_desktop = Path(tempfile.mkdtemp())
+topics.desktop = lambda: fake_desktop  # gerçek masaüstüne yazma
+notes = []
+fcm.send = lambda title, body, channel="sistem", data=None: notes.append((title, body, channel))
 check("bağlı hesap sadece secim_sende", youtube.connected() == ["secim_sende"], youtube.connected())
 snap = youtube.refresh()
 e = snap.get("secim_sende", {})
@@ -133,6 +140,17 @@ check("KV'ye yazıldı", youtube.snapshot().get("secim_sende", {}).get("channel_
 n_req = len(requests)
 youtube.stats(max_age_min=30)
 check("taze görüntü tekrar istek atmaz", len(requests) == n_req)
+
+# refresh() yayından 30 saat geçmiş videonun oy dosyasını kendisi yazdı
+files = sorted(fake_desktop.glob("Jarvis/oy-*.md"))
+text = files[0].read_text(encoding="utf-8") if files else ""
+check("30 saat → oy dosyası yazıldı", len(files) == 1 and "Berabere" in text and "B olsun lütfen" in text
+      and '"percent": 50' in text, text[:300])
+young = {"secim_sende": {**e, "video": {**e["video"], "id": "genc",
+                                         "published": (now - timedelta(hours=20)).isoformat()}}}
+check("yayından 20 saat → oy dosyası yazılmaz", youtube.write_vote_files(young, now) == [])
+check("tek bildirim (sosyal)", len(notes) == 1 and notes[0][2] == "sosyal", notes)
+check("aynı video için ikinci kez yazılmaz", youtube.write_vote_files(snap, now) == [] and len(notes) == 1)
 
 speak, display = youtube.report(snap, now)
 check("sesli satır", speak and speak[0].startswith("Seçim Sende: YouTube son videosu 1234 izlenme, 56 beğeni, 7 yorum."),

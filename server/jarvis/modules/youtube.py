@@ -312,6 +312,63 @@ def check_account(slug: str) -> dict:
     return entry
 
 
+VOTE_FILE_HOURS = 24  # oy sonucu dosyası yayından bu kadar sonra yazılır (SecimliTiktok: sayım 24 saatte)
+
+
+def vote_markdown(entry: dict) -> str:
+    """Oy sonucu dosyası: kazanan + yüzdeler + gerçek yorumlar + bölüm JSON'una girecek `previousResult` taslağı.
+    Seçenek adları (label) bölümün kendisinden gelir; burada bilinmez, üretimi yapan oturum doldurur."""
+    v, vt = entry["video"], entry["votes"]
+    win = {"A": "A kazandı", "B": "B kazandı"}.get(vt["winner"], "Berabere")
+    lines = [f"# Oy sonucu: {v['title']}", "", f"{entry['name']} · {v['url']} · yayın {v['published'][:10]}", "",
+             f"**{win}:** A %{vt['pct_a']} ({vt['a']} oy) · B %{vt['pct_b']} ({vt['b']} oy)", "",
+             f"- Bakılan yorum: {vt['comments']} (platform: {', '.join(vt.get('platforms', ['youtube']))})",
+             f"- Aynı hesabın fazladan oyları (sayılmadı): {vt['duplicates']}",
+             f"- A ve B birlikte geçen yorumlar (sayılmadı): {vt['ambiguous']}",
+             f"- Kanal sahibinin oyu (sayıldı, gösterilmez): {vt['owner_vote'] or '-'}", ""]
+    if vt.get("quotes"):
+        lines += ["## Videoda gösterilebilecek gerçek yorumlar", ""]
+        lines += [f"- “{q['text']}” — {q['author']} ({q['vote']}, {q['likes']} beğeni)" for q in vt["quotes"]]
+        lines.append("")
+    prev = {"question": "?", "options": [{"key": "A", "label": "?", "percent": vt["pct_a"]},
+                                         {"key": "B", "label": "?", "percent": vt["pct_b"]}],
+            "winner": vt["winner"], "comments": [{"user": q["author"], "text": q["text"]} for q in vt.get("quotes", [])]}
+    lines += ["## `previousResult` taslağı (soru ve seçenek adlarını önceki bölümden doldur)", "", "```json",
+              json.dumps(prev, ensure_ascii=False, indent=2), "```", ""]
+    return "\n".join(lines)
+
+
+def write_vote_files(snap: dict, now: datetime | None = None) -> list[Path]:
+    """Hikâye kanallarında yayından 24 saat geçmiş ve oyu olan son video için Masaüstü\\Jarvis\\oy-<video>.md
+    yazar; her video için BİR kez (KV `vote_file_<id>`) ve telefona tek bildirim."""
+    from jarvis.modules.topics import desktop
+
+    now = now or datetime.now().astimezone()
+    written = []
+    for slug, e in snap.items():
+        v, vt = e.get("video"), e.get("votes")
+        if not v or not vt or not vt["a"] + vt["b"] or kv_get(f"vote_file_{v['id']}"):
+            continue
+        if _ago(v["published"], now)[0] < VOTE_FILE_HOURS:
+            continue
+        folder = desktop() / "Jarvis"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"oy-{slug}-{v['published'][:10]}-{v['id']}.md"
+        path.write_text(vote_markdown(e), encoding="utf-8")
+        kv_set(f"vote_file_{v['id']}", path.name)
+        written.append(path)
+        log.info("Oy sonucu yazıldı: %s", path)
+        try:
+            from jarvis.notify.fcm import send
+
+            win = "berabere" if vt["winner"] is None else f"{vt['winner']} kazandı"
+            send(f"{e['name']}: oy sonucu", f"{v['title']}: {win} (A %{vt['pct_a']} · B %{vt['pct_b']}). "
+                 "Ayrıntı masaüstünde, Jarvis klasöründe.", "sosyal")
+        except Exception as ne:
+            log.warning("Oy bildirimi gönderilemedi: %s", ne)
+    return written
+
+
 def refresh() -> dict:
     """Bağlı tüm hesapları okur, KV'ye yazar. Hesaplardan biri hata verirse eskisi kalır ve hata yükseltilir
     (zamanlayıcıdaki `school.checked` üst üste hatada tek bildirim atar)."""
@@ -327,6 +384,10 @@ def refresh() -> dict:
         if slug not in accounts():
             snap.pop(slug)
     kv_set(SNAPSHOT_KEY, json.dumps(snap, ensure_ascii=False))
+    try:
+        write_vote_files(snap)
+    except OSError as e:
+        log.warning("Oy dosyası yazılamadı: %s", e)
     if errors:
         raise YouTubeError("; ".join(errors))
     return snap

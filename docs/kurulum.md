@@ -287,6 +287,9 @@ votes = false
 - **Her hesap tek oy**; aynı kişi birden çok yazdıysa **son yorumu** geçerli. Kopya/spam böylece tek oy olur.
 - Kanal sahibinin oyu sayılır ama alıntı olarak seçilmez; aile oyları sayılır. Alıntılar gerçek yorum metnidir.
 - Sesli özet oyu yayından 20 saat sonra söyler; ekranda hep görünür ("sayım yayından 24 saat sonra" notuyla).
+- Yayından 24 saat sonraki ilk kontrolde `Masaüstü\Jarvis\oy-<hesap>-<tarih>-<video>.md` yazılır (kazanan, yüzdeler,
+  sayılmayanlar, gösterilebilecek gerçek yorumlar, bölüm JSON'u için `previousResult` taslağı) ve telefona tek
+  "sosyal" bildirimi gider. Her video için bir kez.
 
 ### Yükleme
 `youtube.upload()` yazıldı ama **denenmedi** ve şimdilik **sadece private** kabul eder. Otomatik paylaşım (V5)

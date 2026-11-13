@@ -60,6 +60,8 @@ olmadan "son videom kaç izlendi" → "YouTube hesapların henüz bağlı değil
 - [ ] Sesle: "son videom kaç izlendi", "oylar ne durumda".
 - [ ] "YouTube Dost Kayaoğlu" → hesap bağlıyken artık arama sayfası değil **ilk video** açılmalı.
 - [ ] Ertesi sabah özetinde selamdan sonra "Seçim Sende: YouTube son videosu …" satırı.
+- [ ] Seçim Sende'deki son video 24 saati geçince: masaüstünde `Jarvis\oy-secim_sende-….md` + telefonda
+      "oy sonucu" bildirimi. Dosya video üretiminde işine yarıyor mu?
 
 ## Sorular (cevaplarsan ayarlarım)
 1. Güzin film'de kapanacak uygulama listesi uygun mu? (Şu an: Epic, VS Code, Visual Studio, Unity, GitHub Desktop,
