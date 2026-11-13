@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
     private fun handleAction(intent: Intent?) {
         when (intent?.getStringExtra("action")) {
             "obs_login" -> vm.requestObsLogin()
+            "update" -> vm.startUpdate()
         }
     }
 }

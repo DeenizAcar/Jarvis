@@ -283,15 +283,4 @@ def _safe(fn) -> None:
         log.exception("%s başarısız", fn.__name__)
 
 
-def start_scheduler():
-    from apscheduler.schedulers.background import BackgroundScheduler
-
-    cfg = load_config().school
-    s = BackgroundScheduler(timezone="Europe/Istanbul")
-    s.add_job(lambda: _safe(check_learn), "cron", hour=cfg.check_hours, minute=7, id="learn")
-    s.add_job(lambda: _safe(check_obs), "cron", hour=cfg.check_hours, minute=12, id="obs")
-    s.add_job(lambda: _safe(obs_keep_alive), "cron", hour=cfg.active_hours,
-              minute=f"*/{cfg.keepalive_minutes}", id="obs_keepalive")
-    s.add_job(lambda: _safe(check_reminders), "cron", hour=cfg.active_hours, minute="*/15", id="reminders")
-    s.start()
-    return s
+# Zamanlama: jarvis/scheduler/jobs.py

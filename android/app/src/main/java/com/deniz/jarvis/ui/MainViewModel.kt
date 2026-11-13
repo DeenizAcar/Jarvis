@@ -5,7 +5,10 @@ import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.deniz.jarvis.BuildConfig
+import com.deniz.jarvis.data.ApkInfo
 import com.deniz.jarvis.data.PanelDto
+import com.deniz.jarvis.update.Updater
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,6 +56,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 delay(if (online == true) 15_000 else 5_000)
             }
         }
+        checkUpdate()
         if (paired) {
             loadHistory()
             syncPush()
@@ -209,6 +213,52 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             obsBusy = false
+        }
+    }
+
+    // ── Kendi kendini güncelleme ──
+    var update by mutableStateOf<ApkInfo?>(null)
+        private set
+    var updateProgress by mutableStateOf<Float?>(null)
+        private set
+    var updateStatus by mutableStateOf<String?>(null)
+        private set
+    /** Bilinmeyen uygulama izni gerekiyorsa Activity ayar ekranını açar. */
+    var needsInstallPermission by mutableStateOf(false)
+
+    fun checkUpdate(announce: Boolean = false) {
+        viewModelScope.launch {
+            runCatching { api.latestApk() }
+                .onSuccess {
+                    update = it.takeIf { it.versionCode > BuildConfig.VERSION_CODE }
+                    if (announce) updateStatus = if (update == null) "Jarvis güncel (${BuildConfig.VERSION_NAME})." else null
+                }
+                .onFailure { if (announce) updateStatus = it.message }
+        }
+    }
+
+    fun startUpdate() {
+        val info = update ?: run { checkUpdate(announce = true); return }
+        if (updateProgress != null) return
+        val ctx = getApplication<Application>()
+        if (!Updater.canInstall(ctx)) {
+            needsInstallPermission = true
+            updateStatus = "Jarvis'e \"bilinmeyen uygulamaları yükle\" izni ver, sonra tekrar Güncelle'ye bas."
+            return
+        }
+        viewModelScope.launch {
+            updateStatus = "Sürüm ${info.versionName} indiriliyor…"
+            updateProgress = 0f
+            try {
+                val file = java.io.File(ctx.cacheDir, "jarvis-update.apk")
+                api.downloadApk(file) { p -> updateProgress = p }
+                updateStatus = "Kuruluyor…"
+                Updater.install(ctx, file)
+            } catch (e: Exception) {
+                updateStatus = "Güncelleme başarısız: ${e.message}"
+            } finally {
+                updateProgress = null
+            }
         }
     }
 

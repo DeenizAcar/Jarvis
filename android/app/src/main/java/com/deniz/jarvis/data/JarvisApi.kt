@@ -46,6 +46,13 @@ data class FcmRequest(@SerialName("fcm_token") val fcmToken: String)
 data class ObsLoginRequest(val code: String)
 
 @Serializable
+data class ApkInfo(
+    @SerialName("version_code") val versionCode: Int,
+    @SerialName("version_name") val versionName: String,
+    val size: Long = 0,
+)
+
+@Serializable
 data class PanelDto(val learn: LearnPanel? = null, val obs: ObsPanel, val errors: List<String> = emptyList())
 
 @Serializable
@@ -138,6 +145,36 @@ class JarvisApi(private val settings: Settings) {
 
     suspend fun registerFcm(token: String) {
         call<Unit>("/api/devices/fcm", json.encodeToString(FcmRequest.serializer(), FcmRequest(token)), null)
+    }
+
+    // ── Güncelleme ──
+    suspend fun latestApk(): ApkInfo = call("/apk/latest", null, ApkInfo.serializer(), auth = false)
+
+    /** APK'yı dosyaya indirir; progress 0..1 */
+    suspend fun downloadApk(target: java.io.File, progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+        val response = try {
+            client.newCall(Request.Builder().url(settings.serverUrl + "/apk").build()).execute()
+        } catch (e: IOException) {
+            throw ApiException("PC'ye ulaşılamıyor. PC açık mı, Tailscale bağlı mı?")
+        }
+        response.use {
+            if (!it.isSuccessful) throw ApiException("APK indirilemedi: HTTP ${it.code}", it.code)
+            val body = it.body ?: throw ApiException("APK boş geldi.")
+            val total = body.contentLength().coerceAtLeast(1)
+            var done = 0L
+            body.byteStream().use { input ->
+                target.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        progress((done.toFloat() / total).coerceAtMost(1f))
+                    }
+                }
+            }
+        }
     }
 
     // ── Okul (Aşama 2) ──

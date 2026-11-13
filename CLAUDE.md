@@ -66,7 +66,10 @@ Deniz'le **Türkçe** konuş.
 - Sürümler: Gradle 8.14.3, AGP 8.13.0, Kotlin 2.2.10 (önbellekte). Kütüphaneleri Kotlin 2.2 ile
   uyumlu döneme göre seç (`gradle/libs.versions.toml`); çok yeni sürümler Kotlin metadata hatası verebilir.
 - Paket `com.deniz.jarvis`, minSdk 26. Her yeni APK'da `versionCode`/`versionName` artır.
-- Kurulum: telefon `http://100.119.168.10:8765/apk`'dan indirir (USB/adb gerekmez).
+- **Güncelleme:** uygulama kendini günceller (0.2.2+). Yeni APK derlenince servis 1 dk içinde telefona
+  "güncelleme hazır" bildirimi atar → dokun → indirir + PackageInstaller ile kurar. `versionCode`
+  artırılmazsa güncelleme görünmez. Elle yedek: `http://100.119.168.10:8765/apk`.
+- Windows'ta çıplak `python` komutu Store kısayoluna gidip takılabilir; her zaman `uv run python`.
 - Telefonda Tailscale **"Use Tailscale DNS" kapalı** olmalı; açıkken FCM `SERVICE_NOT_AVAILABLE`
   verir ve bildirimler gelmez. Cleartext HTTP sadece Tailscale IP'si ve `ts.net` için açık
   (`res/xml/network_security_config.xml`).

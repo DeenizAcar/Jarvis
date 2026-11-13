@@ -91,6 +91,12 @@ fun SettingsScreen(vm: MainViewModel) {
             ) { Text("Kaydet") }
         }
 
+        Section("Uygulama") {
+            Text("Sürüm ${BuildConfig.VERSION_NAME}")
+            OutlinedButton(onClick = { vm.checkUpdate(announce = true) }) { Text("Güncellemeleri denetle") }
+            vm.updateStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+
         Text("Jarvis ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall)
     }
 }

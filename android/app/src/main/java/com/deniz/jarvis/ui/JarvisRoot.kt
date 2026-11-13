@@ -1,7 +1,16 @@
 package com.deniz.jarvis.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -76,17 +85,53 @@ fun JarvisRoot(vm: MainViewModel) {
             }
         },
     ) { padding ->
-        Box(
+        Column(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .imePadding()
         ) {
-            when (tab) {
-                0 -> ChatScreen(vm, onOpenSettings = { tab = 2 })
-                1 -> PanelScreen(vm)
-                else -> SettingsScreen(vm)
+            UpdateBanner(vm)
+            Box(Modifier.weight(1f)) {
+                when (tab) {
+                    0 -> ChatScreen(vm, onOpenSettings = { tab = 2 })
+                    1 -> PanelScreen(vm)
+                    else -> SettingsScreen(vm)
+                }
+            }
+        }
+    }
+}
+
+/** Yeni sürüm varsa üstte görünen şerit; indirme sırasında ilerleme gösterir. */
+@Composable
+private fun UpdateBanner(vm: MainViewModel) {
+    val context = LocalContext.current
+    LaunchedEffect(vm.needsInstallPermission) {
+        if (vm.needsInstallPermission) {
+            vm.needsInstallPermission = false
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+            )
+        }
+    }
+    val info = vm.update
+    if (info == null && vm.updateProgress == null) return
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    vm.updateStatus ?: "Jarvis ${info?.versionName} hazır.",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (vm.updateProgress == null) {
+                    Button(onClick = { vm.startUpdate() }) { Text("Güncelle") }
+                }
+            }
+            vm.updateProgress?.let {
+                LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
         }
     }

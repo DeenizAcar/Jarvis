@@ -28,7 +28,7 @@ from jarvis.storage.db import Device, Message, kv_get, kv_set, select, session
 async def lifespan(_app: FastAPI):
     scheduler = None
     if not os.environ.get("JARVIS_NO_SCHEDULER"):
-        from jarvis.modules.school import start_scheduler
+        from jarvis.scheduler.jobs import start_scheduler
         scheduler = start_scheduler()
     yield
     if scheduler:
@@ -104,16 +104,26 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-APK_PATH = SERVER_DIR.parent / "android/app/build/outputs/apk/debug/app-debug.apk"
-
-
 @app.get("/apk")
 def apk() -> FileResponse:
     """Son derlenen uygulamayı telefona indirmek için (sadece Tailscale'den erişilir)."""
+    from jarvis.modules.app_update import APK_PATH
+
     if not APK_PATH.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "APK henüz derlenmedi.")
     return FileResponse(APK_PATH, media_type="application/vnd.android.package-archive",
                         filename="jarvis.apk")
+
+
+@app.get("/apk/latest")
+def apk_latest() -> dict:
+    """Uygulamanın kendi kendini güncellemesi için: son derlenen sürüm."""
+    from jarvis.modules.app_update import latest
+
+    info = latest()
+    if not info:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "APK henüz derlenmedi.")
+    return info
 
 
 @app.post("/api/pair", response_model=PairOut)
