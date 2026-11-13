@@ -28,8 +28,11 @@ ortada parçacık alanı. Durumlar: boşta (yavaş dönüş, nefes), dinliyor (m
 düşünüyor (yay ve sarı noktalar döner), konuşuyor (ses seviyesine göre nabız, parçacıklar dışa itilir).
 Öneri: tek HTML Canvas/JS dosyası: PC'de servis `/hud` sunar (Edge `--app` penceresi), telefonda APK'ya
 gömülü WebView (PC kapalıyken de çalışır). Konuşma senkronu: PC, TTS sesiyle birlikte ~30 fps ses yüksekliği
-zarfı gönderir; Android'de Visualizer/ek izin gerekmez. Açık soru: PC ekranı telefonu mu yansıtır, yoksa
-PC'de de mikrofon + hoparlörle konuşulur mu (brief'te PC'de ses yok)?
+zarfı gönderir; Android'de Visualizer/ek izin gerekmez. **Karar: PC'de de konuşulur** (PC mikrofonu +
+hoparlörü, brief §6'ya ek). Dikkat: tarayıcı mikrofonu (`getUserMedia`) sadece güvenli bağlamda çalışır;
+`http://100.x` güvenli sayılmaz. Ya servis ayrıca `127.0.0.1`'i de dinler (HUD oradan açılır; 0.0.0.0 yasağı
+bozulmaz), ya da mikrofon Python'da (`sounddevice`) kaydedilir, kısayol tuşuyla bas-konuş. PC'de ses
+PC hoparlöründen çalar; telefonla aynı anda konuşulursa çakışmasın.
 
 **Ertelenebilir:** Aşama 7 TikTok (kırılgan, bot tespiti riski), Piper (edge-tts + Android TTS yeterli olabilir).
 
