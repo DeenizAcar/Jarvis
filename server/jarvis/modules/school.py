@@ -146,16 +146,23 @@ def check_reminders(now: datetime | None = None) -> list[tuple[str, str]]:
 
 # ── OBS ──────────────────────────────────────────────────────────────────────
 def apply_limits(attendance: list[dict]) -> list[dict]:
-    """config'teki gerçek sınırları uygular (OBS'nin hesabı yanlış olabiliyor).
-    "yok" → devam zorunluluğu yok (uyarı verilmez). Haftalık saati 0 olan türün sınırı yok sayılır."""
+    """config'teki gerçek sınırları uygular ve dersi TOPLAM olarak değerlendirir.
+
+    Bazı hocalar teorik/uygulamayı ayrı, bazıları toplu girdiği için ayrı saymak yanıltıcı:
+    total_absent = teorik + uygulama, total_limit = sınırların toplamı (Deniz'in tercihi).
+    config değeri: [teorik, uygulama] (toplanır), tek sayı (doğrudan toplam) veya "yok".
+    Haftalık saati 0 olan türün sınırı toplama katılmaz (ör. 3+0 ders)."""
     limits = load_config().school.absence_limits
     out = []
     for a in attendance:
         a = dict(a, required=True)
         hours = re.match(r"(\d+)\+(\d+)", a.get("hours") or "")
         override = limits.get(a["code"])
+        total_override = None
         if isinstance(override, str):
             a.update(required=False, theory_limit=None, practice_limit=None)
+        elif isinstance(override, (int, float)):
+            total_override = int(override)
         elif isinstance(override, (list, tuple)) and len(override) == 2:
             a["theory_limit"], a["practice_limit"] = int(override[0]), int(override[1])
         if hours:
@@ -163,6 +170,9 @@ def apply_limits(attendance: list[dict]) -> list[dict]:
                 a["theory_limit"] = None
             if hours.group(2) == "0":
                 a["practice_limit"] = None
+        a["total_absent"] = a["theory_absent"] + a["practice_absent"]
+        parts = [x for x in (a["theory_limit"], a["practice_limit"]) if x]
+        a["total_limit"] = total_override or (sum(parts) if parts and a["required"] else None)
         out.append(a)
     return out
 
@@ -249,18 +259,17 @@ def diff_obs(old: dict, new: dict) -> list[tuple[str, str]]:
         oa = old_a.get(a["code"])
         if not oa or not a["required"]:
             continue
-        for kind, label in (("theory", "teorik"), ("practice", "uygulama")):
-            now_h, old_h, limit = a[f"{kind}_absent"], oa[f"{kind}_absent"], a[f"{kind}_limit"]
-            if now_h <= old_h:
-                continue
-            ev.append(("Devamsızlık", f"{a['code']} {a['name']} · {label} +{now_h - old_h} saat"
-                       + (f" (toplam {now_h}/{limit})" if limit else "")))
-            if limit and now_h >= limit > old_h:
-                ev.append(("Devamsızlık sınırı doldu",
-                           f"{a['code']} {a['name']} · {label} {now_h}/{limit} saat"))
-            elif limit and now_h >= warn * limit > old_h:
-                ev.append(("Devamsızlık sınırına yaklaştın",
-                           f"{a['code']} {a['name']} · {label} {now_h}/{limit} saat"))
+        now_h, limit = a["total_absent"], a["total_limit"]
+        old_h = oa["theory_absent"] + oa["practice_absent"]
+        if now_h <= old_h:
+            continue
+        name = f"{a['code']} {a['name']}"
+        ev.append(("Devamsızlık", f"{name} · +{now_h - old_h} saat"
+                   + (f" ({limit} saatlik haktan {now_h} saat kullanıldı)" if limit else f" (toplam {now_h} saat)")))
+        if limit and now_h >= limit > old_h:
+            ev.append(("Devamsızlık hakkı doldu", f"{name} · {limit} saatlik haktan {now_h} saat kullanıldı"))
+        elif limit and now_h >= warn * limit > old_h:
+            ev.append(("Devamsızlık hakkın azaldı", f"{name} · {limit - now_h} saat hakkın kaldı"))
     return ev
 
 

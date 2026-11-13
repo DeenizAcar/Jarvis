@@ -51,7 +51,9 @@ Deniz'le **Türkçe** konuş.
   `/student/mygrades/overview-fragment` (HTML parçaları, `data-*` öznitelikleri sabit). Açık test,
   not defterinde `exam:<id>` notlandıysa "çözülmüş" sayılır.
 - OBS: menü linkleri oturuma özel (`start.aspx?gkm=...`), her seferinde ana sayfadan okunur.
-  Sayfalar: `not_listesi_op.aspx`, `ders_yoklama_durum.aspx`. Devamsızlık sınırı bilgi ikonunun `title`'ında.
+  Sayfalar: `not_listesi_op.aspx`, `ders_yoklama_durum.aspx`.
+- **Devamsızlık TOPLAM izlenir** (teorik + uygulama, Deniz'in tercihi: hocalar tutarsız giriyor).
+  Gerçek sınırlar `config.toml` `[school.absence_limits]`'te; OBS'nin kendi sınırı (%110) yanlış.
 - Anlık görüntüler KV'de (`learn_snapshot`, `obs_snapshot`); ilk kontrolde bildirim gitmez.
   Test: `uv run jarvis-school simulate-grade`. Zamanlayıcı (APScheduler) sunucu açılınca başlar;
   testlerde `JARVIS_NO_SCHEDULER=1`.

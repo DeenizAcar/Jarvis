@@ -125,7 +125,7 @@ fun PanelScreen(vm: MainViewModel) {
         }
 
         item {
-            PanelCard("Devamsızlık (saat / sınır)", p.obs.fetchedAt) {
+            PanelCard("Devamsızlık (kullanılan / toplam hak)", p.obs.fetchedAt) {
                 if (p.obs.attendance.isEmpty()) Text("OBS henüz kontrol edilmedi.")
                 p.obs.attendance.forEach { AttendanceRow(it) }
             }
@@ -135,20 +135,21 @@ fun PanelScreen(vm: MainViewModel) {
     if (vm.obsDialogOpen) ObsLoginDialog(vm)
 }
 
+/** Ders toplam hak üzerinden izlenir: teorik + uygulama birlikte (bazı hocalar toplu giriyor). */
 @Composable
 private fun AttendanceRow(a: AttendanceDto) {
     Column(Modifier.padding(vertical = 2.dp)) {
         Text("${a.code} ${a.name}", style = MaterialTheme.typography.bodyMedium)
-        if (!a.entered) {
-            Text("Yoklama girilmemiş", style = MaterialTheme.typography.bodySmall)
-            return
-        }
-        listOf(Triple("Teorik", a.theoryAbsent, a.theoryLimit), Triple("Uygulama", a.practiceAbsent, a.practiceLimit))
-            .filter { (_, _, limit) -> limit != null && limit > 0 }
-            .forEach { (label, absent, limit) ->
-                val ratio = absent.toFloat() / limit!!
+        val used = a.totalAbsent ?: (a.theoryAbsent + a.practiceAbsent)
+        val limit = a.totalLimit
+        when {
+            !a.required -> Text("Devam zorunluluğu yok", style = MaterialTheme.typography.bodySmall)
+            limit == null || limit <= 0 -> Text("$used saat (sınır bilinmiyor)", style = MaterialTheme.typography.bodySmall)
+            else -> {
+                val ratio = used.toFloat() / limit
+                val left = limit - used
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("$label $absent/$limit", Modifier.width(110.dp), style = MaterialTheme.typography.bodySmall)
+                    Text("$used/$limit saat", Modifier.width(90.dp), style = MaterialTheme.typography.bodySmall)
                     LinearProgressIndicator(
                         progress = { ratio.coerceIn(0f, 1f) },
                         modifier = Modifier.weight(1f).height(6.dp),
@@ -159,7 +160,13 @@ private fun AttendanceRow(a: AttendanceDto) {
                         },
                     )
                 }
+                Text(
+                    if (left < 0) "${-left} saat fazla" else "$left saat hakkın kaldı",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (ratio >= 0.8f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+        }
     }
 }
 

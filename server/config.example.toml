@@ -28,7 +28,8 @@ active_hours = "8-23"              # hatırlatma ve OBS "canlı tut" saatleri
 keepalive_minutes = 10
 absence_warn_ratio = 0.8           # sınırın bu oranında uyar
 
-# Gerçek devamsızlık sınırları (saat): [teorik, uygulama]. "yok" = devam zorunluluğu yok.
+# Gerçek devamsızlık sınırları (saat). Ders TOPLAM hak üzerinden izlenir (teorik + uygulama):
+#   [teorik, uygulama] → toplanır · tek sayı → doğrudan toplam hak · "yok" → devam zorunluluğu yok.
 # Burada olmayan derslerde OBS'nin kendi hesapladığı sınır kullanılır.
 [school.absence_limits]
 "ING 101" = "yok"

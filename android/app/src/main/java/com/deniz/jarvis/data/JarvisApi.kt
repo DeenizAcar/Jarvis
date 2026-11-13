@@ -98,6 +98,10 @@ data class AttendanceDto(
     @SerialName("practice_absent") val practiceAbsent: Int,
     @SerialName("theory_limit") val theoryLimit: Int? = null,
     @SerialName("practice_limit") val practiceLimit: Int? = null,
+    // Teorik + uygulama toplamı (Deniz'in tercihi: ders toplam hak üzerinden izlenir)
+    @SerialName("total_absent") val totalAbsent: Int? = null,
+    @SerialName("total_limit") val totalLimit: Int? = null,
+    val required: Boolean = true,
 )
 
 class ApiException(message: String, val status: Int = 0) : Exception(message)

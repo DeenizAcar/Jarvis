@@ -138,34 +138,33 @@ def _devamsizlik(_: str) -> RouterReply:
     obs = school.obs_view()
     if not obs:
         return _say("devamsizlik", "Devamsızlık bilgisi yok. Önce Panel'den OBS güvenlik kodunu gir.")
-    rows, worst = [], (0.0, None)
+    # Teorik + uygulama TOPLAM olarak değerlendirilir (Deniz'in tercihi; bkz. school.apply_limits)
+    rows, tracked = [], []
     for a in obs["attendance"]:
         if not a.get("required", True):
             rows.append(f"- {a['code']} {a['name']}: devam zorunluluğu yok")
             continue
-        parts = []
-        for kind, label in (("theory", "T"), ("practice", "U")):
-            lim = a[f"{kind}_limit"]
-            if lim:
-                parts.append(f"{label} {a[f'{kind}_absent']}/{lim}")
-                ratio = a[f"{kind}_absent"] / lim
-                if ratio > worst[0]:
-                    worst = (ratio, a)
-        rows.append(f"- {a['code']} {a['name']}: " + (", ".join(parts) if a["entered"] else "yoklama girilmemiş"))
-    if worst[1]:
-        a = worst[1]
-        kind = "theory" if a["theory_limit"] and a["theory_absent"] / a["theory_limit"] >= worst[0] else "practice"
-        absent, limit = a[f"{kind}_absent"], a[f"{kind}_limit"]
-        speak = (f"Dikkat, {a['code']} dersinde devamsızlık sınırı aşılmış görünüyor: {absent} saat, sınır {limit}."
-                 if absent > limit else
-                 f"En çok devamsızlık {a['code']} dersinde: {absent} saat, sınır {limit} saat.")
-        over = [f"{x['code']}" for x in obs["attendance"] if x.get("required", True) and any(
-            x[f"{k}_limit"] and x[f"{k}_absent"] >= 0.8 * x[f"{k}_limit"] for k in ("theory", "practice"))]
-        if len(over) > 1:
-            speak += f" Sınıra yakın ya da üstündeki dersler: {', '.join(over)}."
-    else:
+        used, limit = a["total_absent"], a["total_limit"]
+        if not limit:
+            rows.append(f"- {a['code']} {a['name']}: {used} saat (sınır bilinmiyor)")
+            continue
+        left = limit - used
+        rows.append(f"- {a['code']} {a['name']}: {used}/{limit} saat · "
+                    + (f"**{-left} saat fazla**" if left < 0 else f"{left} saat hakkın kaldı"))
+        tracked.append((used / limit, a, left))
+    tracked.sort(key=lambda x: x[0], reverse=True)
+    if not tracked or tracked[0][0] == 0:
         speak = "Hiç devamsızlığın yok."
-    return _say("devamsizlik", speak, "**Devamsızlık (saat / sınır)**\n" + "\n".join(rows)
+    else:
+        _, a, left = tracked[0]
+        speak = (f"Dikkat, {a['code']} dersinde devamsızlık hakkını {-left} saat aşmış görünüyorsun."
+                 if left < 0 else
+                 f"En riskli ders {a['code']}: {a['total_limit']} saatlik haktan {a['total_absent']} saat "
+                 f"kullandın, {left} saat kaldı.")
+        close = [x[1]["code"] for x in tracked[1:] if x[0] >= 0.8]
+        if close:
+            speak += f" Sınıra yakın diğer dersler: {', '.join(close)}."
+    return _say("devamsizlik", speak, "**Devamsızlık (kullanılan / toplam hak)**\n" + "\n".join(rows)
                 + f"\n\n_OBS: {school.fmt_due(obs['fetched_at'])}_")
 
 
