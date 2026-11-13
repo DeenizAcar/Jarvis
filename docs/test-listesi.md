@@ -1,4 +1,4 @@
-# Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım)
+# Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
 **Gece Claude'un kendi yaptığı testler (geçti):** kapat → evet → iptal (Windows sayacı gerçekten başlayıp durdu);
 Spotify liste çalma, sonraki, duraklat, "ne çalıyor", "Tarkan çal" (ses kapalıyken); Discord/Steam/Chrome
@@ -50,8 +50,28 @@ Sırayla dene; olmayanı yanına not et, Claude'a ver. Sesli ya da yazılı, tel
 - [ ] "yardım" → yeni komutlar listede.
 - [ ] Sabah PC açılınca (açılış özeti) Control Center **Entertainment**'a geçmeli; "iyi geceler" → **Quiet**.
 
+## 6. YouTube (Aşama 6, 14 Kas gecesi yazıldı; önce kurulum: docs/kurulum.md "Aşama 6")
+Gece yapılan: kod + sahte verili testler (`tests/test_video.py`), servis yeni kodla çalışıyor. Hesap bağlı
+olmadan "son videom kaç izlendi" → "YouTube hesapların henüz bağlı değil" diyor (canlı denendi).
+- [ ] Google Cloud projesi + `youtube-client.json` + iki `giris` komutu (kurulum belgesindeki 5 adım, ~10 dk).
+- [ ] `uv run python -m jarvis.youtube_cli durum` → iki kanalın son videosu, izlenme/beğeni/yorum doğru mu?
+      (YouTube Studio ile karşılaştır.)
+- [ ] `uv run python -m jarvis.youtube_cli oy secim_sende` → oy sayısı senin sayımınla tutuyor mu?
+- [ ] Sesle: "son videom kaç izlendi", "oylar ne durumda".
+- [ ] "YouTube Dost Kayaoğlu" → hesap bağlıyken artık arama sayfası değil **ilk video** açılmalı.
+- [ ] Ertesi sabah özetinde selamdan sonra "Seçim Sende: YouTube son videosu …" satırı.
+
 ## Sorular (cevaplarsan ayarlarım)
 1. Güzin film'de kapanacak uygulama listesi uygun mu? (Şu an: Epic, VS Code, Visual Studio, Unity, GitHub Desktop,
    Aseprite, CurseForge, WPS, Xbox, Steam penceresi.)
 2. YouTube kanal adların / TikTok kullanıcı adların (video istatistikleri V1 için gerekiyor).
+   YouTube'da adlar artık şart değil (girişte kanalı seçiyorsun, Jarvis kanal adını kendisi okuyor); TikTok için gerekli.
 3. Güzin acil her zaman açık mı kalsın, yoksa sadece "güzin acil modu" deyince mi?
+4. **İki YouTube kanalı aynı Google hesabında mı** (marka hesabı), ayrı hesaplarda mı? İkisi de olur; sadece girişte
+   doğru kanalı seçmen yeterli.
+5. **Oy kuralı, benim yorumum (gece varsayılan):** "kopya yorum tek oy" = **aynı hesap** birden çok yazarsa tek oy,
+   son yazdığı geçerli. Farklı hesapların aynı "A" yorumu ayrı oy. Doğru mu?
+6. **Eşitlik ve en az oy:** berabere kalınca ne olsun (sen mi seçersin, bir gün daha mı beklenir)? En az kaç oy
+   olmadan sonuç ilan edilmesin? (Şimdilik: berabere diyor, en az oy sınırı yok.)
+7. **TikTok (V1'in kalanı):** TikTok Studio'yu kalıcı tarayıcı profiliyle okumak (hesap başına bir kez elle giriş)
+   için onay + iki TikTok kullanıcı adı. Bu olmadan oylar sadece YouTube'dan sayılıyor.

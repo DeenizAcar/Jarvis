@@ -24,9 +24,9 @@ Deniz'le **Türkçe** konuş.
   SeShutdownPrivilege açılıyor. Aynı gece: Spotify API yerine arayüz otomasyonu (Deniz'in kararı),
   Güzin modları (film/oyun/acil, SmartThings ışık), APK 0.5.1, bakım (yedek + hata bildirimi), Neden? konu
   adayları. **Aşama 5 commit'lendi (14 Kas).** Telefonla yapılacak testler: `docs/test-listesi.md`.
-  **Sıradaki: kuyruk 3 = V1 istatistik (brief Aşama 6 YouTube).** Deniz'den kanal/hesap adları + Google Cloud
-  projesi (OAuth izni) gerekiyor. **14 Kas gece oturumu** Deniz uyurken başlıyor: kurallar docs/yol-haritasi.md
-  "Aşama 6 gece oturumu" (soru yok, Deniz'siz kısımlar, commit, bitince PC'yi kapat).
+  **Kuyruk 3 = V1 istatistik:** 14 Kas gecesi YouTube kısmı + A/B oy sayımı yazıldı ve commit'lendi (sahte verili
+  testler geçti, servis yeni kodla canlı). **Bekleyen:** Deniz'in Google Cloud kurulumu + `youtube_cli giris`
+  (docs/kurulum.md "Aşama 6"), test-listesi §6 ve sorular 4–7; sonra TikTok (Deniz'in onayı + kullanıcı adları).
   GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
@@ -199,6 +199,16 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - KV sadece metin tutar: sözlükleri `json.dumps` ile yaz.
 - Elle deneme: `uv run python -m jarvis.pc_cli profil|mod <ad>|sor "<komut>"|spotify-giris|spotify-durum|wol|monitor`
   (yeni `[project.scripts]` girişi eklemek `uv sync` ister, o da servisi durdurmayı; bu yüzden `-m`).
+
+## YouTube + oy (`jarvis/modules/youtube.py`, `votes.py`; Aşama 6 / V1–V2)
+- Ek paket yok: OAuth masaüstü akışı (PKCE, 127.0.0.1 geri dönüş) ve Data API urllib ile. İstemci JSON'u
+  `%LOCALAPPDATA%\Jarvis\secrets\youtube-client.json`; hesap başına yenileme token'ı keyring `youtube_token_<hesap>`
+  (`uv run python -m jarvis.youtube_cli giris <hesap>`, Deniz yapar). Hesaplar `[youtube.accounts.<kısa_ad>]`.
+- KV `youtube_stats`; zamanlayıcı `[youtube] check_hours` dakika 40, `school.checked("youtube")` ile tek bildirim.
+  Bağlı hesap yoksa hiçbir şey yapmaz; özet satırı da çıkmaz.
+- Son video = son **public** video. Oy: her hesap tek oy (son yorumu), A+B birlikte geçen yorum sayılmaz, kanal
+  sahibi sayılır ama alıntılanmaz. Testler: `uv run python tests/test_video.py` (HTTP/keyring sahte).
+- `upload()` yazıldı, hiç denenmedi; `ALLOWED_PRIVACY = {"private"}` (V5'te açılacak).
 
 ## Okul (`jarvis/modules/learn.py`, `obs.py`, `school.py`)
 - **CAPTCHA kuralı:** OBS güvenlik kodunu Claude ASLA okumaz/çözmez/hesaplamaz (işlem olsa bile).

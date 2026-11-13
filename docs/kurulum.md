@@ -247,6 +247,51 @@ Elle: `uv run python -m jarvis.pc_cli profil quiet`, `... mod oyun`, `... sor "y
   2. BIOS (açılışta F2): "Wake on LAN" / "Power On By PCI-E" açık, "ErP" kapalı. Deniz bakar.
   Kapalıdan uyanmıyorsa "kapat" yerine "uyut" kullan.
 
+## Aşama 6 — YouTube istatistik + oy (V1–V2, 14 Kas gecesi yazıldı)
+
+Ne yapar: iki kanalın (Seçim Sende, Nedenmiş) son **public** videosunun izlenme/beğeni/yorum sayısı; Seçim Sende'de
+son videonun **A/B oyu** (YouTube yorumlarından; TikTok sonra eklenecek). Sabah/açılış özetinde selamdan hemen
+sonra hesap başına bir satır (bağlı hesap yoksa satır yok). Kontrol `[youtube] check_hours` (7:40, 12:40, 17:40, 21:40).
+Ek paket yok (urllib); para harcanmaz (Data API ücretsiz kota: günde 10.000 birim, kontrol başına ~5).
+
+### Bir kerelik kurulum (Deniz)
+1. https://console.cloud.google.com → yeni proje (ör. "Jarvis") → **API'ler ve Hizmetler → Kitaplık** →
+   "YouTube Data API v3" → **Etkinleştir**.
+2. **OAuth izin ekranı** (Google Auth Platform): Tür **Harici**, uygulama adı "Jarvis", destek e-postası kendi adresin.
+   **Kitle → Test kullanıcıları**'na kendi Google hesabını ekle. Sonra **"Uygulamayı yayınla" (In production)**:
+   Testing'de kalırsa giriş 7 günde düşer. Doğrulama başvurusu gerekmez (girişte "Google bu uygulamayı doğrulamadı"
+   uyarısı çıkar → Gelişmiş → Jarvis'e git).
+3. **İstemciler → İstemci oluştur → Masaüstü uygulaması** → JSON'u indir → şu ada taşı:
+   `%LOCALAPPDATA%\Jarvis\secrets\youtube-client.json` (Firebase anahtarının yanına; git'e girmez).
+4. Windows Terminal'de (server klasöründe), hesap başına bir kez:
+   ```powershell
+   uv run python -m jarvis.youtube_cli giris secim_sende
+   uv run python -m jarvis.youtube_cli giris nedenmis
+   ```
+   Tarayıcı açılır → Google hesabını seç → **kanal seçiminde doğru kanalı seç** → izinleri onayla. Komut bağlanan
+   kanal adını yazar; adı farklıysa uyarır (`cikis` + `giris` ile düzelt). Token keyring'de (`youtube_token_<hesap>`).
+5. Dene: `uv run python -m jarvis.youtube_cli durum` ve `... oy secim_sende`. Servisi yeniden başlatmak gerekmez.
+
+Hesap adları/sırası `config.toml`'da değiştirilebilir:
+```toml
+[youtube.accounts.secim_sende]
+name = "Seçim Sende"
+votes = true      # seçimli hikâye kanalı: son videonun A/B oyu sayılır
+[youtube.accounts.nedenmis]
+name = "Nedenmiş"
+votes = false
+```
+
+### Oy sayımı kuralları (`modules/votes.py`, SecimliTiktok brief §5)
+- "A", "a", "Aaaa", "bence B", "B şıkkı", 🅰️/🅱️ sayılır; hem A hem B geçen yorum ("A mı B mi") sayılmaz.
+- **Her hesap tek oy**; aynı kişi birden çok yazdıysa **son yorumu** geçerli. Kopya/spam böylece tek oy olur.
+- Kanal sahibinin oyu sayılır ama alıntı olarak seçilmez; aile oyları sayılır. Alıntılar gerçek yorum metnidir.
+- Sesli özet oyu yayından 20 saat sonra söyler; ekranda hep görünür ("sayım yayından 24 saat sonra" notuyla).
+
+### Yükleme
+`youtube.upload()` yazıldı ama **denenmedi** ve şimdilik **sadece private** kabul eder. Otomatik paylaşım (V5)
+gelince brief §2.3 ve CLAUDE.md güncellenip public açılacak.
+
 ## Kurulumda doğrulananlar (13 Kasım 2026)
 
 | Konu | Durum | Etkisi |
