@@ -24,8 +24,9 @@ Deniz'le **Türkçe** konuş.
   SeShutdownPrivilege açılıyor. Aynı gece: Spotify API yerine arayüz otomasyonu (Deniz'in kararı),
   Güzin modları (film/oyun/acil, SmartThings ışık), APK 0.5.1, bakım (yedek + hata bildirimi), Neden? konu
   adayları. **Aşama 5 commit'lendi (14 Kas).** Telefonla yapılacak testler: `docs/test-listesi.md`.
-  **Sıradaki: kuyruk 3 = V1 istatistik (brief Aşama 6 YouTube).** Önce Deniz'den kanal/hesap adları + Google Cloud
-  projesi (OAuth izni) gerekiyor; sorularla başla.
+  **Sıradaki: kuyruk 3 = V1 istatistik (brief Aşama 6 YouTube).** Deniz'den kanal/hesap adları + Google Cloud
+  projesi (OAuth izni) gerekiyor. **14 Kas gece oturumu** Deniz uyurken başlıyor: kurallar docs/yol-haritasi.md
+  "Aşama 6 gece oturumu" (soru yok, Deniz'siz kısımlar, commit, bitince PC'yi kapat).
   GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği

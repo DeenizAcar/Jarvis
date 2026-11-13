@@ -54,6 +54,23 @@ derse ayrıca açıklama beklemeden sıradaki ⏳ adıma başla; bitince bu list
 | 6 | **V5 otomatik paylaşım** (15 dk iptal bildirimi + ilk yorum). → **1.0** | ⏳ |
 | 7 | **1.0 kapanışı:** tanışma soru-cevabı (günlük düzen, alışkanlıklar, hedefler) → 2.0 planı ("Hey Jarvis", diyet/spor programı + soru-cevaptan çıkanlar); Aşama 8 (offline/röle) 2.0'a mı kalsın kararı. | ⏳ |
 
+### Aşama 6 gece oturumu (14 Kas ~03:00, Deniz uyuyor)
+Deniz bu oturumu başlatıp uyuyor; soru sorulamaz. 5 saatlik pencerenin ~%50'si kaldı. Kurallar:
+- **Opus ile çalış** (Fable ise dur, CLAUDE.md model kuralı). Hesap/şifre/OAuth izni isteyen hiçbir adımı yapma.
+- Deniz'e bağlı olanlar (kanal/TikTok adları, Google Cloud projesi + OAuth izni, TikTok girişi) **bekler**;
+  sorularını `docs/test-listesi.md`'nin sonuna yaz.
+- Deniz'siz yapılabilecekler (kod + sahte verili test): YouTube Data API OAuth akışı (installed app, token keyring'e,
+  `setup` komutu Deniz'e kalır), kanal → son video istatistiği (izlenme/beğeni/yorum), yorum çekme,
+  **V2 oy sayımı** (A/B kuralları: SecimliTiktok `docs/JARVIS_BRIEF.md` §5, `docs/WORKFLOW.md`; aynı yorum/spam tek oy,
+  kanal sahibinin oyu sayılır ama gösterilmez, aile oyları sayılır, uydurma yok) saf fonksiyon + testler,
+  sabah özetine hesap başına satır (veri yoksa satır yok). YouTube yükleme kodu yazılabilir ama **hiçbir şey yüklenmez**.
+- **Gece fiziksel test yok:** hoparlörden ses, ışık, müzik çalma yok. Claude kotası harcayan `claude -p` denemesi yok.
+- Her parça bitince test + **commit** (push yok). Yeni kalıp eklenirse `server/tests/test_router.py`'ye satır ekle.
+- Kod değiştiyse servisi `scripts\jarvis-servis.ps1 durdur` + `baslat` ile yeniden başlat ve canlı kontrol et.
+- **Bitince:** CLAUDE.md "Durum" ve bu kuyruğu güncelle, commit'le, `docs/test-listesi.md`'ye sabah denenecekleri ekle,
+  sonra **PC'yi kapat** (Deniz'in isteği): `shutdown /s /t 120 /c "Jarvis: gece işi bitti"`. Kapatmadan önce
+  başka açık iş/süreç kalmadığından emin ol. Limit ortada biterse PC açık kalır, sorun değil.
+
 ### Deniz'in günlük düzeni (13 Kas)
 - Hafta içi ~08:00 uyanır → sabah özeti 08:00 (`[briefing] morning_time`).
 - Claude Code ile genelde öğlen (12–14) çalışmaya başlar → Claude selamı 09:30 (`[brain] warmup_time`, yerel
