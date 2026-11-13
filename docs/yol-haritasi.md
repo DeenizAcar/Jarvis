@@ -7,10 +7,12 @@ Planlama bu senaryoya göre yapılır. brief.md'deki aşamalar (5–8) hâlâ ge
 
 > **Deniz:** Jarvis, günaydın, özetleri ver.
 >
-> **Jarvis:** Selam Deniz. Claude uygulamasına selam mesajı yazıldı. *(seçim sende: anlamı netleşecek)*
-> TikTok'taki son videon … izlendi, … beğeni ve … yorum aldı. YouTube'daki son videon … izlendi,
-> … beğeni ve … yorum aldı. *(+ "nedenmiş": performansın nedeni / yorumların özeti?)*
+> **Jarvis:** Selam Deniz. Claude uygulamasına selam mesajı yazıldı.
+> **Seçim Sende:** TikTok son videosu … izlendi, … beğeni, … yorum; YouTube son videosu … izlendi, … beğeni, … yorum.
+> **Nedenmiş:** TikTok son videosu …; YouTube son videosu ….
 > Sonraki videoların konuları belirlendi, masaüstünde duruyor. Onaylarsan Claude'a vereyim, yapmaya başlasın.
+
+("Seçim Sende" ve "Nedenmiş" Deniz'in iki hesabı; ayrıntı aşağıda "Video hattı".)
 >
 > **Deniz:** Tamam, konular güzel. Claude'a gönder, bitince paylaş.
 >
@@ -27,11 +29,11 @@ Planlama bu senaryoya göre yapılır. brief.md'deki aşamalar (5–8) hâlâ ge
 |---|---|---|---|
 | 1 | "Günaydın, özetleri ver" sesli komutu | ✅ var (`sabah özeti`, `günün özeti`); "günaydın" kalıbı eklenecek | yönlendirici |
 | 2 | Sabah Claude'a otomatik selam mesajı: 5 saatlik pencereyi erken başlatır | 🆕 küçük | zamanlanmış `claude -p` (haiku) |
-| 3 | TikTok son video: izlenme / beğeni / yorum | ⏳ Aşama 7 | TikTok Studio (Playwright) |
-| 4 | YouTube son video: izlenme / beğeni / yorum | ⏳ Aşama 6 | YouTube Data API |
-| 5 | "Nedenmiş": performans yorumu / yorum özeti | ❓ netleşecek | Claude (brief §5.4'te yorum özeti var) |
-| 6 | Sonraki video konularını belirleyip masaüstüne dosya bırakma | 🆕 | Claude + istatistikler/yorumlar → `Masaüstü\Jarvis\konular-<tarih>.md` |
-| 7 | Onaylanınca Claude'a verip videoları **yaptırma** | 🆕 büyük; tasarım, video sohbetinden gelecek brief'e göre | yeni aşama: video üretim hattı |
+| 3 | TikTok son video (2 hesap): izlenme / beğeni / yorum | ⏳ Aşama 7 → V1 | TikTok Studio (Playwright, hesap başına profil) |
+| 4 | YouTube son video (2 kanal): izlenme / beğeni / yorum | ⏳ Aşama 6 → V1 | YouTube Data API |
+| 5 | Hesap başına rapor (Seçim Sende, Nedenmiş) | 🆕 V1 | sabah özeti |
+| 6 | Sonraki konular: hikâyede A/B oy sayımı, Nedenmiş'te 4–5 aday soru → masaüstü dosyası | 🆕 V2–V3 | yorumlar + arama önerileri + Claude |
+| 7 | Onaylanınca Claude'a verip videoları **yaptırma** | 🆕 V4 | `claude -p`, cwd `C:\GitHub\SecimliTiktok` |
 | 8 | "Bitince paylaş" | 🆕 karar: tamamen otomatik (brief §2.3 bu akış için kalktı) | video hattı |
 | 9 | Özet sesli komutla değil sabah kendiliğinden de gelir | ✅ var (08:00 bildirimi + PC açılış özeti) | |
 | 10 | "Ödevlerim ne durumda": ders ders, insan gibi cevap | 🟡 kısmen (`ödevim var mı` liste okuyor) | yönlendirici + okul modülü |
@@ -41,10 +43,10 @@ Planlama bu senaryoya göre yapılır. brief.md'deki aşamalar (5–8) hâlâ ge
 ### Önerilen sıra (1.0'a kadar)
 1. **Yönlendiriciyi zenginleştir** (zaten sırada) + Claude pencere ısıtma (selam) + "günaydın" + "ödevlerim ne durumda" doğal cevabı +
    takvimdeki sunum/sınav teslimlerini ödevlerle birleştir + "ödevleri PC'de aç". (küçük, hızlı)
-2. **Aşama 6 YouTube** istatistik + yorum özeti (yükleme kısmı video hattına bağlanır).
-3. **Aşama 7 TikTok** istatistik (kırılgan; önce sadece okuma).
-4. **Video konusu önerisi** → masaüstü dosyası → telefondan/HUD'dan onay.
-5. **Video üretim hattı** (yeni aşama; kapsamı Deniz'in video türüne göre belirlenecek).
+2. **V1 istatistik** (YouTube + TikTok, 2 hesap; brief.md Aşama 6–7'nin okuma kısmı).
+3. **V2 yorum/oy + V3 konu önerisi** → masaüstü dosyası → telefondan/HUD'dan onay.
+4. **V4 üretim** (SecimliTiktok'ta kısıtlı `claude -p`).
+5. **V5 otomatik paylaşım.**
 6. **Aşama 5 Spotify + PC güç** ve **Aşama 8 offline/röle** senaryoda yok; 1.0'a mı 2.0'a mı kalacağı Deniz'e soruldu.
 
 ### Kararlar (13 Kasım, Deniz)
@@ -59,7 +61,40 @@ Planlama bu senaryoya göre yapılır. brief.md'deki aşamalar (5–8) hâlâ ge
   "X dk sonra paylaşılacak · İptal" bildirimi; TikTok'ta insan hızında tıklama (bot tespiti riski sürüyor).
 - **Video üretimi:** Deniz videoları şu an ayrı bir Claude sohbetinde yapıyor. O sohbetten işleyişi anlatan
   bir brief istenecek (prompt aşağıda); video hattı o brief'e göre tasarlanır.
-- "Nedenmiş" ve "seçim sende" netleşmedi; video hattı konuşulurken tekrar sorulacak.
+- "Seçim Sende" ve "Nedenmiş" hesap adları (video sohbetinin brief'inden anlaşıldı).
+
+## Video hattı (SecimliTiktok brief'ine göre)
+Kaynak: `C:\GitHub\SecimliTiktok\docs\JARVIS_BRIEF.md` (13 Kas). Özet:
+- Video motoru Remotion; bir bölüm = `episodes/<id>.json`. Üretim: Claude JSON'u yazar →
+  `npm run validate -- <id>` → `npm run tts -- episodes/<id>.json` → `npm run render -- <id>` → ffmpeg ile
+  kare kontrolü → `docs/PROGRESS.md` notu + commit (push yok). Çıktı: `<folder>-Bölümler/E<n>/`
+  (TikTok + YouTube mp4, kapaklar, `açıklama.txt`, `youtube.txt`).
+- Seriler: **Çırak** ve **Teyzenin Mutfağı** (seçimli hikâye, hesap "Seçim Sende"); **Neden?** (bilgi
+  videosu, ayrı hesap "Nedenmiş"). Hepsi TikTok + YouTube Shorts.
+- Konu: hikâyelerde konu önerilmez, **önceki bölümün A/B oyu** belirler (yorumlardan sayılır, kurallar
+  brief §5). Neden?'de arama önerilerinden 4–5 aday soru, Deniz **numara söyleyerek** seçer.
+- Üretimi yapan oturum: Sonnet 5.5, effort medium (motor işi gerekirse Opus, nadiren). Aynı 5 saatlik limit.
+
+### Aşamalar (V1–V5)
+| # | İş | Not |
+|---|---|---|
+| V1 | **İstatistik okuma:** 2 YouTube kanalı (Data API, OAuth, okuma) + 2 TikTok hesabı (Studio, Playwright, hesap başına kalıcı profil). Sabah özetinde hesap başına satır. | brief.md Aşama 6–7'nin okuma kısmı |
+| V2 | **Yorum toplama + oy sayımı:** YouTube yorumları API'den, TikTok yorumları Studio'dan. A/B kuralı (aynı yorum tek oy, spam tek oy, uydurma yok), aile/hariç hesap listesi config'te. Sonuç Deniz'e gösterilir. | sayım yayından 24 saat sonra |
+| V3 | **Konu önerisi:** Neden? için YouTube/Google arama önerileri (`suggestqueries`, ücretsiz) → Claude 4–5 soru seçer → `Masaüstü\Jarvis\konular-<tarih>.md` + bildirim. Hikâyeler için "kazanan seçenek + yüzdeler + seçilen gerçek yorumlar" dosyası. Onay sesle/telefondan ("üçüncüyü yap", "tamam"). | |
+| V4 | **Üretim:** onay → `claude -p` (cwd SecimliTiktok, Sonnet, sadece gerekli araçlar: Write/Edit + `npm run *`, ffmpeg, `git commit`; push ve rastgele komut yok). Jarvis sonra çıktı dosyalarını ve `validate`'i kendisi doğrular; başarısızsa bildirim. Uzun iş: "Tamam, başladım" → bitince FCM. | Jarvis'in normal beyni araçsız kalır; bu ayrı, kısıtlı bir çağrı |
+| V5 | **Paylaşım (otomatik):** YouTube Data API ile yükleme (public, kapak, `containsSyntheticMedia`), TikTok Studio'da yükleme (açıklama, "AI-generated content" anahtarı). Öncesinde "X dk sonra paylaşılacak · İptal" bildirimi (öneri). | brief §2.3 bu akış için kalktı |
+
+### Video hattı kararları (13 Kas, Deniz)
+- **Oy sayımı:** aile/tanıdık hesapların oyları **sayılır** (hariç listesi yok). Kopya yorum ve spam yine tek oy.
+- **Paylaşım zamanı:** video biter bitmez, ama önce telefona **"15 dk sonra paylaşılacak · İptal"** bildirimi;
+  iptale basılmazsa paylaşılır.
+- **İlk yorum:** paylaşımdan sonra Jarvis ilk yorumu ("A mı B mi? … 👇") yazıp sabitler (YouTube API, TikTok Studio).
+
+### Hâlâ açık (video aşamasına gelince sorulacak)
+- Hesap eşlemesi: TikTok/YouTube kullanıcı adları; hangi seri hangi hesaba.
+- Oyda eşitlik kuralı ve en az oy sayısı (Çırak 2'de ~6 oy vardı, beklendi).
+- TikTok'ta oturumlu tarayıcı otomasyonu (okuma/yükleme/yorum): hesap riski kabul (otomatik paylaşım kararıyla örtük evet; teyit).
+- Haftada kaç video, hangi seri ne sıklıkla.
 
 ### O Claude sohbetine verilecek prompt
 ```
