@@ -40,14 +40,25 @@ Planlama bu senaryoya göre yapılır. brief.md'deki aşamalar (5–8) hâlâ ge
 | 11 | Ödevleri PC'de açma | ✅ (13 Kas) | IEULearn ödev linkleri → PC tarayıcısında aç |
 | 12 | Sunum gibi IEULearn'de olmayan teslimler ("… gün var") | ✅ (13 Kas) | takvimdeki "sunum/proje/sınav/teslim" etkinlikleri + ödev listesi birleşir |
 
-### Önerilen sıra (1.0'a kadar)
-1. ~~Yönlendiriciyi zenginleştir + Claude selamı + günaydın + ödev cevabı + ödevleri PC'de aç~~ ✅ (13 Kas, APK 0.4.1)
-2. **Aşama 5 = PC kontrolü** (Deniz'in kararı, 13 Kas): PC güç + Spotify + aşağıdaki "PC kontrolü" bölümü.
-3. **V1 istatistik** (YouTube + TikTok, 2 hesap; brief.md Aşama 6–7'nin okuma kısmı).
-4. **V2 yorum/oy + V3 konu önerisi** → masaüstü dosyası → telefondan/HUD'dan onay.
-5. **V4 üretim** (SecimliTiktok'ta kısıtlı `claude -p`).
-6. **V5 otomatik paylaşım.**
-7. **Aşama 8 offline/röle** senaryoda yok; 1.0'a mı 2.0'a mı kalacağı sonra konuşulacak.
+### İş kuyruğu ("devam" = sıradaki ilk ⏳ adım)
+Her adım **yeni bir sohbette** başlar; sonunda Deniz test eder, geçince commit (+ push). Deniz "devam"
+derse ayrıca açıklama beklemeden sıradaki ⏳ adıma başla; bitince bu listede ✅ yap.
+
+| # | Adım | Durum |
+|---|---|---|
+| 1 | Yönlendirici zenginleştirme + Claude selamı + günaydın + ders ders ödev + takma adlar + günaydın müziği | ✅ 13 Kas (APK 0.4.1) |
+| 2 | **Aşama 5 = PC kontrolü:** PC güç (uyut/kapat/kilitle + WoL ayarları, BIOS'a Deniz bakar) + Spotify + "YouTube <arama>" + modlar + Control Center profilleri (aşağıda "PC kontrolü"). Sonunda vakit kalırsa **bakım:** veritabanının günlük yedeği, IEULearn/OBS kontrolü üst üste başarısız olursa tek bildirim. | ⏳ |
+| 3 | **V1 istatistik:** 2 YouTube kanalı (Data API, OAuth; Deniz Google Cloud projesinde izin verir) + 2 TikTok hesabı (Studio, kalıcı tarayıcı profili; Deniz bir kez giriş yapar). Sabah özetinde hesap başına satır. | ⏳ |
+| 4 | **V2 yorum/oy + V3 konu önerisi** → masaüstü dosyası → telefondan/HUD'dan onay. | ⏳ |
+| 5 | **V4 üretim** (SecimliTiktok'ta kısıtlı `claude -p`, Sonnet). | ⏳ |
+| 6 | **V5 otomatik paylaşım** (15 dk iptal bildirimi + ilk yorum). → **1.0** | ⏳ |
+| 7 | **1.0 kapanışı:** tanışma soru-cevabı (günlük düzen, alışkanlıklar, hedefler) → 2.0 planı ("Hey Jarvis", diyet/spor programı + soru-cevaptan çıkanlar); Aşama 8 (offline/röle) 2.0'a mı kalsın kararı. | ⏳ |
+
+### Deniz'in günlük düzeni (13 Kas)
+- Hafta içi ~08:00 uyanır → sabah özeti 08:00 (`[briefing] morning_time`).
+- Claude Code ile genelde öğlen (12–14) çalışmaya başlar → Claude selamı 09:30 (`[brain] warmup_time`, yerel
+  config.toml), pencere ~14:30'da yenilenir.
+- Gece PC'yi AFK bırakınca Quiet'e **sadece "iyi geceler" ile** geçilir (otomatik geçiş yok).
 
 ## PC kontrolü (Aşama 5'e eklendi, 13 Kas)
 Deniz'in isteği: Jarvis "Google'ım gibi" PC'de iş yapsın. Sadece tanımlı işler (rastgele komut yok).

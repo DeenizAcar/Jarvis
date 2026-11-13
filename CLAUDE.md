@@ -5,6 +5,8 @@ Plan: [brief.md](brief.md). Kurulum ve doğrulamalar: [docs/kurulum.md](docs/kur
 Deniz'le **Türkçe** konuş.
 
 ## Çalışma şekli
+- **"Devam":** Deniz sadece "devam" derse docs/yol-haritasi.md "İş kuyruğu"ndaki sıradaki ⏳ adıma başla
+  (her adım yeni sohbette). Adım bitince test için dur; geçince kuyrukta ✅ yap.
 - brief.md §9'daki aşamaları sırayla yap. Her aşamanın sonunda kabul kriterlerini kendin doğrula,
   sonra **Deniz test etsin diye dur**. Test geçince commit at. Push için sor.
 - Durum: **Aşama 0–3 tamam** (otomatik başlatma, ses hattı, HUD, PC'de konuşma; 13 Kas Deniz'in testinden
