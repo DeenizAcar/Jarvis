@@ -70,8 +70,8 @@ def _school_part(now: datetime) -> tuple[list[str], list[str]]:
         if soon:
             first = soon[0]
             speak.append(f"Üç gün içinde {len(soon)} teslimin var; en yakını {first['title']}, "
-                         f"{school.fmt_left(first['due'], now)}." if len(soon) > 1 else
-                         f"Yaklaşan teslim: {first['title']}, {school.fmt_left(first['due'], now)}.")
+                         f"{school.spoken_left(first['due'], now)}." if len(soon) > 1 else
+                         f"Yaklaşan teslim: {first['title']}, {school.spoken_left(first['due'], now)}.")
         elif items:
             speak.append(f"Yakın teslim yok; toplam {len(items)} bekleyen işin var.")
         else:
@@ -84,6 +84,15 @@ def _school_part(now: datetime) -> tuple[list[str], list[str]]:
             display.append(f"_Açık {solved} test daha var ama hepsini çözmüşsün._")
     else:
         display.append("**IEULearn:** şu an ulaşılamadı.")
+
+    # Takvimdeki sunum/sınav gibi teslimler (bugün-yarın zaten takvim kısmında okunuyor)
+    later = [d for d in school.calendar_deadlines(now, days=7)
+             if datetime.fromisoformat(d["due"]).date() > now.date() + timedelta(days=1)]
+    if later:
+        d = later[0]
+        speak.append(f"{d['title']} yaklaşıyor, {school.spoken_left(d['due'], now, d['all_day'])}.")
+        display.append("**Yaklaşan teslimler (takvim)**\n" + "\n".join(
+            f"- {x['title']} · {school.fmt_due(x['due'])}" for x in later))
 
     events = school.recent_events(24, now)
     grades = [e for e in events if e["title"] in ("Yeni not", "Harf notu")]
@@ -110,7 +119,13 @@ def build(kind: str = "morning", now: datetime | None = None) -> tuple[str, str]
     except Exception:
         log.exception("Özetin okul kısmı hazırlanamadı")
         s_speak, s_disp = [], ["**Okul:** bilgi alınamadı."]
-    speak = " ".join([_greeting(now)] + c_speak + s_speak) if kind != "ask" else " ".join(c_speak + s_speak)
+    from jarvis.brain.warmup import today_note
+
+    warm = today_note(now)
+    head = [_greeting(now)] if kind != "ask" else []
+    if warm:
+        head.append(warm)
+    speak = " ".join(head + c_speak + s_speak)
     title = {"morning": "Sabah özeti", "startup": "Açılış özeti"}.get(kind, "Özet")
     display = f"**{title}** · {now.day} {cal.AY[now.month - 1]} {cal.GUN[now.weekday()]}\n\n" + "\n\n".join(c_disp + s_disp)
     return speak, display

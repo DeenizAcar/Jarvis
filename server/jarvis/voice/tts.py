@@ -180,7 +180,9 @@ def _edge(text: str, cfg: VoiceConfig) -> bytes:
 def synthesize(text: str) -> Speech:
     """Metni seslendirir. Engelleyen çağrı: asyncio.to_thread ile kullan."""
     global _failed_at, _last_error
-    text = clean(text)
+    from jarvis.voice.speech_text import for_speech
+
+    text = for_speech(clean(text))  # ders takma adları + saatler yazıyla
     if not text:
         raise TtsError("Seslendirilecek metin yok.")
     cfg = load_config().voice

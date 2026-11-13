@@ -132,8 +132,10 @@ def parse_assignments(html: str) -> list[dict]:
     for art in BeautifulSoup(html, "html.parser").select("article.st-assign[data-sa-id]"):
         meta = _txt(art.select_one(".st-assign-meta"))
         course = meta.split("·")[0] if "·" in meta else meta
+        link = art.select_one("a[href]")
         out.append({
             "id": art["data-sa-id"],
+            "url": urllib.parse.urljoin(BASE + "/", link["href"]) if link else None,
             "title": _txt(art.select_one(".st-assign-title")),
             "course": course_name(course),
             "due": _tr_date(meta),
@@ -158,6 +160,7 @@ def parse_tests(html: str) -> list[dict]:
             continue
         seen[m.group(1)] = {
             "id": m.group(1),
+            "url": urllib.parse.urljoin(BASE + "/", a["href"]),
             "title": _txt(a),
             "course": course_name(_txt(tr.select_one(".exam-qz-coursename"))),
             "status": status,

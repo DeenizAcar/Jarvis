@@ -5,6 +5,8 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
 import java.io.File
 
 /** Jarvis'in cevabını (PC'den gelen mp3) çalar. Aynı anda tek ses. */
@@ -27,7 +29,7 @@ class Player(private val context: Context) {
 
     /** onDone: bittiğinde ya da çalınamadığında çağrılır; hata varsa açıklaması verilir. */
     fun play(bytes: ByteArray, onDone: (error: String?) -> Unit) {
-        stop()
+        player?.let { release(it) } // sadece önceki konuşma; arka plan müziği sürer
         val p = MediaPlayer()
         player = p
         try {
@@ -50,6 +52,56 @@ class Player(private val context: Context) {
 
     fun stop() {
         player?.let { release(it) }
+        stopMusic()
+    }
+
+    // ── Günaydın özetinin altındaki müzik (kısık, döngüde; konuşma bitince yavaşça kısılır) ──
+    private var music: MediaPlayer? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val musicAttrs = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+
+    fun startMusic(bytes: ByteArray, volume: Float = 0.18f) {
+        stopMusic()
+        val m = MediaPlayer()
+        try {
+            val file = File(context.cacheDir, "muzik.mp3").apply { writeBytes(bytes) }
+            m.setAudioAttributes(musicAttrs)
+            m.setDataSource(file.absolutePath)
+            m.isLooping = true
+            m.prepare()
+            m.setVolume(0f, 0f)
+            m.start()
+            music = m
+            fade(m, 0f, volume, 1200)
+        } catch (e: Exception) {
+            runCatching { m.release() }
+        }
+    }
+
+    fun fadeOutMusic(ms: Long = 2500) {
+        val m = music ?: return
+        fade(m, 0.18f, 0f, ms) { if (music === m) stopMusic() }
+    }
+
+    private fun stopMusic() {
+        main.removeCallbacksAndMessages(null)
+        music?.let { runCatching { it.release() } }
+        music = null
+    }
+
+    private fun fade(m: MediaPlayer, from: Float, to: Float, ms: Long, done: (() -> Unit)? = null) {
+        val steps = 20
+        for (i in 1..steps) {
+            main.postDelayed({
+                if (music !== m) return@postDelayed
+                val v = from + (to - from) * i / steps
+                runCatching { m.setVolume(v, v) }
+                if (i == steps) done?.invoke()
+            }, ms * i / steps)
+        }
     }
 
     private fun release(p: MediaPlayer) {

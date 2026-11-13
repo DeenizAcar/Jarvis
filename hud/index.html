@@ -252,6 +252,7 @@
 
   function stopAudio() {
     if (playing) { playing.pause(); playing = null; if (state === "speaking") hud.setState("idle"); }
+    stopMusic();
   }
 
   const HINT = "Konuşmak için BOŞLUK tuşunu ya da halkayı basılı tut · Esc: sesi kes";
@@ -310,20 +311,50 @@
     try {
       const r = await (await api("/api/voice", { method: "POST", body: blob, headers: { "Content-Type": "audio/webm" } })).json();
       hud.setCaption(r.heard || "", r.speak || r.display || "");
-      await speak(r.id);
+      await speak(r.id, MUSIC_INTENTS.includes(r.intent));
     } catch (e) { hud.setCaption(null, e.message); hud.setState("idle"); }
     busy = false;
   }
 
-  async function speak(id) {
+  // Günaydın/sabah özetinin arkasında kısık müzik (telefondaki MainViewModel.MUSIC_INTENTS ile aynı).
+  const MUSIC_INTENTS = ["gunaydin", "ozet_morning", "ozet_startup"];
+  const MUSIC_VOLUME = 0.18;
+  let music = null, musicUrl = null;
+  function fadeMusic(a, to, ms, done) {
+    const from = a.volume, t0 = performance.now();
+    (function step(now) {
+      if (music !== a) return;
+      const k = Math.min(1, (now - t0) / ms);
+      a.volume = from + (to - from) * k;
+      if (k < 1) requestAnimationFrame(step); else if (done) done();
+    })(t0);
+  }
+  function stopMusic() { if (music) { music.pause(); music = null; } }
+  async function startMusic() {
+    try {
+      musicUrl = musicUrl || URL.createObjectURL(await (await api("/api/music/briefing")).blob());
+    } catch (_) { return false; }  // müzik dosyası yoksa sessizce müziksiz
+    stopMusic();
+    const a = new Audio(musicUrl); a.loop = true; a.volume = 0; music = a;
+    try { await a.play(); } catch (_) { music = null; return false; }
+    fadeMusic(a, MUSIC_VOLUME, 1200);
+    return true;
+  }
+
+  async function speak(id, withMusic = false) {
     audioCtx = audioCtx || new AudioContext();  // açılış özetinde henüz tuşa basılmamış olabilir
     try { await audioCtx.resume(); } catch (_) {}
     const audio = new Audio(URL.createObjectURL(await (await api("/api/tts/" + id)).blob()));
     const src = audioCtx.createMediaElementSource(audio);
     outAn = audioCtx.createAnalyser(); outAn.fftSize = 1024;
-    src.connect(outAn); outAn.connect(audioCtx.destination);
+    src.connect(outAn); outAn.connect(audioCtx.destination);  // müzik analizöre girmez: HUD sadece sese tepki verir
+    if (withMusic && await startMusic()) await new Promise(r => setTimeout(r, 1500));
     playing = audio;
-    audio.onended = audio.onerror = () => { if (playing === audio) { playing = null; hud.setState("idle"); } URL.revokeObjectURL(audio.src); };
+    audio.onended = audio.onerror = () => {
+      if (playing === audio) { playing = null; hud.setState("idle"); }
+      URL.revokeObjectURL(audio.src);
+      if (music) { const m = music; fadeMusic(m, 0, 2500, () => { if (music === m) stopMusic(); }); }
+    };
     hud.setState("speaking");
     await audio.play();
   }
@@ -353,12 +384,12 @@
                                                       headers: { "Content-Type": "application/json" } })).json();
           id = r.id;
           hud.setCaption("", r.speak || "");
-          await speak(id);
+          await speak(id, true);
         } catch (e) {
           hud.setState("idle");
           if (e.name === "NotAllowedError" && id) {  // tarayıcı otomatik sesi engelledi: Enter'la oku
             hud.setCaption(null, "Özeti dinlemek için Enter'a bas.");
-            const once = ev => { if (ev.key === "Enter") { window.removeEventListener("keydown", once); speak(id).catch(() => {}); } };
+            const once = ev => { if (ev.key === "Enter") { window.removeEventListener("keydown", once); speak(id, true).catch(() => {}); } };
             window.addEventListener("keydown", once);
           } else {
             hud.setCaption(null, e.message);

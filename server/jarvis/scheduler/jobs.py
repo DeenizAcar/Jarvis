@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
+from jarvis.brain import warmup
 from jarvis.config import load_config
 from jarvis.modules import app_update, briefing, school
 
@@ -20,6 +21,16 @@ def start_scheduler() -> BackgroundScheduler:
               minute=f"*/{cfg.keepalive_minutes}", id="obs_keepalive")
     s.add_job(lambda: school._safe(school.check_reminders), "cron", hour=cfg.active_hours, minute="*/15",
               id="reminders")
+    # Claude'a sabah selamı: kullanım penceresi erken başlasın (PC geç açıldıysa 2 saate kadar telafi)
+    warm = load_config().brain.warmup_time
+    if warm:
+        wh, wm = (int(x) for x in warm.split(":"))
+        s.add_job(lambda: school._safe(warmup.warmup), "cron", hour=wh, minute=wm, id="claude_warmup",
+                  misfire_grace_time=7200, coalesce=True)
+        now = datetime.now()
+        start = now.replace(hour=wh, minute=wm, second=0, microsecond=0)
+        if start <= now <= start + timedelta(hours=3) and not warmup.today_note(now):
+            s.add_job(lambda: school._safe(warmup.warmup), id="claude_warmup_late")  # hemen, bir kez
     # Takvim + sabah özeti (Aşama 4)
     b = load_config().briefing
     if b.calendar_sync_hours:

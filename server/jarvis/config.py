@@ -35,6 +35,9 @@ class BrainConfig:
     fallback_model: str = ""
     effort: str = ""
     timeout_seconds: int = 120
+    # Sabah bu saatte Claude'a kısa selam: 5 saatlik kullanım penceresi erken başlar. "" = kapalı.
+    warmup_time: str = "07:30"
+    warmup_model: str = "haiku"
 
 
 @dataclass
@@ -58,6 +61,10 @@ class SchoolConfig:
     # Ders başına gerçek devamsızlık sınırları (saat): {"MBP 205": [teorik, uygulama], "ING 101": "yok"}.
     # Burada olmayan derslerde OBS'nin kendi hesapladığı sınır kullanılır.
     absence_limits: dict = field(default_factory=dict)
+    # Deniz'in ders takma adları: sesli cevaplarda kod yerine bunlar söylenir. {"MBP 205": "Java"}
+    course_names: dict = field(default_factory=dict)
+    # "Ödevlerim ne durumda" PC'deki HUD'dan sorulunca ödev sayfalarını tarayıcıda da aç
+    open_homework_on_pc: bool = True
 
 
 @dataclass
@@ -87,6 +94,12 @@ class BriefingConfig:
     calendar_sync_hours: str = "9-22/3"
     # PC'de oturum açılınca HUD penceresini aç ve sesli açılış özeti ver.
     hud_on_login: bool = True
+    # Günaydın/sabah/açılış özetinin arkasında çalan müzik (mp3). Boş = LOCAL_DIR/music/gunaydin.mp3.
+    # Dosya yoksa özet müziksiz okunur.
+    music_file: str = ""
+
+    def music_path(self) -> Path:
+        return Path(self.music_file) if self.music_file else LOCAL_DIR / "music" / "gunaydin.mp3"
 
 
 @dataclass

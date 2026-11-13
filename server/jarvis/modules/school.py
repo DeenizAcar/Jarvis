@@ -128,12 +128,71 @@ def pending_work(snap: dict, now: datetime | None = None) -> list[dict]:
     items = []
     for a in snap["assignments"]:
         if a["group"] not in DONE_ASSIGNMENT and a["due"] and datetime.fromisoformat(a["due"]) > now:
-            items.append({"kind": "ödev", "id": f"a{a['id']}", "title": a["title"], "course": a["course"], "due": a["due"]})
+            items.append({"kind": "ödev", "id": f"a{a['id']}", "title": a["title"], "course": a["course"], "due": a["due"],
+                          "url": a.get("url") or f"{learn_mod.BASE}/student/assignment/{a['id']}"})
     for t in snap["tests"]:
         if t["status"] == "open" and f"exam:{t['id']}" not in done_tests and t["closes"] \
                 and datetime.fromisoformat(t["closes"]) > now:
-            items.append({"kind": "test", "id": f"t{t['id']}", "title": t["title"], "course": t["course"], "due": t["closes"]})
+            items.append({"kind": "test", "id": f"t{t['id']}", "title": t["title"], "course": t["course"], "due": t["closes"],
+                          "url": t.get("url") or f"{learn_mod.BASE}/student/exam-view?id={t['id']}"})
     return sorted(items, key=lambda x: x["due"])
+
+
+# Takvimde IEULearn'de olmayan teslimler (sunum, sınav, proje…): "ödevlerim ne durumda" bunları da söyler.
+DEADLINE_WORDS = re.compile(r"\b(sunum|proje|sınav|sinav|vize|final|quiz|teslim|ödev|odev|rapor|bütünleme|ara sınav|"
+                            r"presentation|exam|midterm|deadline|project)", re.IGNORECASE)
+
+
+def calendar_deadlines(now: datetime | None = None, days: int = 14) -> list[dict]:
+    from jarvis.modules import calendar as cal
+    from jarvis.router.intents import tr_lower
+
+    now = now or datetime.now()
+    snap = cal.snapshot()
+    if not snap:
+        return []
+    out, seen = [], set()
+    for d in range(days + 1):
+        day = (now + timedelta(days=d)).date()
+        for ev in cal.events_on(day, snap):
+            key = (ev.title, ev.start)
+            if key in seen or not DEADLINE_WORDS.search(tr_lower(ev.title)):
+                continue
+            if not ev.all_day and ev.start < now:
+                continue
+            seen.add(key)
+            out.append({"title": ev.title, "due": ev.start.isoformat(timespec="minutes"), "all_day": ev.all_day})
+    return out
+
+
+def short_course(course: str) -> str:
+    """'MBP 207 Görsel Programlama II' → 'Görsel Programlama II' (sesli okumada kod gereksiz)."""
+    return re.sub(r"^[A-ZÇĞİÖŞÜ]{2,5}\s*\d{2,3}[A-Z]?\s+", "", course).strip() or course
+
+
+def spoken_left(iso: str, now: datetime | None = None, all_day: bool = False) -> str:
+    now = now or datetime.now()
+    due = datetime.fromisoformat(iso)
+    days = (due.date() - now.date()).days
+    if all_day or days >= 1:
+        return "bugün" if days <= 0 else "yarın" if days == 1 else f"{days} gün var"
+    h = int((due - now).total_seconds() // 3600)
+    return f"{h} saat kaldı" if h >= 1 else "bir saatten az kaldı"
+
+
+def open_on_pc(urls: list[str], limit: int = 6) -> int:
+    """Linkleri PC'nin varsayılan tarayıcısında açar (servis kullanıcının oturumunda çalışıyor)."""
+    import os
+
+    n = 0
+    for url in urls[:limit]:
+        if url and url.startswith(learn_mod.BASE + "/"):  # sadece IEULearn linkleri
+            try:
+                os.startfile(url)  # noqa: S606
+                n += 1
+            except OSError as e:
+                log.warning("Link açılamadı (%s): %s", url, e)
+    return n
 
 
 def solved_open_tests(snap: dict, now: datetime | None = None) -> int:

@@ -9,7 +9,8 @@ Deniz'le **Türkçe** konuş.
   sonra **Deniz test etsin diye dur**. Test geçince commit at. Push için sor.
 - Durum: **Aşama 0–3 tamam** (otomatik başlatma, ses hattı, HUD, PC'de konuşma; 13 Kas Deniz'in testinden
   geçti). **Aşama 4 tamam** (takvim + sabah özeti + PC açılış özeti, APK 0.4.0; 13 Kas testten geçti).
-  Sıradaki: yönlendiriciyi zenginleştirme / Aşama 5. GPU: RTX 5060 Laptop 8 GB.
+  Yönlendirici zenginleştirildi (Claude selamı, günaydın, ders ders ödev, takma adlar, günaydın müziği;
+  APK 0.4.1). Sıradaki: **Aşama 5** (yeni sohbette; sıra için docs/yol-haritasi.md). GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
   (`stt.MIN_AVG_LOGPROB`, emin değilse "Tam anlayamadım"). Teşhis için `[voice] debug_keep_audio = true`
@@ -89,7 +90,11 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Kimlik: telefon `uv run jarvis-pair` koduyla eşleşir, `Authorization: Bearer` token'ı alır
   (PC sadece SHA-256 özetini tutar). Açık uç noktalar: `/`, `/health`, `/apk`, `/api/pair`.
 - Niyet yönlendirici (`jarvis/router/intents.py`): kalıpları dar tut; Türkçe için `tr_lower`
-  (I→ı, İ→i). Henüz yapılmamış modüller "Aşama X'te geliyor" der, Claude'a gitmez.
+  (I→ı, İ→i). Henüz yapılmamış modüller "Aşama X'te geliyor" der, Claude'a gitmez. Claude'a giden
+  soruları görmek için `message` tablosunda `source='claude'` satırlarının önceki kullanıcı mesajına bak.
+  "Ödevlerim ne durumda" PC HUD'undan sorulursa ödev sayfaları tarayıcıda açılır (`RouterReply.urls`).
+- **Claude selamı** (`brain/warmup.py`): `[brain] warmup_time` (07:30) haiku'ya "selam" → 5 saatlik
+  pencere erken başlar; PC geç açılırsa 3 saate kadar açılışta telafi. Özet "limit HH:MM civarı yenilenecek" der.
 - Bildirim: `uv run jarvis-notify ...`; kanallar okul/takvim/sosyal/sistem (Android'dekiyle aynı).
 - Git Bash'te `curl -d` Türkçe karakterleri bozar; JSON'u UTF-8 dosyadan `--data-binary @dosya` gönder.
   Uzun heredoc'lu bash betikleri tırnak hatası verebiliyor; dosyaları Write aracıyla yaz.
@@ -100,6 +105,11 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   `nvidia-cublas-cu12<=12.9.2.10` (sonrakinin Windows tekerleği yok). CUDA DLL'leri pip tekerleklerinden.
 - TTS: ElevenLabs (`eleven_flash_v2_5`) → edge-tts (`tr-TR-AhmetNeural`). Piper ertelendi. Önbellek
   `%LOCALAPPDATA%\Jarvis\tts_cache`. `[voice] tts_engine = "edge"` yedeği zorlar.
+- **Konuşma metni** (`voice/speech_text.py`, TTS'e girmeden önce): ders kodu/uzun ad → Deniz'in takma
+  adı (`[school.course_names]`, ör. MBP 205 → Java; Deniz kodları sesli duymak istemiyor), saat "11:30" →
+  "on bir otuz". Ekran metni değişmez. Saatten sonra ek yazma ("11:30'da" yerine "saat 11:30 civarı").
+- **Günaydın müziği:** `gunaydin`/`ozet_morning`/`ozet_startup` cevaplarının altında kısık, döngüde müzik
+  (HUD + `Player.startMusic`). Dosya: `%LOCALAPPDATA%\Jarvis\music\gunaydin.mp3` (`GET /api/music/briefing`, yoksa müziksiz).
 - Uç noktalar: `POST /api/voice` (ham ses gövdesi → `heard` + cevap), `GET /api/tts/{mesaj_id}`
   (mp3, `X-Jarvis-TTS` başlığı motoru söyler), `GET /api/voice/status`.
 - Uç nokta testi için telefon token'ı gerekmez: `app.dependency_overrides[require_device]` + geçici

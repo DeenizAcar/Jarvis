@@ -21,6 +21,10 @@ fallback_model = ""
 effort = ""
 # Bir cevap için en fazla bekleme süresi (saniye).
 timeout_seconds = 120
+# Sabah bu saatte Claude'a kısa bir selam gider (en ucuz model): 5 saatlik kullanım penceresi erken
+# başlar, gün içindeki çalışmanın ortasında yenilenir. "" = kapalı.
+warmup_time = "07:30"
+warmup_model = "haiku"
 
 [voice]
 stt_model = "large-v3-turbo"        # faster-whisper modeli (ilk kullanımda iner, ~1,6 GB)
@@ -40,12 +44,19 @@ edge_rate = "+0%"
 morning_time = "08:00"             # sabah özeti bildirimi ("" = kapalı)
 calendar_sync_hours = "9-22/3"     # telefondan takvimi bu saatlerde iste (sessiz FCM)
 hud_on_login = true                # oturum açılınca HUD açılsın + sesli açılış özeti
+# Günaydın/sabah özetinin arkasındaki müzik. Boş = %LOCALAPPDATA%\Jarvis\music\gunaydin.mp3 (yoksa müziksiz).
+music_file = ""
 
 [school]
 check_hours = "8,11,14,17,20,23"   # IEULearn/OBS kontrol saatleri (gece yok)
 active_hours = "8-23"              # hatırlatma ve OBS "canlı tut" saatleri
 keepalive_minutes = 10
 absence_warn_ratio = 0.8           # sınırın bu oranında uyar
+open_homework_on_pc = true         # "ödevlerim ne durumda" PC'den sorulursa ödev sayfalarını da aç
+
+# Ders takma adları: sesli cevaplarda ders kodu/uzun ad yerine bunlar söylenir.
+[school.course_names]
+"MBP 205" = "Java"
 
 # Gerçek devamsızlık sınırları (saat). Ders TOPLAM hak üzerinden izlenir (teorik + uygulama):
 #   [teorik, uygulama] → toplanır · tek sayı → doğrudan toplam hak · "yok" → devam zorunluluğu yok.

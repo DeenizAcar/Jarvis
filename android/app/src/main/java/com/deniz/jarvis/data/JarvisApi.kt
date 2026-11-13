@@ -204,6 +204,9 @@ class JarvisApi(private val settings: Settings) {
         call<Unit>("/api/calendar/sync", json.encodeToString(CalendarSyncRequest.serializer(), body), null)
     }
 
+    /** Günaydın özetinin arka plan müziği (mp3). PC'de müzik dosyası yoksa ApiException(404). */
+    suspend fun music(): ByteArray = raw("/api/music/briefing", null, true).first
+
     /** Tek bir Jarvis mesajı (sabah özeti bildirimi bunu açar). */
     suspend fun message(id: Long): ChatResponse = call("/api/messages/$id", null, ChatResponse.serializer())
 

@@ -25,6 +25,7 @@ class RouterReply:
     speak: str
     display: str
     action: str | None = None  # "reset_session"
+    urls: list[str] | None = None  # PC'den sorulduysa tarayıcıda açılacak linkler (ödevler)
 
 
 def tr_lower(text: str) -> str:
@@ -65,7 +66,8 @@ def _help(_: str) -> RouterReply:
     display = (
         "Şu an yapabildiklerim:\n"
         "- Serbest sohbet ve soru-cevap (Claude)\n"
-        "- \"ödevim var mı\", \"notlarım\", \"devamsızlığım\"\n"
+        "- \"ödevlerim ne durumda\", \"ödevlerimi aç\" (PC'de), \"notlarım\", \"devamsızlığım\"\n"
+        "- \"günaydın\": günün özeti\n"
         "- \"bugün ne var\", \"yarın ne var\", \"bu hafta ne var\", \"cuma ne var\"\n"
         "- \"sabah özeti\" / \"günün özeti\"\n"
         "- \"saat kaç\", \"bugün ayın kaçı\"\n"
@@ -89,25 +91,76 @@ def _soon(feature: str, phase: int) -> Callable[[str], RouterReply]:
 
 # ── Okul (Aşama 2) ───────────────────────────────────────────────────────────
 def _odev(_: str) -> RouterReply:
+    """Ders ders bekleyen ödev/testler + takvimdeki sunum/sınav gibi teslimler.
+
+    PC'den (HUD) sorulursa ödev sayfaları tarayıcıda da açılır (api._answer, RouterReply.urls)."""
     from jarvis.modules import school
 
     snap = school.learn_snapshot()
-    if not snap:
+    deadlines = school.calendar_deadlines()
+    if not snap and not deadlines:
         return _say("odev", "IEULearn'e şu an ulaşamadım, birazdan tekrar dene.")
-    items = school.pending_work(snap)
-    solved = school.solved_open_tests(snap)
-    solved_note = f"Açık {solved} test var ama hepsini çözmüşsün." if solved else ""
-    if not items:
+    items = school.pending_work(snap) if snap else []
+    solved = school.solved_open_tests(snap) if snap else 0
+    solved_note = f"Açık {solved} test daha var ama hepsini çözmüşsün." if solved else ""
+
+    # Derse göre grupla (en yakın teslimi olan ders önce)
+    by_course: dict[str, list[dict]] = {}
+    for it in items:
+        by_course.setdefault(it["course"], []).append(it)
+    spoken, lines = [], []
+    for course, its in by_course.items():
+        name = school.short_course(course)
+        first = its[0]
+        if len(its) == 1:
+            spoken.append(f"{name} dersinde {first['title']} bekliyor, {school.spoken_left(first['due'])}.")
+        else:
+            spoken.append(f"{name} dersinde {len(its)} {first['kind'] if all(i['kind'] == first['kind'] for i in its) else 'iş'}"
+                          f" bekliyor, en yakını {school.spoken_left(first['due'])}.")
+        lines.append(f"**{course}**")
+        lines += [f"- {it['title']} ({it['kind']}) · {school.fmt_due(it['due'])} · {school.fmt_left(it['due'])}"
+                  for it in its]
+    if deadlines:
+        lines.append("**Takvimden**")
+        lines += [f"- {d['title']} · {school.fmt_due(d['due'])} · {school.spoken_left(d['due'], all_day=d['all_day'])}"
+                  for d in deadlines]
+        near = deadlines[:2]
+        spoken.append("Takviminde " + " ve ".join(
+            f"{d['title']} var, {school.spoken_left(d['due'], all_day=d['all_day'])}" for d in near) + ".")
+
+    if not items and not deadlines:
         return _say("odev", ("Teslim bekleyen ödevin yok. " + solved_note).strip()
                     if solved else "Teslim bekleyen ödevin ya da açık testin yok.")
-    lines = [f"- {it['title']} ({it['course']}, {it['kind']}) · {school.fmt_due(it['due'])} · "
-             f"{school.fmt_left(it['due'])}" for it in items]
-    first = items[0]
-    speak = (f"{len(items)} bekleyen işin var. En yakını {first['title']}, "
-             f"{school.fmt_left(first['due'])}.")
-    return _say("odev", speak, "**Bekleyen ödev ve testler**\n" + "\n".join(lines)
-                + (f"\n\n_{solved_note}_" if solved else "")
-                + f"\n\n_IEULearn: {school.fmt_due(snap['fetched_at'])}_")
+    intro = "Deniz, " if spoken else ""
+    if not items:
+        intro += "IEULearn'de bekleyen ödevin yok. "
+    if len(spoken) > 4:  # sesli cevap kısa kalsın; ayrıntı ekranda
+        rest = len(spoken) - 4
+        spoken = spoken[:4] + [f"Bir de {rest} başka şey var, ekranda yazıyor."]
+    speak = intro + " ".join(spoken)
+    if solved and not items:
+        speak += " " + solved_note
+    display = "\n".join(lines)
+    if solved:
+        display += f"\n\n_{solved_note}_"
+    if snap:
+        display += f"\n\n_IEULearn: {school.fmt_due(snap['fetched_at'])} · PC'de açmak için: \"ödevlerimi aç\"_"
+    r = _say("odev", speak, display)
+    r.urls = [it["url"] for it in items]
+    return r
+
+
+def _odev_ac(_: str) -> RouterReply:
+    from jarvis.modules import school
+
+    snap = school.learn_snapshot()
+    items = school.pending_work(snap) if snap else []
+    if not items:
+        return _say("odev_ac", "Açılacak bekleyen ödev yok.")
+    n = school.open_on_pc([it["url"] for it in items])
+    if not n:
+        return _say("odev_ac", "Ödevleri PC'de açamadım.")
+    return _say("odev_ac", f"{n} ödev sayfasını PC'de açtım." if n > 1 else "Ödev sayfasını PC'de açtım.")
 
 
 def _notlar(_: str) -> RouterReply:
@@ -208,11 +261,36 @@ def _takvim(t: str) -> RouterReply:
     return _say("takvim", speak, display)
 
 
-def _ozet(_: str) -> RouterReply:
+def _ozet(t: str) -> RouterReply:
     from jarvis.modules import briefing
 
-    speak, display = briefing.build("ask")
-    return _say("ozet", speak, display)
+    # "günaydın …" selamla başlar (saate göre), "günün özeti" doğrudan içeriğe girer
+    if t.startswith("günaydın"):  # "gunaydin": istemciler arkada müzik çalar
+        return _say("gunaydin", *briefing.build("morning"))
+    return _say("ozet", *briefing.build("ask"))
+
+
+# ── Sohbet kalıpları: Claude'a gitmesin (log'da tekrar edenler, 13 Kas) ─────
+def _selam(t: str) -> RouterReply:
+    if re.search(r"nasılsın|naber|ne haber|iyi misin", t):
+        return _say("selam", "İyiyim Deniz, buradayım. Sen nasılsın?")
+    return _say("selam", "Selam Deniz, buradayım. Ne yapalım?")
+
+
+def _tesekkur(_: str) -> RouterReply:
+    return _say("tesekkur", "Rica ederim.")
+
+
+def _iyi_geceler(_: str) -> RouterReply:
+    from jarvis.modules import calendar as cal
+
+    tomorrow = datetime.now().date() + timedelta(days=1)
+    evs = [e for e in cal.events_on(tomorrow) if not e.all_day]
+    if evs:
+        e = evs[0]
+        when = f"saat {e.start:%H:%M}" if e.start.minute else f"saat {e.start.hour}"
+        return _say("iyi_geceler", f"İyi geceler Deniz. Yarın ilk işin {when}, {e.title}.")
+    return _say("iyi_geceler", "İyi geceler Deniz.")
 
 
 # (isim, kalıp, işleyici). Sıra önemli: ilk eşleşen kazanır. Kalıplar normalize edilmiş
@@ -223,15 +301,21 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply]]] = [
     ("tarih", re.compile(r"^(bugün )?(ayın kaçı|günlerden ne|tarih ne|bugünün tarihi|hangi gündeyiz)$"), _date),
     ("ping", re.compile(r"^(orada mısın|burada mısın|uyanık mısın|ping|test)$"), _ping),
     ("yardim", re.compile(r"^(yardım|neler yapabilirsin|ne yapabilirsin|komutlar)$"), _help),
-    # Henüz yapılmamış modüller: Claude'a gitmesin, nazikçe söyle.
-    ("odev", re.compile(r"\b(ödevim var mı|ödevlerim|ödev var mı|teslim tarihleri|testlerim|"
-                        r"bekleyen (ödev|iş)ler(im)?|yaklaşan teslimler)\b"), _odev),
-    ("devamsizlik", re.compile(r"\b(devamsızlığım|devamsızlık durumum|devamsızlık(ım)? ne durumda)\b"),
-     _devamsizlik),
+    ("odev_ac", re.compile(r"^(ödev(ler)?imi|ödevleri|ödev sayfalarını)( (pcde|pc de|bilgisayarda))? aç$"), _odev_ac),
+    ("odev", re.compile(r"\b(ödevim var mı|ödevlerim|ödev var mı|teslim tarihleri|testlerim|ödev durumum|"
+                        r"hangi ödevler(im)? var|ödevler ne durumda|bekleyen (ödev|iş)ler(im)?|yaklaşan teslimler)\b"),
+     _odev),
+    ("devamsizlik", re.compile(r"\b(devamsızlığım|devamsızlıklarım|devamsızlık durumum|devamsızlık hakkım|"
+                               r"devamsızlık(ım)? ne durumda|kaç saat devamsızlığım var)\b"), _devamsizlik),
     ("not", re.compile(r"\b(notlarım|notum geldi mi|yeni not var mı|notlar(ım)? ne durumda)\b"), _notlar),
     ("takvim", _TAKVIM, _takvim),
     ("ozet", re.compile(r"^(sabah özeti|günün özeti|bugünün özeti|özet ver|özet geç|bana (bir )?özet (ver|geç)|"
-                        r"günü özetle|günümü özetle|günüm nasıl)$"), _ozet),
+                        r"günü özetle|günümü özetle|günüm nasıl)$"
+                        r"|^günaydın( (özet(leri|i)?( ver| geç)?|özetle|bugün ne var|neler var))?$"), _ozet),
+    ("selam", re.compile(r"^(selam|selamlar|merhaba|salam|hey|selamün aleyküm|selamun aleykum)?"
+                         r"( ?(nasılsın|naber|ne haber|iyi misin))?$"), _selam),
+    ("tesekkur", re.compile(r"^(çok )?(teşekkürler|teşekkür ederim|sağ ol|sağol|eyvallah)( jarvis)?$"), _tesekkur),
+    ("iyi_geceler", re.compile(r"^iyi geceler$"), _iyi_geceler),
     ("spotify", re.compile(r"\b(spotify|listemi çal|şarkıyı (geç|değiştir)|sonraki şarkı|müziği (durdur|aç|kapat)|ne çalıyor)\b"),
      _soon("Spotify kontrolü", 5)),
     ("pc_guc", re.compile(r"\b(pcyi|bilgisayarı) (kapat|uyut|kilitle|aç|yeniden başlat)\b"),
@@ -243,8 +327,9 @@ def route(text: str) -> RouterReply | None:
     t = normalize(text)
     # Hitap kelimesi komutun parçası değil: "jarvis saat kaç", "orada mısın jarvis"
     t = re.sub(r"^(hey )?jarvis\s*|\s*jarvis$", "", t).strip()
+    t = re.sub(r"\s+jarvis\s+", " ", t)  # "günaydın jarvis özetleri ver"
     if not t:
-        return _say("bos", "Bir şey yazmadın.")
+        return _say("ping", "Buradayım Deniz.") if normalize(text) else _say("bos", "Bir şey yazmadın.")
     for _name, pattern, handler in INTENTS:
         if pattern.search(t):
             return handler(t)

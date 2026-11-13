@@ -166,6 +166,10 @@ async def _answer(text: str, device: Device) -> ChatOut:
     if r is not None:
         if r.action == "reset_session":
             kv_set(BRAIN_SESSION_KEY, None)
+        if r.urls and device.id is None and load_config().school.open_homework_on_pc:
+            # PC'deki HUD'dan soruldu: Deniz bilgisayar başında, ödev sayfalarını da aç.
+            from jarvis.modules import school
+            await asyncio.to_thread(school.open_on_pc, r.urls)
         msg = _save(Message(device_id=device.id, role="jarvis", text=r.display, speak=r.speak,
                             source="router", intent=r.intent))
         return ChatOut(id=msg.id, ok=True, speak=r.speak, display=r.display, source="router",
@@ -353,6 +357,15 @@ async def api_briefing(body: BriefingIn, device: Device = Depends(require_device
     msg = await asyncio.to_thread(briefing.save, body.kind)
     return ChatOut(id=msg.id, ok=True, speak=msg.speak or "", display=msg.text, source="router",
                    intent=msg.intent, created_at=msg.created_at)
+
+
+@app.get("/api/music/briefing")
+def api_music(device: Device = Depends(require_device)) -> FileResponse:
+    """Günaydın özetinin arka plan müziği (Deniz'in koyduğu mp3). Yoksa 404: istemci müziksiz okur."""
+    path = load_config().briefing.music_path()
+    if not path.is_file() or path.suffix.lower() not in (".mp3", ".m4a", ".ogg", ".wav"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Müzik dosyası yok.")
+    return FileResponse(path, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/messages/{message_id}", response_model=ChatOut)

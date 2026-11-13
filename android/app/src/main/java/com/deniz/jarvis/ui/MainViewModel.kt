@@ -34,7 +34,12 @@ data class ChatItem(
     val serverId: Long? = null,
     /** Bu cevabı en son hangi ses okudu: "elevenlabs" | "edge". */
     val voice: String? = null,
+    /** Günaydın/sabah özeti: arkada kısık müzikle okunur. */
+    val music: Boolean = false,
 )
+
+/** Arkasında müzik çalınan cevaplar (PC'deki hud/index.html ile aynı liste). */
+val MUSIC_INTENTS = setOf("gunaydin", "ozet_morning", "ozet_startup")
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val jarvis = app as JarvisApp
@@ -94,7 +99,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val r = api.chat(t)
-                items += ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id)
+                items += ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id, music = r.intent in MUSIC_INTENTS)
             } catch (e: ApiException) {
                 showError(e)
             } finally {
@@ -163,7 +168,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 replace(placeholder.key) { it.copy(text = r.heard ?: "🎤") }
                 lastHeard = r.heard ?: ""
                 lastReply = r.speak
-                val reply = ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id)
+                val reply = ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id, music = r.intent in MUSIC_INTENTS)
                 items += reply
                 speak(reply) // sesli soruya sesli cevap
             } catch (e: ApiException) {
@@ -193,8 +198,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (speakingKey != item.key) return@launch // bu arada durduruldu
                 replace(item.key) { it.copy(voice = speech.engine) }
                 if (player.isMuted()) voiceHint = "Telefonun medya sesi kapalı; ses tuşuyla aç."
+                if (item.music) {
+                    val bytes = musicBytes ?: runCatching { api.music() }.getOrNull()?.also { musicBytes = it }
+                    if (bytes != null && speakingKey == item.key) {
+                        player.startMusic(bytes)
+                        delay(1500) // müzik önce gelsin, konuşma üstüne binsin
+                        if (speakingKey != item.key) return@launch
+                    }
+                }
                 player.play(speech.audio) { error ->
                     if (error != null) voiceHint = "Ses çalınamadı: $error"
+                    player.fadeOutMusic()
                     if (speakingKey == item.key) speakingKey = null
                 }
                 playing = speakingKey == item.key
@@ -212,6 +226,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** Günaydın müziği (PC'den bir kez indirilir; PC'de dosya yoksa null). */
+    private var musicBytes: ByteArray? = null
 
     fun stopSpeaking() {
         player.stop()
@@ -396,7 +413,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val m = api.message(id)
                 val item = items.firstOrNull { it.serverId == id }
-                    ?: ChatItem(nextKey++, false, m.display, m.source, serverId = m.id).also { items += it }
+                    ?: ChatItem(nextKey++, false, m.display, m.source, serverId = m.id, music = m.intent in MUSIC_INTENTS).also { items += it }
                 lastHeard = ""
                 lastReply = m.speak
                 speak(item)
