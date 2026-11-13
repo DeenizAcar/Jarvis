@@ -4,111 +4,98 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Surface
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.deniz.jarvis.R
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+// Sayfalar soldan sağa: Sohbet · Jarvis (HUD, ortada, açılış) · Panel · Ayarlar. Yana kaydırarak geçilir.
+private const val PAGE_CHAT = 0
+private const val PAGE_HUD = 1
+private const val PAGE_PANEL = 2
+private const val PAGE_SETTINGS = 3
+
+/** vm.requestedTab eski sekme numaralarını kullanır (0 Sohbet, 1 Panel, 2 Ayarlar, 3 HUD). */
+private fun tabToPage(tab: Int) = when (tab) {
+    0 -> PAGE_CHAT
+    1 -> PAGE_PANEL
+    3 -> PAGE_HUD
+    else -> PAGE_SETTINGS
+}
+
 @Composable
 fun JarvisRoot(vm: MainViewModel) {
-    // 0 Sohbet · 1 Panel · 2 Ayarlar · 3 HUD (çubukta ilk sırada)
-    var tab by rememberSaveable { mutableIntStateOf(if (vm.paired) 3 else 2) }
+    val pager = rememberPagerState(initialPage = if (vm.paired) PAGE_HUD else PAGE_SETTINGS) { 4 }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(vm.requestedTab) {
-        vm.requestedTab?.let { tab = it; vm.requestedTab = null }
+        vm.requestedTab?.let { pager.animateScrollToPage(tabToPage(it)); vm.requestedTab = null }
     }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Jarvis") },
-                actions = {
-                    ConnectionBadge(vm.online)
-                    Spacer(Modifier.width(16.dp))
-                },
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = tab == 3,
-                    onClick = { tab = 3 },
-                    icon = { Icon(painterResource(R.drawable.ic_mic), contentDescription = null) },
-                    label = { Text("Jarvis") },
-                )
-                NavigationBarItem(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    icon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null) },
-                    label = { Text("Sohbet") },
-                )
-                NavigationBarItem(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                    label = { Text("Panel") },
-                )
-                NavigationBarItem(
-                    selected = tab == 2,
-                    onClick = { tab = 2 },
-                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                    label = { Text("Ayarlar") },
-                )
-            }
-        },
-    ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding)
-                .imePadding()
-        ) {
-            UpdateBanner(vm)
-            Box(Modifier.weight(1f)) {
-                when (tab) {
-                    0 -> ChatScreen(vm, onOpenSettings = { tab = 2 })
-                    1 -> PanelScreen(vm)
-                    3 -> HudScreen(vm)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding()
+            .imePadding()
+    ) {
+        UpdateBanner(vm)
+        Box(Modifier.weight(1f)) {
+            HorizontalPager(
+                state = pager,
+                beyondViewportPageCount = 1,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                when (page) {
+                    PAGE_CHAT -> ChatScreen(vm, onOpenSettings = { scope.launch { pager.animateScrollToPage(PAGE_SETTINGS) } })
+                    PAGE_HUD -> HudScreen(vm)
+                    PAGE_PANEL -> PanelScreen(vm)
                     else -> SettingsScreen(vm)
                 }
             }
+            // PC bağlantı durumu her zaman görünür (brief §7): köşede küçük nokta.
+            ConnectionDot(vm.online, Modifier.align(Alignment.TopEnd).padding(10.dp))
+        }
+        PageDots(pager.currentPage, 4)
+    }
+}
+
+@Composable
+private fun PageDots(current: Int, count: Int) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        repeat(count) { i ->
+            Box(
+                Modifier
+                    .padding(horizontal = 4.dp)
+                    .size(if (i == current) 8.dp else 6.dp)
+                    .clip(CircleShape)
+                    .background(if (i == current) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.5f))
+            )
         }
     }
 }
@@ -146,22 +133,18 @@ private fun UpdateBanner(vm: MainViewModel) {
     }
 }
 
-/** PC bağlantı durumu her zaman görünür (brief §7). */
+/** PC bağlantı durumu: yeşil çevrimiçi, kırmızı çevrimdışı, gri bakılıyor. */
 @Composable
-private fun ConnectionBadge(online: Boolean?) {
-    val (color, label) = when (online) {
-        true -> Color(0xFF2E7D32) to "PC çevrimiçi"
-        false -> Color(0xFFC62828) to "PC çevrimdışı"
-        null -> Color.Gray to "Bakılıyor…"
+private fun ConnectionDot(online: Boolean?, modifier: Modifier = Modifier) {
+    val color = when (online) {
+        true -> Color(0xFF2E7D32)
+        false -> Color(0xFFC62828)
+        null -> Color.Gray
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge)
-    }
+    Box(
+        modifier
+            .size(10.dp)
+            .clip(CircleShape)
+            .background(color)
+    )
 }

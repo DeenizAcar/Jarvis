@@ -240,6 +240,8 @@
   async function api(path, opts = {}) {
     opts.headers = Object.assign({ Authorization: "Bearer " + TOKEN }, opts.headers);
     const r = await fetch(path, opts);
+    // Servis yeniden başlayınca yerel anahtar değişir: sayfayı yenile, yeni anahtarı al.
+    if (r.status === 401 && standalone) { location.reload(); throw new Error("Yenileniyor…"); }
     if (!r.ok) {
       let d = "Hata: HTTP " + r.status;
       try { d = (await r.json()).detail || d; } catch (_) {}

@@ -24,7 +24,10 @@ Deniz'le **Türkçe** konuş.
    güvenilmez; ör. `[project.gui-scripts]` ile pencere-siz exe), log `%LOCALAPPDATA%\Jarvis\logs`.
    Çökünce yeniden başlasın. `uv sync` öncesi durdurma komutu olsun; çocuk python süreçleri de ölüyor mu, doğrula.
 2. Aşama 3 (ses), faster-whisper'ın RTX 5060'ta (Blackwell) CUDA ile çalışıp çalışmadığını deneyerek başla. Sonra HUD.
-3. Aşama 4 (takvim + sabah özeti).
+3. Aşama 4 (takvim + sabah özeti). **Ek (Deniz istedi):** PC'de oturum açılınca HUD penceresi kendiliğinden
+   açılsın ve Jarvis sesli bir açılış özeti versin (ödevler, takvim, yeni notlar/devamsızlık; sabah özetiyle
+   aynı içerik, kısa). HUD şu an elle açılıyor: masaüstündeki `Jarvis` kısayolu → `Jarvis.bat` →
+   `jarvis-servis.ps1 hud`. Tarayıcı otomatik sesi engelleyebilir (autoplay): Edge `--autoplay-policy=no-user-gesture-required`.
 4. Vakit kalırsa: "ödevim var mı" cevabında "açık N test var ama hepsini çözmüşsün" bilgisi;
    IEULearn/OBS kontrolü üst üste başarısız olursa bir kez bildirim; veritabanının ara ara yedeği.
 

@@ -154,6 +154,8 @@ fun Modifier.pushToTalk(vm: MainViewModel, enabled: Boolean): Modifier {
                 askMic.launch(Manifest.permission.RECORD_AUDIO)
                 return@detectTapGestures
             }
+            // Kısa bekleme: yana kaydırma (sayfa geçişi) ya da dokunup bırakma kayıt başlatmasın.
+            if (kotlinx.coroutines.withTimeoutOrNull(150) { tryAwaitRelease() } != null) return@detectTapGestures
             vm.startRecording()
             val released = tryAwaitRelease()
             vm.finishRecording(cancel = !released)
