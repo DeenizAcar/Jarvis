@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,6 +13,9 @@ from pathlib import Path
 SERVER_DIR = Path(__file__).resolve().parent.parent
 CONFIG_PATH = SERVER_DIR / "config.toml"
 DATA_DIR = SERVER_DIR / "data"
+# claude -p bu boş klasörde çalışır. Repo DIŞINDA olmalı: Claude üst klasörlerdeki
+# CLAUDE.md dosyalarını da okur; repo'daki geliştirme notları beyne sızmasın.
+BRAIN_WORKDIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Jarvis" / "brain_workspace"
 
 
 @dataclass

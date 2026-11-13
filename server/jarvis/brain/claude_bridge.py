@@ -24,7 +24,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from jarvis.config import DATA_DIR, BrainConfig
+from jarvis.config import BRAIN_WORKDIR, BrainConfig
 from jarvis.secrets import get_secret
 
 SYSTEM_PROMPT = """Sen Jarvis'sin, Deniz'in kişisel asistanısın.
@@ -116,8 +116,8 @@ class ClaudeBridge:
     def __init__(self, cfg: BrainConfig):
         self.cfg = cfg
         self.exe = find_claude(cfg.claude_path)
-        # claude boş bir klasörde çalışır: repo'daki CLAUDE.md / ayarlar yüklenmez.
-        self.workdir = DATA_DIR / "brain_workspace"
+        # claude repo dışındaki boş bir klasörde çalışır: CLAUDE.md / proje ayarları yüklenmez.
+        self.workdir = BRAIN_WORKDIR
         self.workdir.mkdir(parents=True, exist_ok=True)
 
     def _args(self, resume: str | None) -> list[str]:
