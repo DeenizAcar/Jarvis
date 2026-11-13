@@ -36,9 +36,12 @@ PC hoparlöründen çalar; telefonla aynı anda konuşulursa çakışmasın.
 
 **Ertelenebilir:** Aşama 7 TikTok (kırılgan, bot tespiti riski), Piper (edge-tts + Android TTS yeterli olabilir).
 
-**Deniz'in kendi yapacakları (Claude gerektirmez):** telefonda Tailscale "Her zaman açık VPN" + pil
-"Kısıtlanmamış"; Google Cloud'da eski Firebase anahtarını (`1afd76ef82…`) silmek; claude.ai'de kullanılmayan
-setup-token'ları iptal; ElevenLabs API anahtarı + Türkçe ses seçimi + aylık karakter kotası (Aşama 3 için).
+**Deniz'in hazırlıkları (13 Kas, yapıldı):** telefonda Tailscale "Her zaman açık VPN" + pil "Kısıtlanmamış";
+eski Firebase anahtarı silindi; kullanılmayan setup-token'lar iptal edildi.
+**ElevenLabs (Aşama 3 için):** ses seçildi, `voice_id = "j82ax9yhzfYwq9lDvRWL"` (gizli değil, config'e girer).
+Kota 39.088 kredi/ay (13 Kas: 2.937 kullanılmış); kalan krediyi API'den oku, sabit yazma. API anahtarı **henüz
+yok**: ElevenLabs anahtarı bir kere gösterir, o yüzden önce `elevenlabs_api_key`'i `secrets.KNOWN_KEYS`'e ekle,
+sonra Deniz anahtarı oluşturup hemen `setup_credentials ... --pano` ile girsin (yetki: TTS + Voices okuma).
 
 ## Güvenlik (brief §8'e ek, deneyerek öğrenildi)
 - Gizli bilgiyi (şifre, token) sohbette, ekran görüntüsünde, dosyada, log'da isteme. Deniz
