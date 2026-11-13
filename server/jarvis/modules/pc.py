@@ -414,7 +414,17 @@ def close_apps(exes: list[str]) -> int:
 
 
 def youtube_search(query: str) -> bool:
-    """YouTube araması. (YouTube Data API kurulunca ilk video doğrudan açılacak: yol haritası V1.)"""
+    """YouTube araması: bir YouTube hesabı bağlıysa Data API ile ilk video doğrudan açılır
+    (search.list = 100 kota birimi), değilse ya da API hata verirse arama sonuçları sayfası."""
+    from jarvis.modules import youtube
+
+    try:
+        vid = youtube.first_video(query) if youtube.connected() else None
+    except youtube.YouTubeError as e:
+        log.warning("YouTube API araması olmadı, sonuç sayfası açılıyor: %s", e)
+        vid = None
+    if vid:
+        return open_url(f"https://www.youtube.com/watch?v={vid}")
     return open_url("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(query))
 
 

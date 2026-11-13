@@ -78,8 +78,9 @@ def _help(_: str) -> RouterReply:
         "\"sesi yüzde 40 yap\", \"ne çalıyor\"\n"
         "- Modlar: \"oyun modu\", \"iyi geceler\" (sessiz profil), \"günaydın\", \"güzin film\", \"güzin oyun\"\n"
         "- \"güzin acil modu\" / \"güzin acil kapat\": Güzin yazınca haber veririm\n"
-        "- \"neden konuları\": Neden? serisi için konu adayları\n\n"
-        "Yakında: YouTube ve TikTok istatistikleri."
+        "- \"neden konuları\": Neden? serisi için konu adayları\n"
+        "- \"son videom kaç izlendi\", \"oylar ne durumda\": YouTube kanalları (bağlanınca)\n\n"
+        "Yakında: TikTok istatistikleri."
     )
     return _say("yardim", "Ödevlerini, notlarını, devamsızlığını ve takvimini söyleyebilirim, günün özetini "
                           "verebilirim, bilgisayarı ve Spotify'ı yönetebilirim; geri kalan her şeyi de sorabilirsin.",
@@ -388,6 +389,57 @@ def _youtube(t: str) -> RouterReply | None:
     return _say("youtube", f"YouTube'da {q} aramasını açtım." if ok else "YouTube'u açamadım.")
 
 
+# ── Video hesapları (V1–V2): son video istatistiği, A/B oyu ─────────────────
+_VIDEO_STAT = re.compile(
+    r"^(son )?(youtube )?(videom(un)?|videolarım(ın)?|kanal(ım|larım)(ın)?|hesaplarım(ın)?)"
+    r"( (kaç (izlendi|izlenme( aldı)?|izlenmiş|kişi izledi)|ne durumda|nasıl gidiyor|istatistikleri?))$"
+    r"|^(youtube|kanal|video) (istatistikleri(m)?|raporu)( (ver|söyle|nedir))?$"
+    r"|^son video(m)? (kaç )?(izlendi|izlenme)$")
+_OYLAR = re.compile(r"^((son bölümün |hikayenin |hikâyenin |seçim sendenin )?oyları( ne durumda| kaç kaç)?"
+                    r"|oy (durumu|sayımı|sonucu)|oylar ne durumda|hangi seçenek önde|a mı önde b mi)$")
+_YT_YOK = "YouTube hesapların henüz bağlı değil; bağlama adımı test listesinde."
+
+
+def _video_stat(_: str) -> RouterReply:
+    from jarvis.modules import youtube
+
+    if not youtube.connected():
+        return _say("video_stat", _YT_YOK)
+    speak, display = youtube.report(youtube.stats(max_age_min=30))
+    if not speak:
+        return _say("video_stat", "Bağlı kanallarda henüz yayında bir video yok.")
+    return _say("video_stat", " ".join(speak), "\n\n".join(display))
+
+
+def _oylar(_: str) -> RouterReply:
+    from jarvis.modules import youtube
+
+    if not youtube.connected():
+        return _say("oylar", _YT_YOK)
+    snap = youtube.stats(max_age_min=15)
+    for slug, acc in youtube.accounts().items():
+        e = snap.get(slug)
+        if not acc.get("votes") or not e or not e.get("votes"):
+            continue
+        vt, v = e["votes"], e["video"]
+        name = acc.get("name", slug)
+        if not vt["a"] + vt["b"]:
+            return _say("oylar", f"{name} son videosunda henüz oy yok.", f"**{v['title']}**: henüz oy yok.")
+        if vt["winner"] is None:
+            speak = f"{name} son videosunda oylar berabere: ikisi de {vt['a']}."
+        else:
+            win = vt["a"] if vt["winner"] == "A" else vt["b"]
+            speak = (f"{name} son videosunda {vt['winner']} önde: yüzde {max(vt['pct_a'], vt['pct_b'])}, "
+                     f"toplam {vt['a'] + vt['b']} oyun {win} tanesi.")
+        display = (f"**{v['title']}** ({v['url']})\nA %{vt['pct_a']} ({vt['a']}) · B %{vt['pct_b']} ({vt['b']})"
+                   f"\n_{vt['comments']} yorum; tekrar oy {vt['duplicates']}, belirsiz {vt['ambiguous']}. "
+                   f"Şimdilik sadece YouTube._")
+        for q in vt.get("quotes") or []:
+            display += f"\n> “{q['text']}” — {q['author']} ({q['vote']})"
+        return _say("oylar", speak, display)
+    return _say("oylar", "Oy sayılacak bir hikâye videosu bulamadım.")
+
+
 _NEREDE = r"(?: (?P<where>pcde|pc de|bilgisayarda|telefonda|telefonumda))?"
 _SPOTIFY_YOK = "Spotify henüz bağlı değil. Bağlama adımları kurulum belgesinde."
 
@@ -539,6 +591,8 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("guzin_acil", _ACIL, _acil),
     ("konu", _KONU, _konu),
     ("mod", _MOD, _mod),
+    ("video_stat", _VIDEO_STAT, _video_stat),
+    ("oylar", _OYLAR, _oylar),
     ("youtube", _YOUTUBE, _youtube),
     *[(f"muzik_{k}", p, _music(k)) for k, p in _MUSIC.items()],
 ]

@@ -16,7 +16,8 @@ pc.power = lambda a: calls.append(("power", a)) or True
 pc.open_url = lambda u, monitor=None: calls.append(("url", u)) or True
 pc.media_key = lambda n, times=1: calls.append(("key", n, times))
 pc.run_mode_async = lambda n: calls.append(("mode", n))
-from jarvis.modules import topics
+from jarvis.modules import topics, youtube
+youtube.connected = lambda: []  # gerçek keyring'e bakma
 topics.todays = lambda today=None: ["Süt neden kesilir?", "Deniz neden tuzludur?"]
 pc.cancel_shutdown = lambda: calls.append(("cancel",)) or True
 R = spotify.Result
@@ -55,7 +56,15 @@ CASES = [
     ("YouTube'da lofi müzik aç", "youtube", ("url", "https://www.youtube.com/results?search_query=lofi+m%C3%BCzik")),
     ("YouTube'u aç", "youtube", ("url", "https://www.youtube.com")),
     ("YouTube için başlık öner", None, None),
-    ("YouTube videom kaç izlendi", None, None),
+    ("YouTube videom kaç izlendi", "video_stat", None),
+    ("son videom kaç izlendi", "video_stat", None),
+    ("kanallarım nasıl gidiyor", "video_stat", None),
+    ("YouTube istatistikleri", "video_stat", None),
+    ("oylar ne durumda", "oylar", None),
+    ("Seçim Sende'nin oyları", "oylar", None),
+    ("hangi seçenek önde", "oylar", None),
+    ("YouTube için video fikri ver", None, None),
+    ("video nasıl çekilir", None, None),
     ("Chill listemi PC'de çal", "muzik", ("play", "chill", "pc", True)),
     ("spor listesini telefonda aç", "muzik", ("play", "spor", "telefon", True)),
     ("Tarkan çal", "muzik", ("play", "tarkan", None, False)),

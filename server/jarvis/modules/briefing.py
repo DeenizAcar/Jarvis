@@ -109,6 +109,15 @@ def _school_part(now: datetime) -> tuple[list[str], list[str]]:
     return speak, display
 
 
+def _social_part() -> tuple[list[str], list[str]]:
+    """Hesap başına son video (Seçim Sende, Nedenmiş). Bağlı hesap yoksa boş. 3 saatten eskiyse tazelenir."""
+    from jarvis.modules import youtube
+
+    if not youtube.connected():
+        return [], []
+    return youtube.report(youtube.stats(max_age_min=180))
+
+
 def build(kind: str = "morning", now: datetime | None = None) -> tuple[str, str]:
     """(speak, display). kind: "morning" (sabah bildirimi) | "startup" (PC açılışı) | "ask" (sorulunca)."""
     now = now or datetime.now()
@@ -119,15 +128,22 @@ def build(kind: str = "morning", now: datetime | None = None) -> tuple[str, str]
     except Exception:
         log.exception("Özetin okul kısmı hazırlanamadı")
         s_speak, s_disp = [], ["**Okul:** bilgi alınamadı."]
+    try:
+        v_speak, v_disp = _social_part()
+    except Exception:
+        log.exception("Özetin video kısmı hazırlanamadı")
+        v_speak, v_disp = [], []
     from jarvis.brain.warmup import today_note
 
     warm = today_note(now)
     head = [_greeting(now)] if kind != "ask" else []
     if warm:
         head.append(warm)
-    speak = " ".join(head + c_speak + s_speak)
+    # Sıra Deniz'in senaryosundaki gibi: selam → hesap raporları → takvim → okul
+    speak = " ".join(head + v_speak + c_speak + s_speak)
     title = {"morning": "Sabah özeti", "startup": "Açılış özeti"}.get(kind, "Özet")
-    display = f"**{title}** · {now.day} {cal.AY[now.month - 1]} {cal.GUN[now.weekday()]}\n\n" + "\n\n".join(c_disp + s_disp)
+    display = f"**{title}** · {now.day} {cal.AY[now.month - 1]} {cal.GUN[now.weekday()]}\n\n" + \
+        "\n\n".join(v_disp + c_disp + s_disp)
     return speak, display
 
 

@@ -47,6 +47,12 @@ def start_scheduler() -> BackgroundScheduler:
         # PC sabah biraz geç açıldıysa da (1 saate kadar) gönder; günde bir kez.
         s.add_job(lambda: school._safe(briefing.send_morning), "cron", hour=h, minute=m, id="morning",
                   misfire_grace_time=3600, coalesce=True)
+    # YouTube istatistik + oy (V1–V2). Bağlı hesap yoksa hiçbir şey yapmaz. Sabah özetinden önce de (07:40).
+    from jarvis.modules import youtube
+    yt = load_config().youtube
+    if yt.check_hours:
+        s.add_job(lambda: youtube.connected() and school.checked("youtube", youtube.refresh), "cron",
+                  hour=yt.check_hours, minute=40, id="youtube", misfire_grace_time=1800, coalesce=True)
     # Yeni APK derlendiyse telefona haber ver (yerel dosya kontrolü, ağa çıkmaz)
     s.add_job(app_update.announce_if_new, "interval", minutes=1, id="apk_update")
     s.start()

@@ -139,8 +139,33 @@ class WatchConfig:
     cooldown_seconds: int = 300
 
 
+def _default_yt_accounts() -> dict:
+    return {
+        "secim_sende": {"name": "Seçim Sende", "votes": True},
+        "nedenmis": {"name": "Nedenmiş", "votes": False},
+    }
+
+
+@dataclass
+class YouTubeConfig:
+    # Hesaplar: {kısa_ad: {name, votes}}. votes = seçimli hikâye kanalı (son videonun A/B oyu sayılır).
+    # Bir hesap ancak `python -m jarvis.youtube_cli giris <kısa_ad>` ile bağlanınca kullanılır.
+    accounts: dict = field(default_factory=_default_yt_accounts)
+    # İstatistik + yorum kontrol saatleri (kota: kontrol başına hesap başına ~5 birim; günlük 10.000)
+    check_hours: str = "7,12,17,21"
+    # OAuth istemci dosyası (Google Cloud → Kimlik bilgileri → "Masaüstü uygulaması" JSON'u).
+    # Boş = SECRETS_DIR/youtube-client.json
+    client_file: str = ""
+    # Oy sayımında en çok bakılacak yorum sayısı (100'lük sayfalar, sayfa başı 1 kota birimi)
+    max_comments: int = 500
+
+    def client_path(self) -> Path:
+        return Path(self.client_file) if self.client_file else SECRETS_DIR / "youtube-client.json"
+
+
 @dataclass
 class Config:
+    youtube: YouTubeConfig = field(default_factory=YouTubeConfig)
     pc: PcConfig = field(default_factory=PcConfig)
     watch: WatchConfig = field(default_factory=WatchConfig)
     spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
@@ -169,4 +194,5 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         watch=WatchConfig(**raw.get("watch", {})),
         spotify=SpotifyConfig(**raw.get("spotify", {})),
         modes=raw.get("modes", {}),
+        youtube=YouTubeConfig(**raw.get("youtube", {})),
     )
