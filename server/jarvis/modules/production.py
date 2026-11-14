@@ -12,7 +12,8 @@ Akış (SecimliTiktok `docs/JARVIS_BRIEF.md` §3, `docs/WORKFLOW.md` §1):
    yüzdeleri/kazanan oyla aynı, yorumlar gerçek), `npm run validate` (0 hata, sesi eksik satır yok), çıktı klasörü
    (iki mp4 + kapaklar + açıklamalar, süre aralıkta). Geçerse commit'i Jarvis atar (push yok).
 5. Durum KV `production_jobs`; konu `topics_approved` status: bekliyor → uretimde → bitti | hata.
-   Bitince "sosyal", başarısızsa "sistem" bildirimi. Hiçbir şey paylaşılmaz (V5).
+   Bitince "sosyal", başarısızsa "sistem" bildirimi. `[publish] enabled` ise bitmiş bölüm V5 paylaşımına gider
+   (`publish.py`: "15 dk sonra paylaşılacak · İptal", sonra YouTube + TikTok).
 
     uv run python -m jarvis.modules.production kuru [hesap]     # ne yapılacağını gösterir, Claude çağrılmaz
     uv run python -m jarvis.modules.production durum
@@ -520,6 +521,21 @@ def _finish(job: dict, ok: bool, message: str, notify: bool = True, **fields) ->
             _notify(f"{job['name']}: video üretilemedi", message[:300], "sistem")
 
 
+def _publish_cfg():
+    return load_config().publish
+
+
+def _schedule_publish(job: dict) -> None:
+    """Bitmiş üretimi V5 paylaşımına verir; olmazsa "hazır" + "planlanamadı" bildirimi."""
+    try:
+        from jarvis.modules import publish
+
+        publish.schedule_from_production(job)
+    except Exception as e:  # noqa: BLE001
+        log.exception("Paylaşım planlanamadı: %s", job["id"])
+        _notify(f"{job['name']}: yeni video hazır", f"{job.get('result', '')} Paylaşım planlanamadı: {e}"[:300], "sistem")
+
+
 def produce(job: dict) -> dict:
     """İşi baştan sona yürütür (aynı iş parçacığında). Kayıt önceden "uretimde" yazılmış olmalı."""
     started = time.time()
@@ -544,10 +560,15 @@ def produce(job: dict) -> dict:
             return jobs()[-1]
         commit = _commit(job, info)
         folder = Path(info["folder"])
-        msg = f"{info.get('title')} ({folder.parent.name}/{folder.name}). Paylaşım yok, dosyalar klasörde."
+        auto = _publish_cfg().enabled
+        msg = f"{info.get('title')} ({folder.parent.name}/{folder.name}). " + (
+            f"{_publish_cfg().delay_minutes} dk sonra paylaşılacak." if auto else "Paylaşım kapalı, dosyalar klasörde.")
         if claude_info["problems"]:
             msg += " Bakılacak: " + "; ".join(claude_info["problems"][:3])
-        _finish(job, True, msg, episode_id=episode_id, claude=claude_info, info=info, commit=commit)
+        # Paylaşım açıksa "hazır" bildirimi yerine paylaşımın "N dk sonra · İptal" bildirimi gider (V5)
+        _finish(job, True, msg, notify=not auto, episode_id=episode_id, claude=claude_info, info=info, commit=commit)
+        if auto:
+            _schedule_publish(next(j for j in jobs() if j["id"] == job["id"]))
     except Exception as e:  # her hata kayda ve "sistem" bildirimine düşer
         log.exception("Üretim başarısız: %s", job["id"])
         _finish(job, False, str(e)[:300])

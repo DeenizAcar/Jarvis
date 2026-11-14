@@ -364,6 +364,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** "N dk sonra paylaşılacak" bildirimindeki İptal (V5). */
+    fun cancelPublish(id: String?) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            val msg = runCatching { api.publishCancel(id).message }
+                .getOrElse { "Paylaşım iptal edilemedi: ${it.message}. \"Paylaşımı iptal et\" demeyi dene." }
+            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     fun requestObsLogin() {
         requestedTab = 1
         openObsLogin()

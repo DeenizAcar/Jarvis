@@ -30,7 +30,8 @@ Deniz'le **Türkçe** konuş.
   (test-listesi §6). **TikTok kodu 14 Kas öğlen yazıldı + commit; akşam iki hesap bağlandı**, gerçek
   sayılar ve birleşik oy (YouTube + TikTok) çalışıyor (test-listesi §6b). **V4 üretim 14 Kas akşamı yazıldı** (`production.py`,
   sahte verili test geçti; aynı akşam izin testi + ilk gerçek üretim Mutfak 4 geçti, yerel config'te `enabled = true`;
-  Deniz videoyu izleyecek, test-listesi §8). Sonra V5 paylaşım (yeni sohbette).
+  Deniz izledi, beğendi). **V5 paylaşım 14 Kas gecesi yazıldı** (`publish.py` + `tiktok_upload.py`, APK 0.5.2 İptal düğmesi,
+  sahte verili test geçti; `[publish] enabled` yerelde henüz false; Mutfak 4 YouTube'da paylaşıldı 14 Kas 20:41, TikTok'u sonra, test-listesi §9).
   GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
@@ -219,7 +220,8 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Son video = son **public** video. Oy: her hesap tek oy (son yorumu), A+B birlikte geçen yorum sayılmaz; kanal
   sahibinin (Deniz) oyu sadece beraberlikte hakem, hiç alıntılanmaz; en az oy yok; berabere → tek "yorum at" bildirimi.
   Testler: `uv run python tests/test_video.py` (HTTP/keyring sahte).
-- `upload()` yazıldı, hiç denenmedi; `ALLOWED_PRIVACY = {"private"}` (V5'te açılacak).
+- `upload()` + `comment()` (V5): `ALLOWED_PRIVACY = {"private", "public"}`. **YouTube API yorum sabitlemeye izin vermez**
+  → YouTube'da ilk yorumu Deniz sabitler (bildirim söyler). Kapak (`thumbnails.set`) kanal doğrulanmamışsa 403, paylaşım sürer.
 
 ## TikTok (`jarvis/modules/tiktok.py`, `social.py`, `tiktok_cli.py`; V1–V2)
 - Açık API yok → TikTok Studio, Playwright (`uv add playwright`), **sistem Chrome'u** (`channel="chrome"`, indirme yok),
@@ -251,6 +253,23 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - `[production] enabled = false` varsayılan; zamanlayıcı dakika 50 (`check_hours`). Elle: `-m jarvis.modules.production
   kuru|durum|izin-testi|baslat <hesap> --gercek` (gerçek çalıştırma SecimliTiktok'a yazar → Terminal panelinde, sandbox değil).
   Test: `uv run python tests/test_production.py` (claude/npm/git/ffprobe sahte).
+
+## Paylaşım (`jarvis/modules/publish.py`, `tiktok_upload.py`; V5, 14 Kas)
+- Üretim "bitti" + `[publish] enabled` → KV `publish_jobs`'a iş, telefona GÖRÜNMEZ FCM (`send_data`, `action=publish_cancel`,
+  `publish_id`): APK 0.5.2+ bildirimi "İptal" düğmesiyle kendisi gösterir → `POST /api/publish/cancel`. Sesle "paylaşımı iptal et"
+  (bekleyen varsa çıplak "iptal" de). `[publish] delay_minutes` (15) dolunca zamanlayıcı (`publish.tick`, dakikada bir) yükler:
+  önce YouTube (public, `-youtube.mp4`, `youtube.txt`, kapak, `containsSyntheticMedia`, kategori 24/Neden 27), sonra TikTok.
+  Sonra ilk yorum (`comment_story` / `comment_neden`). Sonuç "sosyal", hata "sistem". "paylaşım ne durumda", "paylaşımı tekrar dene".
+- Bir platform "bitti" ise asla yeniden yüklenmez; yükleme ortasında servis ölürse "paylaşılmış olabilir" hatası, kendiliğinden
+  denenmez. Platformlar bağımsız (biri hata verse öbürü sürer → "kismen").
+- TikTok: Studio `/tiktokstudio/upload`, kalıcı profil, GÖRÜNÜR pencere (`tiktok_headless = false`), açıklama tuş tuş, "AI-generated
+  content" anahtarı açılmazsa paylaşmaz; giriş/CAPTCHA görürse durur. Metinler/seçiciler `tiktok_upload.UP`. Yorum + sabitleme video
+  sayfasında (90 sn, 4 dk, 8 dk sonra dener). Ekran görüntüleri `%LOCALAPPDATA%\Jarvis\debug\tiktok\*-upload-*.png`.
+- Elle: `-m jarvis.modules.publish kuru <klasör> [hesap] | durum | iptal | prova-tiktok <hesap> <klasör> (Paylaş'a basmaz) |
+  paylas <hesap> <klasör> --platform youtube|tiktok --gercek`. Klasör adı Türkçe karakterli → Terminal panelinde değil Bash'te ya da betikle.
+  Test: `uv run python tests/test_publish.py`.
+- **Testler gerçek config'i okursa tehlikeli:** 14 Kas'ta `test_router` onayı yerel `enabled = true` yüzünden GERÇEK bir üretim
+  başlattı. Artık `JARVIS_NO_SCHEDULER=1` iken `load_config` üretimi ve paylaşımı her zaman kapatır; yeni testte de bunu koru.
 
 ## Okul (`jarvis/modules/learn.py`, `obs.py`, `school.py`)
 - **CAPTCHA kuralı:** OBS güvenlik kodunu Claude ASLA okumaz/çözmez/hesaplamaz (işlem olsa bile).
@@ -287,8 +306,6 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   (`res/xml/network_security_config.xml`).
 
 ## Bilinen kararlar
-- YouTube: doğrulanmamış projelerden yüklemeler artık private'a kilitlenmiyor →
-  kod `privacyStatus=private`'ı her zaman kendisi gönderir, public'e asla izin vermez.
-  **Değişecek (13 Kas, Deniz'in kararı):** video hattında, Deniz'in onayladığı konulardan üretilen videolar
-  otomatik paylaşılacak (brief §2.3 o akış için kalktı). Ayrıntı: docs/yol-haritasi.md "Kararlar".
+- YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
+  brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).
 - `jarvis/mcp_server/` (brief'teki `mcp/` yerine): `mcp` kütüphanesiyle ad çakışmasın diye.

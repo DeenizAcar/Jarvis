@@ -36,7 +36,7 @@ class JarvisMessagingService : FirebaseMessagingService() {
         }
         val title = message.notification?.title ?: message.data["title"] ?: "Jarvis"
         val body = message.notification?.body ?: message.data["body"] ?: return
-        val extras = message.data.filterKeys { it == "message_id" }
+        val extras = message.data.filterKeys { it == "message_id" || it == "publish_id" }
         Notifications.show(this, message.data["channel"], title, body, message.data["action"], extras)
     }
 

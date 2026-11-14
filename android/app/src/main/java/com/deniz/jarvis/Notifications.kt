@@ -47,8 +47,10 @@ object Notifications {
     ) {
         if (!canPost(context)) return
         val ch = if (channel != null && channel in CHANNELS) channel else "sistem"
+        val notifId = (System.currentTimeMillis() % 100_000).toInt()
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        if (action != null) intent.putExtra("action", action) // ör. "obs_login": güvenlik kodu penceresi
+        // "publish_cancel" (V5): bildirime dokunmak sadece uygulamayı açar; iptal yalnız "İptal" düğmesiyle
+        if (action != null && action != "publish_cancel") intent.putExtra("action", action) // ör. "obs_login"
         extras.forEach { (k, v) -> intent.putExtra(k, v) }  // ör. "message_id": sabah özeti
         val open = PendingIntent.getActivity(
             context,
@@ -56,15 +58,25 @@ object Notifications {
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(context, ch)
+        val builder = NotificationCompat.Builder(context, ch)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(open)
             .setAutoCancel(true)
-            .build()
-        NotificationManagerCompat.from(context)
-            .notify((System.currentTimeMillis() % 100_000).toInt(), notification)
+        if (action == "publish_cancel") {
+            val cancel = Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("action", "publish_cancel")
+                .putExtra("publish_id", extras["publish_id"])
+                .putExtra("notif_id", notifId)
+            val pi = PendingIntent.getActivity(
+                context, notifId + 1, cancel,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            builder.addAction(0, "İptal", pi)
+        }
+        NotificationManagerCompat.from(context).notify(notifId, builder.build())
     }
 }

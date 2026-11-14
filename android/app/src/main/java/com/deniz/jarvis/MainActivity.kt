@@ -51,6 +51,12 @@ class MainActivity : ComponentActivity() {
             "obs_login" -> vm.requestObsLogin()
             "update" -> vm.startUpdate()
             "briefing" -> intent.getStringExtra("message_id")?.toLongOrNull()?.let { vm.playMessage(it) }
+            "publish_cancel" -> {
+                val nid = intent.getIntExtra("notif_id", -1)
+                if (nid >= 0) androidx.core.app.NotificationManagerCompat.from(this).cancel(nid)
+                vm.cancelPublish(intent.getStringExtra("publish_id"))
+                intent.removeExtra("action") // ekran döndürülünce tekrar iptal etmesin
+            }
         }
     }
 }

@@ -107,6 +107,22 @@ Kod `server/jarvis/modules/tiktok.py` + `social.py` (iki platform birleşik rapo
   başarısız iş kendiliğinden tekrar denenmez (kota). SecimliTiktok'ta commit'lenmemiş değişiklik varsa başlamaz.
   Log: `%LOCALAPPDATA%\Jarvis\logs\production\<iş>.json`.
 
+## 9. Paylaşım (V5, 14 Kas gecesi yazıldı; yerel config'te `[publish] enabled` henüz yok = kapalı)
+Kod: `server/jarvis/modules/publish.py` + `tiktok_upload.py`, test `tests/test_publish.py` (sahte YouTube/TikTok) geçti.
+Kuru çalıştırma (ağ yok) Mutfak 4 için doğru: başlık 94/100, açıklamalar, kapaklar, ilk yorum "A mı B mi? Kazanan seçenekle 5. bölüm geliyor 👇".
+- [ ] Telefona APK 0.5.2 kur (güncelleme bildirimi).
+- [x] **İlk gerçek paylaşım, YouTube** (14 Kas 20:41, Deniz'in onayıyla): https://youtube.com/shorts/01mB-e7rNl8 · public, işlendi,
+      1:37, kapak yüklendi, ilk yorum yazıldı (API'den doğrulandı). İş kaydı `20261114-204049-secim_sende` ("elle", TikTok bekliyor).
+- [ ] İlk yorumu YouTube uygulamasından **sen sabitle** (API izin vermiyor).
+- TikTok'u Mutfak 4 için sonra: `uv run python -m jarvis.modules.publish prova-tiktok secim_sende 20261114-201100-secim_sende`,
+  sonra `paylas secim_sende 20261114-201100-secim_sende --platform tiktok --gercek` (aynı iş kaydını kullanır, YouTube'u tekrar yüklemez).
+- [ ] **TikTok provası** (Paylaş'a basmaz): pencere açılır, video yüklenir, açıklama yazılır, kapak + AI etiketi; ekran görüntüsü
+      `%LOCALAPPDATA%\Jarvis\debug\tiktok\*-upload-hazir-prova.png`. Seçiciler tutmazsa `tiktok_upload.UP` düzeltilir.
+- [ ] **TikTok gerçek paylaşım** + ilk yorum + sabitleme (sabitlenemezse bildirim söyler, elle sabitle).
+- [ ] Sonra `config.toml`'a `[publish]` `enabled = true` + servis yeniden başlat. Sonraki üretimde: telefonda
+      "15 dk sonra paylaşılacak" bildirimi, **İptal** düğmesi çalışıyor mu (bir kez iptal edip dene), "paylaşım ne durumda".
+- Not: YouTube "değiştirilmiş/yapay içerik" beyanı açık (`youtube_synthetic = true`); istemezsen `false`.
+
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
 1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control
    Center ve Discord kalsın.** Tam listeyi Deniz eve gelince verecek (o zamana kadar eski liste geçerli).

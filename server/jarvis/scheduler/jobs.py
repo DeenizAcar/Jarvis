@@ -66,6 +66,10 @@ def start_scheduler() -> BackgroundScheduler:
     if pr.check_hours:
         s.add_job(lambda: pr.enabled and school._safe(production.run_due), "cron", hour=pr.check_hours, minute=50,
                   id="production", misfire_grace_time=1800, coalesce=True)
+    # Paylaşım (V5): vakti gelmiş bekleyen paylaşımı başlatır (iptal süresi bitince). Kapalıyken plan da olmaz.
+    from jarvis.modules import publish
+    s.add_job(lambda: school._safe(publish.tick), "interval", minutes=1, id="publish", coalesce=True,
+              next_run_time=datetime.now() + timedelta(seconds=30))
     # Yeni APK derlendiyse telefona haber ver (yerel dosya kontrolü, ağa çıkmaz)
     s.add_job(app_update.announce_if_new, "interval", minutes=1, id="apk_update")
     s.start()

@@ -190,6 +190,25 @@ def api_watch_seen(body: WatchIn, device: Device = Depends(require_device)) -> d
     return {"cancelled": watch.seen(body.sender)}
 
 
+class PublishCancelIn(BaseModel):
+    publish_id: str | None = Field(default=None, max_length=80)
+
+
+@app.post("/api/publish/cancel")
+def api_publish_cancel(body: PublishCancelIn, device: Device = Depends(require_device)) -> dict:
+    """Telefon: "N dk sonra paylaşılacak" bildirimindeki İptal düğmesi (V5)."""
+    from jarvis.modules import publish
+    ok, message = publish.cancel(body.publish_id)
+    return {"cancelled": ok, "message": message}
+
+
+@app.get("/api/publish")
+def api_publish(device: Device = Depends(require_device)) -> dict:
+    from jarvis.modules import publish
+    speak, display = publish.status_text()
+    return {"speak": speak, "display": display, "jobs": publish.jobs()[-5:]}
+
+
 @app.post("/api/chat", response_model=ChatOut)
 async def api_chat(body: ChatIn, device: Device = Depends(require_device)) -> ChatOut:
     return await _answer(body.text.strip(), device)

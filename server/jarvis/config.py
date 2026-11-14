@@ -195,8 +195,27 @@ class ProductionConfig:
 
 
 @dataclass
+class PublishConfig:
+    # Video hattı V5: üretim bitince otomatik paylaşım (Deniz'in kararı, brief §2.3 bu akış için kalktı).
+    # Kapalıyken üretilen video klasörde kalır; elle: `python -m jarvis.modules.publish ...`.
+    enabled: bool = False
+    # Üretim bitince "N dk sonra paylaşılacak · İptal" bildirimi, iptal edilmezse yükleme
+    delay_minutes: int = 15
+    platforms: list = field(default_factory=lambda: ["youtube", "tiktok"])
+    # YouTube "değiştirilmiş/yapay içerik" beyanı (status.containsSyntheticMedia); sesler yapay zekâ
+    youtube_synthetic: bool = True
+    # TikTok yükleme penceresi görünsün mü (bot tespiti görünür pencerede daha az); kapak yüklemeyi dene
+    tiktok_headless: bool = False
+    tiktok_cover: bool = True
+    # İlk yorum (yazılır + sabitlenir). {next} = sonraki bölüm numarası
+    comment_story: str = "A mı B mi? Kazanan seçenekle {next}. bölüm geliyor 👇"
+    comment_neden: str = "Sıradaki soruyu yorumlara yaz 👇"
+
+
+@dataclass
 class Config:
     production: ProductionConfig = field(default_factory=ProductionConfig)
+    publish: PublishConfig = field(default_factory=PublishConfig)
     youtube: YouTubeConfig = field(default_factory=YouTubeConfig)
     tiktok: TikTokConfig = field(default_factory=TikTokConfig)
     pc: PcConfig = field(default_factory=PcConfig)
@@ -216,6 +235,11 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
     if not path.exists():
         return Config()
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    if os.environ.get("JARVIS_NO_SCHEDULER") == "1":
+        # Test ortamı: yerel config'te açık olsa da gerçek üretim (claude -p) ve paylaşım ASLA başlamasın
+        # (14 Kas: test_router onayı gerçek bir üretimi tetikledi). Testler kendi sahte cfg'lerini verir.
+        for sec in ("production", "publish"):
+            raw[sec] = {**raw.get(sec, {}), "enabled": False}
     return Config(
         server=ServerConfig(**raw.get("server", {})),
         brain=BrainConfig(**raw.get("brain", {})),
@@ -230,4 +254,5 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         youtube=YouTubeConfig(**raw.get("youtube", {})),
         tiktok=TikTokConfig(**raw.get("tiktok", {})),
         production=ProductionConfig(**raw.get("production", {})),
+        publish=PublishConfig(**raw.get("publish", {})),
     )

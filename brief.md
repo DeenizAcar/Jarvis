@@ -26,6 +26,9 @@ Deniz'in kişisel asistanı. Sesli ya da yazılı komutla çalışır, telefonda
    - Bedava katmanlar kullanılabilir: Tailscale, Firebase Cloud Messaging, YouTube Data API.
 2. **Telegram yok.** Telefon tarafı Deniz'in kendi **native Android uygulaması** (APK, sideload).
 3. **Paylaşım her zaman manuel.** Jarvis hiçbir platformda kendi kendine public paylaşım yapmaz.
+   **İstisna (13 Kas, Deniz'in kararı; V5):** Deniz'in onayladığı konudan / A-B oyundan üretilen videolar
+   ayrıca sorulmadan public paylaşılır; öncesinde telefona "15 dk sonra paylaşılacak · İptal" bildirimi gider
+   (`server/jarvis/modules/publish.py`). Bu akışın dışında kural aynen geçerli.
 4. **Claude kotası korunacak.** Basit ve kalıplı komutlar `claude -p`'ye gitmez, yerel niyet yönlendiricisi tarafından doğrudan çalıştırılır.
 
 ## 3. Mimari
@@ -109,7 +112,7 @@ Python, `FastMCP` ile. Sunacağı araçlar (her biri ilgili modülü çağırır
 
 ### 5.4 YouTube
 - Data API v3, OAuth (Deniz'in kanalı). Google Cloud projesi bedava katmanda.
-- **Yükleme:** Video + başlık + açıklama + etiketler + kapak görseli (`thumbnails.set`). Video **private** olarak yüklenir, Deniz Studio'dan public yapar.
+- **Yükleme:** Video + başlık + açıklama + etiketler + kapak görseli (`thumbnails.set`). Video **private** olarak yüklenir, Deniz Studio'dan public yapar (V5 otomatik paylaşım akışı hariç: §2.3 istisnası).
   - Not: Audit'ten geçmemiş API projeleriyle yüklenen videolar zaten private kalıyor. Bu, "son tıklamayı ben yaparım" kuralıyla örtüşüyor. Kurulumda güncel durumu doğrula.
 - **İstatistik:** Son videoların izlenme, beğeni ve yorum sayıları. Yeni yorumlar gelince özet çıkar (özeti Claude yapar).
 - Günlük kota sınırını takip et (yükleme pahalı bir işlem).

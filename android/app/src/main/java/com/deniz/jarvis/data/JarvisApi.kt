@@ -54,6 +54,12 @@ data class FcmRequest(@SerialName("fcm_token") val fcmToken: String)
 data class ObsLoginRequest(val code: String)
 
 @Serializable
+data class PublishCancelRequest(@SerialName("publish_id") val publishId: String? = null)
+
+@Serializable
+data class PublishCancelResponse(val cancelled: Boolean, val message: String)
+
+@Serializable
 data class ApkInfo(
     @SerialName("version_code") val versionCode: Int,
     @SerialName("version_name") val versionName: String,
@@ -246,6 +252,12 @@ class JarvisApi(private val settings: Settings) {
     suspend fun obsLogin(code: String) {
         call<Unit>("/api/obs/login", json.encodeToString(ObsLoginRequest.serializer(), ObsLoginRequest(code)), null)
     }
+
+    suspend fun publishCancel(id: String?): PublishCancelResponse = call(
+        "/api/publish/cancel",
+        json.encodeToString(PublishCancelRequest.serializer(), PublishCancelRequest(id)),
+        PublishCancelResponse.serializer(),
+    )
 
     private suspend fun <T> call(
         path: String,

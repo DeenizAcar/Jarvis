@@ -46,6 +46,10 @@ P.LOG_DIR = REPO.parent / "logs"
 P._accounts = lambda: {"secim_sende": {"name": "Seçim Sende", "votes": True},
                        "nedenmis": {"name": "Nedenmiş", "votes": False}}
 P.claude_args = lambda model=None, max_turns=None: ["claude.exe", "-p"]
+from jarvis.config import PublishConfig  # noqa: E402
+
+PUB = {"c": PublishConfig(enabled=False)}  # yerel config.toml'dan bağımsız; V5 bağlantısı sonda denenir
+P._publish_cfg = lambda: PUB["c"]
 
 SENT = []
 import jarvis.notify.fcm as fcm  # noqa: E402
@@ -162,7 +166,7 @@ check("neden: konu bitti", topic_status("Süt neden kesilir?") == "bitti")
 check("neden: commit Jarvis'ten", len(STATE["commits"]) == 1 and "Jarvis otomatik üretim" in STATE["commits"][0],
       STATE["commits"])
 check("neden: sosyal bildirimi", SENT and SENT[-1][0] == "sosyal" and "hazır" in SENT[-1][1], SENT)
-check("neden: mesajda paylaşım yok", "Paylaşım yok" in j["result"], j.get("result"))
+check("neden: paylaşım kapalıyken mesajda yazar", "Paylaşım kapalı" in j["result"], j.get("result"))
 
 # ── Günde 1 video hesap başına ──
 approve_topic("Deniz neden tuzlu?")
@@ -325,6 +329,36 @@ BEHAVIOR["fn"] = story("Bence A yarışma olursa mahalle karışır")  # hafif n
 P.start("secim_sende", background=False)
 check("hikâye: bitti", P.jobs()[-1]["status"] == "bitti", P.jobs()[-1].get("error"))
 check("hikâye: aynı video için ikinci devam yok", "zaten denendi" in P.candidate("secim_sende")[1])
+
+# ── V5: paylaşım açıksa bitmiş üretim paylaşıma gider, "hazır" bildirimi yerine paylaşımınki ──
+from jarvis.modules import publish  # noqa: E402
+
+PUB["c"] = PublishConfig(enabled=True, delay_minutes=15)
+scheduled = []
+publish.schedule_from_production = lambda job: scheduled.append(job) or {"id": "x"}
+
+
+def good_gok(prompt):
+    j = P.jobs()[-1]
+    write_outputs(j["episode_id"], {"format": "explainer", "series": "Neden", "folder": "Neden", "episode": j["episode"],
+                          "title": j["q"], "sources": ["Bohren (2006) Atmospheric Optics."]})
+    return j["episode_id"], True, []
+
+
+approve_topic("Gök neden mavi?")
+STATE["duration"] = 45.0
+BEHAVIOR["fn"] = good_gok
+SENT.clear()
+P.start("nedenmis", background=False, now=D1 + timedelta(days=5))
+j = P.jobs()[-1]
+check("V5: üretim bitti ve paylaşıma verildi", j["status"] == "bitti" and scheduled and scheduled[-1]["id"] == j["id"]
+      and scheduled[-1]["info"]["folder"], j)
+check("V5: mesajda '15 dk sonra paylaşılacak'", "15 dk sonra paylaşılacak" in j["result"], j["result"])
+check("V5: ayrıca 'hazır' bildirimi yok", not any("hazır" in s[1] for s in SENT), SENT)
+publish.schedule_from_production = lambda job: (_ for _ in ()).throw(publish.PublishError("eksik dosya"))
+P._schedule_publish(j)
+check("V5: planlanamazsa 'sistem' bildirimi", SENT and SENT[-1][0] == "sistem" and "eksik dosya" in SENT[-1][2], SENT)
+PUB["c"] = PublishConfig(enabled=False)
 
 # ── Yönlendirici ──
 from jarvis.router.intents import route  # noqa: E402

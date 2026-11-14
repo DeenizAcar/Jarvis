@@ -11,7 +11,8 @@ Data API v3, OAuth "masaüstü uygulaması" akışı (PKCE + 127.0.0.1 geri dön
 Anlık görüntü KV `youtube_stats` (hesap → kanal, son public video, oy). Kontrol: `refresh()` (zamanlayıcı
 `[youtube] check_hours`, ayrıca sorulunca 30 dk'dan eskiyse). Sabah özeti satırları: `report()`.
 
-Yükleme (`upload`) yazıldı ama V5'e kadar SADECE private: public'e izin, brief §2.3 / CLAUDE.md güncellenince açılır.
+Yükleme (`upload`, V5): Deniz'in onayladığı konudan / oyla üretilen video otomatik PUBLIC paylaşılır (Deniz'in kararı,
+brief §2.3 bu akış için kalktı). Akış `publish.py`'de; ilk yorum `comment()`. YouTube API yorum SABİTLEMEYE izin vermez.
 """
 
 from __future__ import annotations
@@ -44,8 +45,8 @@ UPLOAD_API = "https://www.googleapis.com/upload/youtube/v3/"
 # force-ssl: okuma + yorum yazma/sabitleme (V5 ilk yorum); upload: video yükleme (V5).
 SCOPES = ["https://www.googleapis.com/auth/youtube.force-ssl", "https://www.googleapis.com/auth/youtube.upload"]
 SNAPSHOT_KEY = "youtube_stats"
-# V5'e kadar yalnızca bunlar (brief §2.3: public'e son tıklama Deniz'de; otomatik paylaşım kararı V5'te uygulanacak)
-ALLOWED_PRIVACY = {"private"}
+# V5: otomatik paylaşım public yükler (Deniz'in kararı, 13 Kas); "unlisted" kullanılmıyor.
+ALLOWED_PRIVACY = {"private", "public"}
 
 
 class YouTubeError(Exception):
@@ -439,17 +440,41 @@ def report(snap: dict | None = None, now: datetime | None = None) -> tuple[list[
     return social.report(yt_snap=snap, now=now)
 
 
-# ── Yükleme (V5; şimdilik yalnız private, gece denenmedi) ──────────────────
+# ── Yükleme (V5) ───────────────────────────────────────────────────────────
+
+def _post_json(slug: str, path: str, body: dict) -> dict:
+    url = API + path
+    for attempt in (1, 2):
+        status, _, data = _http("POST", url, json.dumps(body).encode("utf-8"),
+                                {"Authorization": f"Bearer {_access_token(slug)}",
+                                 "Content-Type": "application/json; charset=UTF-8"})
+        if status == 401 and attempt == 1:
+            _access.pop(slug, None)
+            continue
+        return _json_or_error(status, data, path.split("?")[0])
+    raise YouTubeError("ulaşılamadı")
+
+
+def comment(slug: str, video_id: str, text: str) -> str:
+    """Videoya üst yorum yazar (kanal adına), yorum kimliğini döner. Sabitleme API'de yok: Deniz elle sabitler."""
+    data = _post_json(slug, "commentThreads?part=snippet",
+                      {"snippet": {"videoId": video_id, "topLevelComment": {"snippet": {"textOriginal": text}}}})
+    return data.get("id") or ""
+
 
 def upload(slug: str, video: Path, title: str, description: str = "", tags: list[str] | None = None,
            privacy: str = "private", thumbnail: Path | None = None, synthetic: bool = False,
-           made_for_kids: bool = False) -> str:
-    """Videoyu yükler, video kimliğini döner. Kota: yükleme pahalı (günlük kotanın büyük kısmı)."""
+           made_for_kids: bool = False, category: str = "24", info: dict | None = None) -> str:
+    """Videoyu yükler, video kimliğini döner. Kota: yükleme ~1600 birim (günlük 10.000).
+    `info` verilirse kapak sonucu oraya yazılır (`thumbnail`: "ok" | hata metni)."""
     if privacy not in ALLOWED_PRIVACY:
-        raise YouTubeError(f"'{privacy}' yüklemeye henüz izin yok (V5'e kadar sadece private).")
+        raise YouTubeError(f"'{privacy}' gizlilikle yüklemeye izin yok.")
+    if not title.strip():
+        raise YouTubeError("Başlık boş.")
     if len(title) > 100:
         raise YouTubeError("Başlık 100 karakteri geçiyor.")
-    meta = {"snippet": {"title": title, "description": description, "tags": tags or [], "categoryId": "24"},
+    meta = {"snippet": {"title": title, "description": description, "tags": tags or [], "categoryId": category,
+                        "defaultLanguage": "tr", "defaultAudioLanguage": "tr"},
             "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": made_for_kids,
                        "containsSyntheticMedia": synthetic}}
     size = video.stat().st_size
@@ -472,7 +497,11 @@ def upload(slug: str, video: Path, title: str, description: str = "", tags: list
                                 {**auth, "Content-Type": ctype}, timeout=120)
         try:
             _json_or_error(status, body, "kapak")
+            if info is not None:
+                info["thumbnail"] = "ok"
         except YouTubeError as e:  # kapak için kanalın telefonla doğrulanmış olması gerekir
             log.warning("Video yüklendi (%s) ama kapak yüklenemedi: %s", vid, e)
+            if info is not None:
+                info["thumbnail"] = str(e)[:200]
     log.info("YouTube'a yüklendi: %s (%s)", vid, privacy)
     return vid

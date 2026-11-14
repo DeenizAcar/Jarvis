@@ -217,14 +217,15 @@ except youtube.YouTubeError:
     check("refresh hatayı yükseltir (tek bildirim için)",
           youtube.snapshot()["secim_sende"]["video"]["id"] == "vNew")  # eski veri korunur
 
-# Yükleme: private dışı reddedilir, ağ çağrılmaz
+# Yükleme: izinli olmayan gizlilik (unlisted) ve 100+ karakter başlık reddedilir, ağ çağrılmaz (public V5'te açık)
 calls_before = []
 youtube._http = lambda *a, **k: calls_before.append(a) or (500, {}, b"")
-try:
-    youtube.upload("secim_sende", Path(__file__), "t", privacy="public")
-    check("public yükleme reddedilir", False)
-except youtube.YouTubeError:
-    check("public yükleme reddedilir", calls_before == [])
+for kw in ({"title": "t", "privacy": "unlisted"}, {"title": "x" * 101, "privacy": "public"}):
+    try:
+        youtube.upload("secim_sende", Path(__file__), **kw)
+        check(f"yükleme reddedilir {kw['privacy']}", False)
+    except youtube.YouTubeError:
+        check(f"yükleme reddedilir ({kw['privacy']}, başlık {len(kw['title'])})", calls_before == [])
 
 print("\nHATALI:", bad)
 sys.exit(1 if bad else 0)

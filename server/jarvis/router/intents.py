@@ -79,7 +79,8 @@ def _help(_: str) -> RouterReply:
         "- Modlar: \"oyun modu\", \"iyi geceler\" (sessiz profil), \"günaydın\", \"güzin film\", \"güzin oyun\"\n"
         "- \"güzin acil modu\" / \"güzin acil kapat\": Güzin yazınca haber veririm\n"
         "- \"neden konuları\": Neden? serisi için konu adayları; \"üçüncüyü yap\" onaylar ve videoyu ürettirir\n"
-        "- \"üretim ne durumda\", \"sıradaki videoyu yap\", \"üretimi tekrar dene\": video üretimi (paylaşım yok)\n"
+        "- \"üretim ne durumda\", \"sıradaki videoyu yap\", \"üretimi tekrar dene\": video üretimi\n"
+        "- \"paylaşımı iptal et\", \"paylaşım ne durumda\", \"paylaşımı tekrar dene\": video paylaşımı\n"
         "- \"son videom kaç izlendi\", \"oylar ne durumda\": YouTube kanalları (bağlanınca)\n\n"
         "Yakında: TikTok istatistikleri."
     )
@@ -366,7 +367,32 @@ def _iptal(_: str) -> RouterReply | None:
         return _say("pc_guc", "Tamam, vazgeçtim.")
     if pc.cancel_shutdown():
         return _say("pc_guc", "Kapatmayı iptal ettim.")
+    from jarvis.modules import publish  # bekleyen paylaşım varsa çıplak "iptal" de onu durdurur
+
+    if publish.pending():
+        return _say("paylasim_iptal", publish.cancel()[1])
     return None
+
+
+def _paylasim_iptal(_: str) -> RouterReply:
+    from jarvis.modules import publish
+
+    return _say("paylasim_iptal", publish.cancel()[1])
+
+
+def _paylasim_durum(_: str) -> RouterReply:
+    from jarvis.modules import publish
+
+    speak, display = publish.status_text()
+    return _say("paylasim_durum", speak, display)
+
+
+def _paylasim_tekrar(_: str) -> RouterReply:
+    from jarvis.modules import publish
+
+    n = publish.retry_failed()
+    return _say("paylasim_tekrar", f"Tamam, {n} başarısız paylaşımı bir dakika içinde yeniden deniyorum." if n
+                else "Başarısız olan bir paylaşım yok.")
 
 
 # "YouTube için başlık öner", "YouTube videom kaç izlendi" gibi cümleler arama değildir.
@@ -680,6 +706,11 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("uretim_baslat", re.compile(r"^((video )?üretimi başlat|sıradaki videoyu (yap|üret|başlat)|videoyu üret)$"),
      _uretim_baslat),
     ("uretim_tekrar", re.compile(r"^((video )?üretimi tekrar dene|videoyu tekrar dene)$"), _uretim_tekrar),
+    ("paylasim_iptal", re.compile(r"^((video )?paylaşım(ı)? (iptal et|durdur|yapma)|videoyu paylaşma|paylaşma|"
+                                  r"paylaşımdan vazgeç(tim)?|paylaşımı iptal)$"), _paylasim_iptal),
+    ("paylasim_durum", re.compile(r"^((video )?paylaşım(ı)? (ne durumda|durumu)|video paylaşıldı mı|"
+                                  r"(video|videolar) ne zaman paylaşılacak)$"), _paylasim_durum),
+    ("paylasim_tekrar", re.compile(r"^(paylaşımı tekrar dene|videoyu tekrar paylaş)$"), _paylasim_tekrar),
     ("mod", _MOD, _mod),
     ("video_stat", _VIDEO_STAT, _video_stat),
     ("oylar", _OYLAR, _oylar),
