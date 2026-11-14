@@ -88,7 +88,8 @@ Kod `server/jarvis/modules/tiktok.py` + `social.py` (iki platform birleşik rapo
 - Üretim (V4) `[production] enabled = true` olunca onay anında başlar (aşağıda §8).
 
 ## 8. Video üretimi (V4, 14 Kas akşamı yazıldı; yerel config'te `enabled = true`)
-**14 Kas 20:10:** izin testi ✅, ilk gerçek üretim ✅ → `Mutfak-Bölümler/E4/` (Mahalle Jürisi, 96,7 sn). İzle ve bak:
+**14 Kas 20:10:** izin testi ✅, ilk gerçek üretim ✅ → `Mutfak-Bölümler/E4/` (Mahalle Jürisi, 96,7 sn).
+**Deniz izledi: "video güzel" ✅** → V5'te ilk paylaşılacak video bu. Eski kontrol notları:
 - [ ] Yarış kuralları, 14'e 14 sonucu ve Selami'nin hakem rolü Claude'un kurgusu (önceki bölümlerde yok); beğendin mi?
 - [ ] ~50. sn'de altyazı karakterlerin üstüne biniyor (okunuyor ama sıkışık); HUD sürekliliği (gün 6, sipariş 38, ★4,9).
 - [ ] Beğenmezsen düzeltme SecimliTiktok'taki yönetici oturumunda; bu bölüm yüklenmedi (paylaşım V5).
