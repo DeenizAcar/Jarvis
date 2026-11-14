@@ -66,17 +66,18 @@ olmadan "son videom kaç izlendi" → "YouTube hesapların henüz bağlı değil
 - [ ] Seçim Sende'deki son video 24 saati geçince: masaüstünde `Jarvis\oy-secim_sende-….md` + telefonda
       "oy sonucu" bildirimi. Dosya video üretiminde işine yarıyor mu?
 
-## 6b. TikTok (14 Kas, kod + sahte verili test hazır; Deniz'in girişi bekliyor)
+## 6b. TikTok (14 Kas: kod öğlen, iki hesap akşam bağlandı)
 Studio'nun kendi istekleri Deniz'in Chrome'unda incelendi (video listesi `item_list`, yorumlar `commentsV2`, 50'şer).
 Kod `server/jarvis/modules/tiktok.py` + `social.py` (iki platform birleşik rapor/oy), test `tests/test_tiktok.py`.
-- [ ] **Giriş** (PC başında, hesap başına bir kez): `uv run python -m jarvis.tiktok_cli giris secim_sende` (sonra `nedenmis`).
-      Jarvis'in kendi Chrome profili açılır; normal Chrome'daki oturum ona geçmez. 14 Kas'ta uzak masaüstünden iki deneme
-      tutmadı (pencerede giriş yapılamadı; neden belli değil: pencere öbür monitörde mi, TikTok hata mı veriyor?).
-      Öneri: "QR kodu kullanın" + telefonda TikTok → QR tara. Pencere kapanınca komut oturumu kendisi doğrular.
-- [ ] `uv run python -m jarvis.tiktok_cli durum` → Studio'daki sayılarla tutuyor mu (gizli/headless Chrome ile okur;
-      TikTok engellerse `config.toml` `[tiktok] headless = false`).
-- [ ] `... tiktok_cli oy secim_sende` → TikTok yorumlarından A/B; `youtube_cli durum` oy satırında "YouTube + TikTok".
+- [x] Giriş: `uv run python -m jarvis.tiktok_cli giris secim_sende|nedenmis` (Jarvis'in kendi Chrome profili; Deniz PC
+      başında girdi, uzak masaüstünden tutmamıştı). Doğrulama gizli (headless) Chrome'la, engelsiz.
+- [x] `tiktok_cli durum` gerçek veri (14 Kas akşam): Seçim Sende 17.141 izlenme · 261 beğeni · 50 yorum, oy A 30 · B 3;
+      Nedenmiş 678 · 16 · 0.
+- [x] `youtube_cli durum` → hesap başına YouTube + TikTok satırı, oy "A 31 · B 3 · YouTube + TikTok" (aynı bölüm).
+- [ ] Sayılar TikTok Studio'yla tutuyor mu? (yukarıdaki rakamlar, 14 Kas akşam)
+- [ ] Oy sayısı senin sayımınla tutuyor mu? `uv run python -m jarvis.tiktok_cli oy secim_sende` (sadece TikTok yorumları)
 - [ ] Ertesi sabah özetinde "…; TikTok son videosu …" (kontrol 7:20 ve 17:20, dakika 20).
+- Girişler kalıcı profilde; düşerse 3 başarısız kontrolden sonra "TikTok kontrol edilemiyor" bildirimi → `giris` tekrar.
 
 ## 7. Neden? konu onayı (14 Kas gecesi, V3)
 - [ ] "neden konuları" → 5 aday okur, sonunda "beğendiğinin numarasını söyle" der.
