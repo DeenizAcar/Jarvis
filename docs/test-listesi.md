@@ -118,7 +118,11 @@ Kuru çalıştırma (ağ yok) Mutfak 4 için doğru: başlık 94/100, açıklama
   sonra `paylas secim_sende 20261114-201100-secim_sende --platform tiktok --gercek` (aynı iş kaydını kullanır, YouTube'u tekrar yüklemez).
 - [x] **TikTok provası** (14 Kas 23:29 geçti; tanıtım turu kapatma, "Kapak yükleyin", "AI ile oluşturulmuş içerik" düzeltildi) (Paylaş'a basmaz): pencere açılır, video yüklenir, açıklama yazılır, kapak + AI etiketi; ekran görüntüsü
       `%LOCALAPPDATA%\Jarvis\debug\tiktok\*-upload-hazir-prova.png`. Seçiciler tutmazsa `tiktok_upload.UP` düzeltilir.
-- [ ] **TikTok gerçek paylaşım** + ilk yorum + sabitleme (sabitlenemezse bildirim söyler, elle sabitle).
+- [x] **TikTok gerçek paylaşım** (14 Kas 23:35, Deniz'in onayıyla): https://www.tiktok.com/@secimsende5/video/7708128371649154311
+      · AI etiketi + kapak tamam, ilk yorum yazıldı. 23:33'teki "paylaşım yarım kaldı" bildirimi YANLIŞ ALARMDI (servis, terminalden
+      çalışan paylaşımı yarım sandı; artık işi yapan sürecin pid'ine bakıyor). Yorum: "Yorumlar" sekmesi + yer tutucu düzeltildi.
+- [ ] TikTok'taki ilk yorumu **elle sabitle** (otomatik sabitleme tutmadı: "…" menüsü fare üstündeyken çıkıyor).
+- [ ] Video "İçerik inceleniyor" idi: inceleme bitince görünürlüğü **Herkes** mi, kontrol et.
 - [ ] Sonra `config.toml`'a `[publish]` `enabled = true` + servis yeniden başlat. Sonraki üretimde: telefonda
       "15 dk sonra paylaşılacak" bildirimi, **İptal** düğmesi çalışıyor mu (bir kez iptal edip dene), "paylaşım ne durumda".
 - Not: YouTube "değiştirilmiş/yapay içerik" beyanı açık (`youtube_synthetic = true`); istemezsen `false`.

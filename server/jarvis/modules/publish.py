@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import threading
 from datetime import datetime, timedelta
@@ -127,12 +128,30 @@ def _alive() -> bool:
     return _thread is not None and _thread.is_alive()
 
 
+def _pid_alive(pid: int | None) -> bool:
+    """Başka bir süreç (ör. terminalden `publish paylas`) hâlâ çalışıyor mu. Windows: OpenProcess + çıkış kodu."""
+    if not pid or pid == os.getpid():
+        return False
+    import ctypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    h = k32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return False
+    try:
+        code = ctypes.c_ulong()
+        return bool(k32.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+    finally:
+        k32.CloseHandle(h)
+
+
 def _recover() -> None:
-    """Kayıtta "paylasiliyor" görünüp iş parçacığı yoksa (servis yeniden başladı): yarım platformlar hata."""
+    """Kayıtta "paylasiliyor" görünüp iş parçacığı yoksa (servis yeniden başladı): yarım platformlar hata.
+    14 Kas: terminalden çalışan paylaşımı (başka süreç) yarım sanıp yanlış alarm vermişti → süreç yaşıyorsa dokunma."""
     if _alive():
         return
     for j in jobs():
-        if j["status"] != "paylasiliyor":
+        if j["status"] != "paylasiliyor" or _pid_alive(j.get("pid")):
             continue
 
         def fix(job):
@@ -311,7 +330,8 @@ def run(job_id: str, only: list[str] | None = None) -> dict:
     job = _get(job_id)
     if job is None:
         raise KeyError(job_id)
-    _update(job_id, lambda j: j.update(status="paylasiliyor", started=datetime.now().isoformat(timespec="seconds")))
+    _update(job_id, lambda j: j.update(status="paylasiliyor", started=datetime.now().isoformat(timespec="seconds"),
+                                       pid=os.getpid()))
     try:
         pkg = package(Path(job["folder"]), job["kind"], job.get("episode"))
     except PublishError as e:

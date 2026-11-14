@@ -50,6 +50,7 @@ UP = {
     # Video sayfasında yorum
     "comment_input": ['[data-e2e="comment-input"] [contenteditable="true"]', 'div[data-e2e="comment-input"]',
                       '[contenteditable="true"][role="textbox"]'],
+    "comments_tab_text": ["Yorumlar", "Comments"],
     "comment_post": ['[data-e2e="comment-post"]'],
     "comment_post_text": ["Gönder", "Paylaş", "Post"],
     "comment_more": ['[data-e2e="comment-more-icon"]', '[aria-label*="Daha fazla"]', '[aria-label*="More"]'],
@@ -425,17 +426,28 @@ def comment_and_pin(slug: str, video_url: str, text: str, headless: bool | None 
         page.goto(video_url, wait_until="domcontentloaded")
         _pause(3, 5)
         _check_stop(page, slug, "yorum")
+        # 14 Kas: sağ panel "Şunları beğenebilirsiniz" sekmesinde açılabiliyor → önce "Yorumlar" sekmesi
+        tab = _by_text(page, UP["comments_tab_text"], timeout=8)
+        if tab is not None:
+            tab.click()
+            _pause(1.5, 2.5)
         box = _first_visible(page, UP["comment_input"], timeout=20)
         if box is None:
             _shot(page, slug, "yorum-kutusu-yok")
             return out
-        box.click()
+        # "Yorum ekleyin..." yer tutucusu tıklamayı yakalıyor (14 Kas): yer tutucuya tıkla + düzenleyiciyi odakla
+        ph = _first_visible(page, [".public-DraftEditorPlaceholder-inner"])
+        (ph or box).click(force=True)
+        box.focus()
         _pause(0.8, 1.5)
         page.keyboard.type(text, delay=_human_delay())
         _pause(1, 2)
         send = _first_visible(page, UP["comment_post"], timeout=3) or _by_text(page, UP["comment_post_text"])
         if send is None:
             page.keyboard.press("Enter")
+        elif not send.is_enabled():
+            _shot(page, slug, "yorum-yazilamadi")
+            return out
         else:
             send.click()
         _pause(3, 5)
