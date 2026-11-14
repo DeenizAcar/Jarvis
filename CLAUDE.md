@@ -27,7 +27,7 @@ Deniz'le **Türkçe** konuş.
   **Kuyruk 3 = V1 istatistik:** 14 Kas gecesi YouTube kısmı + A/B oy sayımı yazıldı ve commit'lendi (sahte verili
   testler geçti, servis yeni kodla canlı). **14 Kas sabahı iki kanal bağlandı** (proje "Jarvis YouTube", Testing modu,
   girişler 7 günde düşer). Bekleyen: Deniz'in Studio ile sayı kontrolü
-  (docs/kurulum.md "Aşama 6"), test-listesi §6 ve sorular 4–7; sonra TikTok (Deniz'in onayı + kullanıcı adları).
+  (test-listesi §6); sonra TikTok (onay var, hesap başına girişi Deniz yapar), V4 (yeni sohbette).
   GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
