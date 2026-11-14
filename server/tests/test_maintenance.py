@@ -91,5 +91,18 @@ watch.set_enabled(False)
 watch._last_alert.clear()
 check("kapalıyken duyuru yok", not watch.incoming("Güzin")["alert"])
 
+# ── OBS: oturum düşünce gelen "Yönlendirme Yapılıyor" sayfası = oturum kapalı (14 Kas) ──
+from jarvis.modules.obs import ObsClient  # noqa: E402
+
+check("redirect.aspx oturum kapalı sayılır",
+      ObsClient._is_login("https://obs.izmirekonomi.edu.tr/oibs/redirect.aspx", "<title>Yönlendirme Yapılıyor</title>"))
+check("normal ana sayfa oturum açık", not ObsClient._is_login(
+    "https://obs.izmirekonomi.edu.tr/oibs/std/index.aspx", "<title>OBS</title> menu_close(this,'/oibs/start.aspx?gkm=1')"))
+sent.clear()
+for _ in range(4):
+    school.checked("obs", boom)
+school.checked("obs", lambda: {"skipped": "session"})
+check("oturum kapalıyken 'yine çalışıyor' denmez", sent == ["OBS kontrol edilemiyor"])
+
 print("\nHATALI:", bad)
 sys.exit(1 if bad else 0)

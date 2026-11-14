@@ -278,7 +278,8 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   `/student/mygrades/overview-fragment` (HTML parçaları, `data-*` öznitelikleri sabit). Açık test,
   not defterinde `exam:<id>` notlandıysa "çözülmüş" sayılır.
 - OBS: menü linkleri oturuma özel (`start.aspx?gkm=...`), her seferinde ana sayfadan okunur.
-  Sayfalar: `not_listesi_op.aspx`, `ders_yoklama_durum.aspx`.
+  Sayfalar: `not_listesi_op.aspx`, `ders_yoklama_durum.aspx`. **Oturum düşünce** OBS `redirect.aspx` ("Yönlendirme
+  Yapılıyor") döndürüyor (14 Kas): `_is_login` bunu da oturum kapalı sayar; menüsüz ana sayfa da `ObsSessionExpired`.
 - **Devamsızlık TOPLAM izlenir** (teorik + uygulama, Deniz'in tercihi: hocalar tutarsız giriyor).
   Gerçek sınırlar `config.toml` `[school.absence_limits]`'te; OBS'nin kendi sınırı (%110) yanlış.
 - Anlık görüntüler KV'de (`learn_snapshot`, `obs_snapshot`); ilk kontrolde bildirim gitmez.

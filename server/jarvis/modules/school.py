@@ -378,7 +378,7 @@ def checked(name: str, fn) -> None:
     key = f"check_fail_{name}"
     state = _load(key) or {"count": 0, "notified": False}
     try:
-        fn()
+        res = fn()
     except Exception as e:
         state["count"] += 1
         state["last_error"] = str(e)[:200]
@@ -398,6 +398,8 @@ def checked(name: str, fn) -> None:
             except Exception as ne:
                 log.warning("Bildirim gönderilemedi: %s", ne)
         _store(key, state)
+        return
+    if isinstance(res, dict) and res.get("skipped"):  # ör. OBS oturumu kapalı: ne hata ne düzelme sayılır
         return
     if state["count"]:
         if state["notified"]:

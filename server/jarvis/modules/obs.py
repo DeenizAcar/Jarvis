@@ -79,7 +79,10 @@ class ObsClient:
 
     @staticmethod
     def _is_login(url: str, page: str) -> bool:
-        return "login.aspx" in url.lower() or 'id="txtSecCode"' in page
+        # 14 Kas: oturum düşünce OBS artık login.aspx yerine "Yönlendirme Yapılıyor" (redirect.aspx) sayfası döndürüyor
+        u = url.lower()
+        return ("login.aspx" in u or "redirect.aspx" in u or 'id="txtSecCode"' in page
+                or "<title>Yönlendirme Yapılıyor" in page)
 
     # ── giriş (iki adım) ───────────────────────────────────────────────────
     def start_login(self) -> tuple[bytes, str]:
@@ -143,6 +146,8 @@ class ObsClient:
         m = re.search(r"menu_close\(this,'(/oibs/start\.aspx\?gkm=[^']+)'\)[^>]*>(?:\s*<[^>]+>)*\s*"
                       + re.escape(text), page)
         if not m:
+            if "menu_close(" not in page:  # hiç menü yok: büyük ihtimalle oturum düşmüş, yeni bir ara sayfa
+                raise ObsSessionExpired("OBS ana sayfasında menü yok (oturum kapalı olabilir).")
             raise ObsError(f"OBS menüsünde '{text}' bulunamadı (sayfa yapısı değişmiş olabilir).")
         return "https://obs.izmirekonomi.edu.tr" + htmllib.unescape(m.group(1))
 
