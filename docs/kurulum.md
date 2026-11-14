@@ -285,7 +285,9 @@ votes = false
 ### Oy sayımı kuralları (`modules/votes.py`, SecimliTiktok brief §5)
 - "A", "a", "Aaaa", "bence B", "B şıkkı", 🅰️/🅱️ sayılır; hem A hem B geçen yorum ("A mı B mi") sayılmaz.
 - **Her hesap tek oy**; aynı kişi birden çok yazdıysa **son yorumu** geçerli. Kopya/spam böylece tek oy olur.
-- Kanal sahibinin oyu sayılır ama alıntı olarak seçilmez; aile oyları sayılır. Alıntılar gerçek yorum metnidir.
+- Senin (kanal sahibi) oyun **sadece beraberlikte hakem** olur, başka zaman sayılmaz ve alıntılanmaz. En az oy kuralı yok.
+  Berabere kalınca (24 saat sonra) telefona bir kez "oylar berabere, yorum at" bildirimi gelir; yorum atınca sonuç dosyası
+  sonraki kontrolde yazılır. Aile oyları sayılır. Alıntılar gerçek yorum metnidir.
 - Sesli özet oyu yayından 20 saat sonra söyler; ekranda hep görünür ("sayım yayından 24 saat sonra" notuyla).
 - Yayından 24 saat sonraki ilk kontrolde `Masaüstü\Jarvis\oy-<hesap>-<tarih>-<video>.md` yazılır (kazanan, yüzdeler,
   sayılmayanlar, gösterilebilecek gerçek yorumlar, bölüm JSON'u için `previousResult` taslağı) ve telefona tek

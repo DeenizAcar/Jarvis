@@ -307,7 +307,7 @@ def check_account(slug: str) -> dict:
     if video and acc.get("votes"):
         res = votes.count_votes(comments(slug, video["id"], ch["id"]))
         entry["votes"] = {"a": res.a, "b": res.b, "pct_a": res.pct_a, "pct_b": res.pct_b, "winner": res.winner,
-                          "owner_vote": res.owner_vote, "comments": res.comments, "duplicates": res.duplicates,
+                          "owner_vote": res.owner_vote, "tiebreak": res.tiebreak, "comments": res.comments, "duplicates": res.duplicates,
                           "ambiguous": res.ambiguous, "quotes": res.quotes, "platforms": ["youtube"]}
     return entry
 
@@ -325,7 +325,7 @@ def vote_markdown(entry: dict) -> str:
              f"- Bakılan yorum: {vt['comments']} (platform: {', '.join(vt.get('platforms', ['youtube']))})",
              f"- Aynı hesabın fazladan oyları (sayılmadı): {vt['duplicates']}",
              f"- A ve B birlikte geçen yorumlar (sayılmadı): {vt['ambiguous']}",
-             f"- Kanal sahibinin oyu (sayıldı, gösterilmez): {vt['owner_vote'] or '-'}", ""]
+             f"- Senin oyun (sadece beraberlikte sayılır): {vt['owner_vote'] or '-'}" + (" → beraberliği bozdu" if vt.get('tiebreak') else ""), ""]
     if vt.get("quotes"):
         lines += ["## Videoda gösterilebilecek gerçek yorumlar", ""]
         lines += [f"- “{q['text']}” — {q['author']} ({q['vote']}, {q['likes']} beğeni)" for q in vt["quotes"]]
@@ -350,6 +350,17 @@ def write_vote_files(snap: dict, now: datetime | None = None) -> list[Path]:
         if not v or not vt or not vt["a"] + vt["b"] or kv_get(f"vote_file_{v['id']}"):
             continue
         if _ago(v["published"], now)[0] < VOTE_FILE_HOURS:
+            continue
+        if vt["winner"] is None:  # berabere: Deniz hakem yorumu atsın (bir kez haber ver), sonra dosya yazılır
+            if not kv_get(f"vote_tie_{v['id']}"):
+                kv_set(f"vote_tie_{v['id']}", now.isoformat(timespec="seconds"))
+                try:
+                    from jarvis.notify.fcm import send
+
+                    send(f"{e['name']}: oylar berabere", f"{v['title']}: A {vt['a']} · B {vt['b']}. Kazananı "
+                         "belirlemek için kendi kanalından A ya da B yorumu at.", "sosyal")
+                except Exception as ne:
+                    log.warning("Beraberlik bildirimi gönderilemedi: %s", ne)
             continue
         folder = desktop() / "Jarvis"
         folder.mkdir(parents=True, exist_ok=True)

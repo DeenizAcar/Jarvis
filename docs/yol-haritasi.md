@@ -140,11 +140,17 @@ Kaynak: `C:\GitHub\SecimliTiktok\docs\JARVIS_BRIEF.md` (13 Kas). Özet:
   iptale basılmazsa paylaşılır.
 - **İlk yorum:** paylaşımdan sonra Jarvis ilk yorumu ("A mı B mi? … 👇") yazıp sabitler (YouTube API, TikTok Studio).
 
-### Hâlâ açık (video aşamasına gelince sorulacak)
-- Hesap eşlemesi: TikTok/YouTube kullanıcı adları; hangi seri hangi hesaba.
-- Oyda eşitlik kuralı ve en az oy sayısı (Çırak 2'de ~6 oy vardı, beklendi).
-- TikTok'ta oturumlu tarayıcı otomasyonu (okuma/yükleme/yorum): hesap riski kabul (otomatik paylaşım kararıyla örtük evet; teyit).
-- Haftada kaç video, hangi seri ne sıklıkla.
+### Video hattı kararları (14 Kas sabahı, Deniz)
+- **Oy:** aynı hesabın birden çok yorumu tek oy (son yorum). **En az oy kuralı yok.** Berabere kalırsa Deniz kendi
+  kanalından son bir yorum atar: sahibin oyu **sadece beraberlikte hakem** (`votes.py`), berabere → tek "yorum at" bildirimi.
+- **TikTok:** Studio'yu kalıcı tarayıcı profiliyle okuma/otomasyon onaylandı; hesap başına girişi Deniz PC başında yapar.
+  (Giriş e-postaları Deniz'de; repoya yazılmaz.)
+- **V4 zamanlama:** konu onaylandığı an üretim başlar. **Günde 1 video garanti** üretilir ve otomatik paylaşılır;
+  istisna: hikâye videosu oy almadıysa devam bölümü çıkmaz (Nedenmiş'te böyle durum yok).
+
+### Hâlâ açık
+- "Günde 1 video" toplamda mı, hesap başına mı?
+- Hangi seri hangi gün (Çırak / Teyzenin Mutfağı / Neden? sırası).
 
 ### O Claude sohbetine verilecek prompt
 ```

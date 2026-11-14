@@ -209,8 +209,9 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   (`uv run python -m jarvis.youtube_cli giris <hesap>`, Deniz yapar). Hesaplar `[youtube.accounts.<kısa_ad>]`.
 - KV `youtube_stats`; zamanlayıcı `[youtube] check_hours` dakika 40, `school.checked("youtube")` ile tek bildirim.
   Bağlı hesap yoksa hiçbir şey yapmaz; özet satırı da çıkmaz.
-- Son video = son **public** video. Oy: her hesap tek oy (son yorumu), A+B birlikte geçen yorum sayılmaz, kanal
-  sahibi sayılır ama alıntılanmaz. Testler: `uv run python tests/test_video.py` (HTTP/keyring sahte).
+- Son video = son **public** video. Oy: her hesap tek oy (son yorumu), A+B birlikte geçen yorum sayılmaz; kanal
+  sahibinin (Deniz) oyu sadece beraberlikte hakem, hiç alıntılanmaz; en az oy yok; berabere → tek "yorum at" bildirimi.
+  Testler: `uv run python tests/test_video.py` (HTTP/keyring sahte).
 - `upload()` yazıldı, hiç denenmedi; `ALLOWED_PRIVACY = {"private"}` (V5'te açılacak).
 
 ## Okul (`jarvis/modules/learn.py`, `obs.py`, `school.py`)

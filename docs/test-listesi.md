@@ -71,17 +71,20 @@ olmadan "son videom kaç izlendi" → "YouTube hesapların henüz bağlı değil
 - [ ] Ertesi gün yeni listede onayladığın konular **çıkmamalı**.
 - Üretim (V4) henüz yok: onaylananlar sırada bekliyor (KV `topics_approved`).
 
-## Sorular (cevaplarsan ayarlarım)
-1. Güzin film'de kapanacak uygulama listesi uygun mu? (Şu an: Epic, VS Code, Visual Studio, Unity, GitHub Desktop,
-   Aseprite, CurseForge, WPS, Xbox, Steam penceresi.)
-2. YouTube kanal adların / TikTok kullanıcı adların (video istatistikleri V1 için gerekiyor).
-   YouTube'da adlar artık şart değil (girişte kanalı seçiyorsun, Jarvis kanal adını kendisi okuyor); TikTok için gerekli.
-3. Güzin acil her zaman açık mı kalsın, yoksa sadece "güzin acil modu" deyince mi?
-4. **İki YouTube kanalı aynı Google hesabında mı** (marka hesabı), ayrı hesaplarda mı? İkisi de olur; sadece girişte
-   doğru kanalı seçmen yeterli.
-5. **Oy kuralı, benim yorumum (gece varsayılan):** "kopya yorum tek oy" = **aynı hesap** birden çok yazarsa tek oy,
-   son yazdığı geçerli. Farklı hesapların aynı "A" yorumu ayrı oy. Doğru mu?
-6. **Eşitlik ve en az oy:** berabere kalınca ne olsun (sen mi seçersin, bir gün daha mı beklenir)? En az kaç oy
-   olmadan sonuç ilan edilmesin? (Şimdilik: berabere diyor, en az oy sınırı yok.)
-7. **TikTok (V1'in kalanı):** TikTok Studio'yu kalıcı tarayıcı profiliyle okumak (hesap başına bir kez elle giriş)
-   için onay + iki TikTok kullanıcı adı. Bu olmadan oylar sadece YouTube'dan sayılıyor.
+## Sorular → cevaplar (14 Kas sabahı, Deniz)
+1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control
+   Center ve Discord kalsın.** Tam listeyi Deniz eve gelince verecek (o zamana kadar eski liste geçerli).
+2. YouTube adları gerekmedi (kanal girişte seçiliyor). TikTok: kullanıcı adı yerine Deniz girişi kendisi yapacak.
+3. Güzin acil **hep açık** (zaten varsayılan).
+4. YouTube'da kanal değiştirmeyi "sol üstten hesap değiştir" ile yapıyor → büyük ihtimalle aynı Google hesabında iki
+   kanal (marka hesabı). Girişte (`giris`) kanal seçim ekranında doğru kanalı seçmek yeterli.
+5. Aynı hesaptan iki yorum = tek oy (son yorum geçerli). ✅ Kod böyle.
+6. En az oy kuralı yok. Berabere → Deniz kendi kanalından son bir yorum atar → onun oyu hakem. ✅ Kod buna göre
+   değişti: Deniz'in oyu sadece beraberlikte sayılır; berabere kalınca telefona bir kez "yorum at" bildirimi.
+7. TikTok Studio'yu kalıcı tarayıcı profiliyle okumaya **onay var**; hesap başına girişi Deniz yapar (PC başında).
+8. V4: konu onaylandığı an üretim başlar; **günde 1 video garanti** üretilip otomatik paylaşılır, ek durum olmazsa
+   (ör. hikâye videosu hiç oy almadıysa devam bölümü çıkmaz; Nedenmiş'te böyle durum yok).
+
+## Açık sorular
+- "Günde 1 video" **toplamda mı** (iki hesap sırayla), **hesap başına mı** (Seçim Sende 1 + Nedenmiş 1)?
+- Sabah yazılı testte onaylanan konular (sırada bekliyorlar) gerçek mi, yoksa sadece test mi? V4 gelince bunlar üretime girer.

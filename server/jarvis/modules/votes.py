@@ -5,7 +5,8 @@ Kurallar SecimliTiktok `docs/JARVIS_BRIEF.md` §5 ve `docs/WORKFLOW.md`'den:
 - Hem A hem B geçen yorum ("A mı B mi", "A ama B de olur") belirsizdir, sayılmaz.
 - Birebir kopya yorum ve "AAAAAAA…" spam tek oy: **her hesap (platform + yazar) tek oy verir**; aynı kişi
   birden çok yorum yazdıysa en sonuncusu geçerli (fikrini değiştirmiş olabilir).
-- Kanal sahibinin yorumu oy olarak SAYILIR ama videoda gösterilmez (alıntı adayı olamaz).
+- Kanal sahibinin (Deniz) oyu **sadece beraberlikte hakemdir** (14 Kas, Deniz: berabere kalınca kendisi son bir
+  yorum atar); başka zaman sayılmaz, hiçbir zaman alıntılanmaz. En az oy kuralı yok.
 - Aile/tanıdık hesapları sayılır (13 Kas, Deniz'in kararı; hariç listesi yok).
 - Uydurma yorum/oy asla yok: alıntılar yalnızca gelen yorumların kendi metnidir.
 - Platformlar (YouTube + TikTok) toplanır.
@@ -56,7 +57,8 @@ class VoteResult:
     pct_a: int = 0
     pct_b: int = 0
     winner: str | None = None  # "A" | "B" | None (oy yok ya da eşit)
-    owner_vote: str | None = None  # kanal sahibinin oyu (sayıldı, gösterilmez)
+    owner_vote: str | None = None  # kanal sahibinin son oyu (sadece beraberlikte sayılır, gösterilmez)
+    tiebreak: bool = False  # sonuç sahibin hakem oyuyla belirlendi
     comments: int = 0  # bakılan yorum sayısı
     duplicates: int = 0  # aynı hesabın fazladan oyları (sayılmadı)
     ambiguous: int = 0  # hem A hem B geçen yorumlar (sayılmadı)
@@ -101,12 +103,16 @@ def count_votes(comments: list[dict], max_quotes: int = 2) -> VoteResult:
         latest[key] = {**c, "vote": vote}
     res.duplicates = sum(n - 1 for n in seen_vote.values())
     for c in latest.values():
-        if c["vote"] == "A":
+        if c.get("is_owner"):
+            res.owner_vote = c["vote"]
+        elif c["vote"] == "A":
             res.a += 1
         else:
             res.b += 1
-        if c.get("is_owner"):
-            res.owner_vote = c["vote"]
+    if res.a == res.b and res.owner_vote:  # beraberlik → sahibin oyu hakem
+        res.a += res.owner_vote == "A"
+        res.b += res.owner_vote == "B"
+        res.tiebreak = True
     res.pct_a, res.pct_b = _percent(res.a, res.b)
     if res.a != res.b:
         res.winner = "A" if res.a > res.b else "B"

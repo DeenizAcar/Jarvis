@@ -46,14 +46,14 @@ cs = [
     c("B çünkü teyze haklı", "ayse", likes=5),
     c("bence B, para önemli", "fatma", likes=2),
     c("A mı B mi", "kanal", owner=True),                                 # belirsiz
-    c("B", "kanal", owner=True, t="2026-11-13T12:00:00Z"),              # sahip: sayılır, alıntı olmaz
+    c("B", "kanal", owner=True, t="2026-11-13T12:00:00Z"),              # sahip: beraberlik yoksa sayılmaz, alıntı olmaz
     c("harika bölüm", "zeynep"),                                         # oy yok
     c("Kesinlikle A diyorum", "aile1"),                                  # aile oyu sayılır
 ]
 r = votes.count_votes(cs)
 check("A sayısı (ali, spam, veli, aile1)", r.a == 4, r)
-check("B sayısı (ayse, fatma, kanal)", r.b == 3, r)
-check("yüzdeler 57/43", (r.pct_a, r.pct_b) == (57, 43), r)
+check("B sayısı (ayse, fatma; sahip sayılmaz)", r.b == 2, r)
+check("yüzdeler 67/33", (r.pct_a, r.pct_b) == (67, 33), r)
 check("kazanan A", r.winner == "A")
 check("sahibin oyu B", r.owner_vote == "B")
 check("tekrar oylar 3 (ali, spam, veli)", r.duplicates == 3, r.duplicates)
@@ -63,6 +63,10 @@ check("alıntılar: sahibin değil, gerçek metin, beğeniye göre",
       r.quotes)
 tie = votes.count_votes([c("A", "1"), c("B", "2")])
 check("eşitlik → kazanan yok", tie.winner is None and tie.summary().endswith("berabere"))
+tb = votes.count_votes([c("A", "1"), c("B", "2"), c("B", "kanal", owner=True)])
+check("eşitlikte sahibin oyu hakem", tb.winner == "B" and (tb.a, tb.b) == (1, 2) and tb.tiebreak, tb)
+tb2 = votes.count_votes([c("A", "1"), c("A", "kanal", owner=True)])
+check("beraberlik yoksa sahibin oyu sayılmaz", (tb2.a, tb2.b) == (1, 0) and not tb2.tiebreak and tb2.owner_vote == "A", tb2)
 check("boş liste", votes.count_votes([]).summary() == "Henüz oy yok.")
 mixed = votes.count_votes([c("A", "u1", platform="youtube"), c("A", "u1", platform="tiktok")])
 check("farklı platformdaki aynı ad ayrı hesap", mixed.a == 2)
@@ -132,7 +136,7 @@ e = snap.get("secim_sende", {})
 check("son public video seçildi (private atlandı)", (e.get("video") or {}).get("id") == "vNew", e.get("video"))
 check("izlenme okundu", e["video"]["views"] == 1234)
 vt = e.get("votes") or {}
-check("oy: iki sayfa + yanıtlar, sahip sayılır", (vt.get("a"), vt.get("b")) == (2, 2), vt)
+check("oy: iki sayfa + yanıtlar, sahip sayılmaz", (vt.get("a"), vt.get("b")) == (2, 1), vt)
 check("sahibin oyu işaretli", vt.get("owner_vote") == "B")
 check("alıntı sahibin değil", all(q["author"] != "UCsahip" for q in vt.get("quotes", [])), vt.get("quotes"))
 check("nedenmis bağlı değil → snapshot'ta yok", "nedenmis" not in snap)
@@ -144,22 +148,29 @@ check("taze görüntü tekrar istek atmaz", len(requests) == n_req)
 # refresh() yayından 30 saat geçmiş videonun oy dosyasını kendisi yazdı
 files = sorted(fake_desktop.glob("Jarvis/oy-*.md"))
 text = files[0].read_text(encoding="utf-8") if files else ""
-check("30 saat → oy dosyası yazıldı", len(files) == 1 and "Berabere" in text and "B olsun lütfen" in text
-      and '"percent": 50' in text, text[:300])
+check("30 saat → oy dosyası yazıldı", len(files) == 1 and "A kazandı" in text and "B olsun lütfen" in text
+      and '"percent": 67' in text, text[:300])
 young = {"secim_sende": {**e, "video": {**e["video"], "id": "genc",
                                          "published": (now - timedelta(hours=20)).isoformat()}}}
 check("yayından 20 saat → oy dosyası yazılmaz", youtube.write_vote_files(young, now) == [])
-check("tek bildirim (sosyal)", len(notes) == 1 and notes[0][2] == "sosyal", notes)
-check("aynı video için ikinci kez yazılmaz", youtube.write_vote_files(snap, now) == [] and len(notes) == 1)
+n0 = len(notes)
+tied = {"secim_sende": {**e, "video": {**e["video"], "id": "esit"},
+                        "votes": {**e["votes"], "a": 2, "b": 2, "pct_a": 50, "pct_b": 50, "winner": None}}}
+check("beraberlik → dosya yok, 'yorum at' bildirimi", youtube.write_vote_files(tied, now) == []
+      and len(notes) == n0 + 1 and "berabere" in notes[-1][0], notes[-1:])
+check("beraberlik bildirimi bir kez", youtube.write_vote_files(tied, now) == [] and len(notes) == n0 + 1)
+results = lambda: [n for n in notes if n[0].endswith("oy sonucu")]
+check("tek sonuç bildirimi (sosyal)", len(results()) == 1 and results()[0][2] == "sosyal", notes)
+check("aynı video için ikinci kez yazılmaz", youtube.write_vote_files(snap, now) == [] and len(results()) == 1)
 
 speak, display = youtube.report(snap, now)
 check("sesli satır", speak and speak[0].startswith("Seçim Sende: YouTube son videosu 1234 izlenme, 56 beğeni, 7 yorum."),
       speak)
-check("30 saat geçti → oy sesli söylenir (berabere)", speak and "berabere" in speak[0], speak)
+check("30 saat geçti → oy sesli söylenir", speak and "A önde, yüzde 67" in speak[0], speak)
 check("ekranda binlik ayırıcı ve link", display and "1.234 izlenme" in display[0] and "youtu.be/vNew" in display[0],
       display)
 sp2, _ = youtube.report(snap, now - timedelta(hours=15))
-check("yayından 15 saat → oy sesli söylenmez", sp2 and "Oy" not in sp2[0] and "berabere" not in sp2[0], sp2)
+check("yayından 15 saat → oy sesli söylenmez", sp2 and "Oy" not in sp2[0], sp2)
 check("verisi olmayan hesap satırsız", youtube.report({}, now) == ([], []))
 
 # Yönlendirici: bağlı hesapla
@@ -168,7 +179,7 @@ from jarvis.router import intents  # noqa: E402
 rep = intents.route("son videom kaç izlendi")
 check("router video_stat", rep and rep.intent == "video_stat" and "1234 izlenme" in rep.speak, rep)
 rep = intents.route("oylar ne durumda")
-check("router oylar", rep and rep.intent == "oylar" and "berabere" in rep.speak, rep)
+check("router oylar", rep and rep.intent == "oylar" and "A önde" in rep.speak, rep)
 
 # "YouTube <arama>": bağlıyken ilk video doğrudan açılır
 from jarvis.modules import pc  # noqa: E402
