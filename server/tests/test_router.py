@@ -121,5 +121,13 @@ for text, intent, call in CASES:
     ok = got == intent and (call is None or call in calls)
     bad += not ok
     print("OK  " if ok else "FAIL", repr(text), "→", got, calls if not ok else "", "|", r.speak[:70] if r else "")
+
+# Reddetme: sıradaki onaylar silinir, reddedilenler listesine girer
+intents.route("neden konuları")
+intents.route("1 ve 2yi seç")
+gone = topics.reject_pending()
+ok = len(gone) == 2 and topics.approved("bekliyor") == [] and set(gone) <= set(topics.rejected())
+bad += not ok
+print("OK  " if ok else "FAIL", "reject_pending", gone, topics.rejected())
 print("\nHATALI:", bad)
 sys.exit(1 if bad else 0)

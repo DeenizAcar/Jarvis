@@ -121,7 +121,7 @@ def collect(pause: float = 0.15) -> list[dict]:
                     e["youtube"] |= yt
                     e["rank"] = max(e["rank"], (10 - min(rank, 10)) / 10)  # listede üstte = daha çok aranıyor
                 time.sleep(pause)  # servisi yormamak için
-    done = [_norm(t) for t in done_titles() + [a["q"] for a in approved()]]
+    done = [_norm(t) for t in done_titles() + [a["q"] for a in approved()] + rejected()]
     items = []
     for e in found.values():
         if _already_done(e["q"], done):
@@ -233,6 +233,27 @@ def approve(numbers: list[int], now: datetime | None = None) -> tuple[list[str],
         except OSError as e:
             log.warning("Konu dosyasına onay notu yazılamadı: %s", e)
     return added, bad
+
+
+REJECTED_KEY = "topics_rejected"  # Deniz'in beğenmediği konular: bir daha önerilmez
+
+
+def rejected() -> list[str]:
+    return json.loads(kv_get(REJECTED_KEY) or "[]")
+
+
+def reject(questions: list[str]) -> None:
+    have = rejected()
+    kv_set(REJECTED_KEY, json.dumps(have + [q for q in questions if q not in have], ensure_ascii=False))
+
+
+def reject_pending() -> list[str]:
+    """Sırada bekleyen onayları siler ve reddedilenlere ekler (ör. test onayları, beğenilmeyen liste)."""
+    items = approved()
+    pending = [a["q"] for a in items if a["status"] == "bekliyor"]
+    kv_set(APPROVED_KEY, json.dumps([a for a in items if a["status"] != "bekliyor"], ensure_ascii=False))
+    reject(pending)
+    return pending
 
 
 def unapprove_last() -> str | None:

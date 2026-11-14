@@ -85,6 +85,9 @@ olmadan "son videom kaç izlendi" → "YouTube hesapların henüz bağlı değil
 8. V4: konu onaylandığı an üretim başlar; **günde 1 video garanti** üretilip otomatik paylaşılır, ek durum olmazsa
    (ör. hikâye videosu hiç oy almadıysa devam bölümü çıkmaz; Nedenmiş'te böyle durum yok).
 
+9. Günde 1 video **hesap başına** (toplam 2). Sabahki test onayları test idi; sıra boş (onaylar silindi).
+   Bugünkü konu listesini Deniz pek beğenmedi → konu seçimi iyileştirilecek (aşağıdaki soru).
+
 ## Açık sorular
-- "Günde 1 video" **toplamda mı** (iki hesap sırayla), **hesap başına mı** (Seçim Sende 1 + Nedenmiş 1)?
-- Sabah yazılı testte onaylanan konular (sırada bekliyorlar) gerçek mi, yoksa sadece test mi? V4 gelince bunlar üretime girer.
+- Neden? konu listesinde neyi beğenmedin? (ör. "Kahve neden yapılır?", "Neden yemek yemeliyiz?" gibi cevabı bariz
+  olanlar mı, "Süt neden kesilir?" gibi sıkıcı olanlar mı?) Beğendiğin tarzda 2–3 örnek soru yazarsan filtreyi ona göre ayarlarım.

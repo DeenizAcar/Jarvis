@@ -146,10 +146,10 @@ Kaynak: `C:\GitHub\SecimliTiktok\docs\JARVIS_BRIEF.md` (13 Kas). Özet:
 - **TikTok:** Studio'yu kalıcı tarayıcı profiliyle okuma/otomasyon onaylandı; hesap başına girişi Deniz PC başında yapar.
   (Giriş e-postaları Deniz'de; repoya yazılmaz.)
 - **V4 zamanlama:** konu onaylandığı an üretim başlar. **Günde 1 video garanti** üretilir ve otomatik paylaşılır;
-  istisna: hikâye videosu oy almadıysa devam bölümü çıkmaz (Nedenmiş'te böyle durum yok).
+  **hesap başına** (Seçim Sende 1 + Nedenmiş 1). İstisna: hikâye videosu oy almadıysa devam bölümü çıkmaz (Nedenmiş'te böyle durum yok).
 
 ### Hâlâ açık
-- "Günde 1 video" toplamda mı, hesap başına mı?
+- ~~"Günde 1 video" toplamda mı?~~ → **hesap başına** (Seçim Sende 1 + Nedenmiş 1 = günde 2), 14 Kas.
 - Hangi seri hangi gün (Çırak / Teyzenin Mutfağı / Neden? sırası).
 
 ### O Claude sohbetine verilecek prompt
