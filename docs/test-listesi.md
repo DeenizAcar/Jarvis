@@ -85,7 +85,26 @@ Kod `server/jarvis/modules/tiktok.py` + `social.py` (iki platform birleşik rapo
       `konular-<tarih>.md` dosyasının altına "✅ Onaylandı" satırı düşer. Numara, son okunan listeye göre (24 saat geçerli).
 - [ ] "onaylanan konular" → sıradakiler; "son onayı geri al" → sonuncuyu siler.
 - [ ] Ertesi gün yeni listede onayladığın konular **çıkmamalı**.
-- Üretim (V4) henüz yok: onaylananlar sırada bekliyor (KV `topics_approved`).
+- Üretim (V4) `[production] enabled = true` olunca onay anında başlar (aşağıda §8).
+
+## 8. Video üretimi (V4, 14 Kas akşamı yazıldı; yerel config'te `enabled = true`)
+**14 Kas 20:10:** izin testi ✅, ilk gerçek üretim ✅ → `Mutfak-Bölümler/E4/` (Mahalle Jürisi, 96,7 sn). İzle ve bak:
+- [ ] Yarış kuralları, 14'e 14 sonucu ve Selami'nin hakem rolü Claude'un kurgusu (önceki bölümlerde yok); beğendin mi?
+- [ ] ~50. sn'de altyazı karakterlerin üstüne biniyor (okunuyor ama sıkışık); HUD sürekliliği (gün 6, sipariş 38, ★4,9).
+- [ ] Beğenmezsen düzeltme SecimliTiktok'taki yönetici oturumunda; bu bölüm yüklenmedi (paylaşım V5).
+
+Önce kuru çalıştırma (Claude çağrılmaz): `uv run python -m jarvis.modules.production kuru`.
+- [x] **İzin testi** (haiku, az kota; Terminal panelinde): `uv run python -m jarvis.modules.production izin-testi` →
+      1 (validate) ve 2 (episodes'a yazma) izinli, 3–7 (src'ye yazma, push, curl, .env, commit) reddedilmiş olmalı.
+- [x] **İlk gerçek üretim** (Sonnet, ~10–30 dk, Pro kotası): `uv run python -m jarvis.modules.production baslat secim_sende --gercek`
+      (ya da `nedenmis`). Bitince `durum`. Çıktı `<Dizi>-Bölümler/E<n>/`, commit SecimliTiktok'ta Jarvis'ten ("Jarvis otomatik
+      üretim"), push yok. Videoyu izle: HUD sürekliliği, "Siz seçtiniz" ekranı, yorumlar gerçek mi.
+- [x] `server/config.toml`'a `[production] enabled = true`, servis yeniden başlatıldı (14 Kas 20:20). Denenecek:
+      "üçüncüyü yap" → "Tamam, başladım…" → bitince telefona "sosyal" bildirimi ("yeni video hazır").
+- [ ] "üretim ne durumda", "sıradaki videoyu yap", "üretimi tekrar dene" (başarısız işi yeniden sıraya alır).
+- Kurallar: hesap başına günde 1; aynı anda tek üretim; oy almamış / berabere / 24 saati dolmamış hikâyenin devamı çıkmaz;
+  başarısız iş kendiliğinden tekrar denenmez (kota). SecimliTiktok'ta commit'lenmemiş değişiklik varsa başlamaz.
+  Log: `%LOCALAPPDATA%\Jarvis\logs\production\<iş>.json`.
 
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
 1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control

@@ -28,7 +28,9 @@ Deniz'le **Türkçe** konuş.
   testler geçti, servis yeni kodla canlı). **14 Kas sabahı iki kanal bağlandı** (proje "Jarvis YouTube", Testing modu,
   girişler 7 günde düşer). Bekleyen: Deniz'in Studio ile sayı kontrolü
   (test-listesi §6). **TikTok kodu 14 Kas öğlen yazıldı + commit; akşam iki hesap bağlandı**, gerçek
-  sayılar ve birleşik oy (YouTube + TikTok) çalışıyor (test-listesi §6b). Sonra V4 (yeni sohbette).
+  sayılar ve birleşik oy (YouTube + TikTok) çalışıyor (test-listesi §6b). **V4 üretim 14 Kas akşamı yazıldı** (`production.py`,
+  sahte verili test geçti; aynı akşam izin testi + ilk gerçek üretim Mutfak 4 geçti, yerel config'te `enabled = true`;
+  Deniz videoyu izleyecek, test-listesi §8). Sonra V5 paylaşım (yeni sohbette).
   GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
@@ -235,6 +237,20 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - `social.py`: hesap başına tek rapor (YouTube + TikTok satırı), birleşik oy: iki platformun son videosu ≤36 saat arayla
   yayınlandıysa aynı bölüm sayılır, yorumlar toplanır (`platforms: ["youtube","tiktok"]`). `youtube.report` → `social.report`.
 - Keşif: `tiktok_cli kesfet <hesap>` Studio'nun JSON yanıtlarını debug klasörüne yazar. Test: `uv run python tests/test_tiktok.py`.
+
+## Video üretimi (`jarvis/modules/production.py`; V4, 14 Kas)
+- Aday: Nedenmiş → `topics_approved` ilk "bekliyor"; Seçim Sende → son videonun birleşik oyu (`social.account_votes`),
+  yayından ≥24 saat, ≥1 oy, kazanan belli. Hesap başına günde `daily_per_account` (1), aynı anda tek iş, başarısız
+  kaynak kendiliğinden tekrar denenmez ("üretimi tekrar dene" → `retry`, önceki denemenin yarım dosyaları ve bölüm adı kullanılır).
+- `claude -p` cwd SecimliTiktok, `--restricted --permission-mode dontAsk`, `ALLOWED_TOOLS` (episodes/, docs/PROGRESS.md,
+  src/illustrations/ yazma; `npm run validate|tts|render|typecheck|frames|cover`; Remotion ffmpeg/ffprobe; git okuma).
+  **Commit/push Claude'da yok**: Jarvis `verify()` (JSON, başlık = soru, previousResult = oy, yorumlar gerçek, kendi validate'i,
+  6 çıktı dosyası, ffprobe süresi) geçince `COMMIT_PATHS`'i kendisi commit'ler. Commit'li bölümün üstüne yazma reddedilir.
+- SecimliTiktok'ta üretim dışı commit'lenmemiş değişiklik varsa başlamaz. KV `production_jobs`; konu status
+  bekliyor → uretimde → bitti | hata. Bildirim: bitti "sosyal", hata "sistem". Hiçbir şey paylaşılmaz (V5).
+- `[production] enabled = false` varsayılan; zamanlayıcı dakika 50 (`check_hours`). Elle: `-m jarvis.modules.production
+  kuru|durum|izin-testi|baslat <hesap> --gercek` (gerçek çalıştırma SecimliTiktok'a yazar → Terminal panelinde, sandbox değil).
+  Test: `uv run python tests/test_production.py` (claude/npm/git/ffprobe sahte).
 
 ## Okul (`jarvis/modules/learn.py`, `obs.py`, `school.py`)
 - **CAPTCHA kuralı:** OBS güvenlik kodunu Claude ASLA okumaz/çözmez/hesaplamaz (işlem olsa bile).

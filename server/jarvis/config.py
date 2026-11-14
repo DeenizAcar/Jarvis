@@ -179,7 +179,24 @@ class TikTokConfig:
 
 
 @dataclass
+class ProductionConfig:
+    # Video hattı V4: onaylanan konu / kazanan oy → SecimliTiktok'ta kısıtlı `claude -p` ile bölüm üretimi.
+    # Kapalıyken onay ve oylar birikir, hiçbir şey üretilmez (Deniz ilk gerçek denemeyi onaylayınca açılır).
+    enabled: bool = False
+    repo: str = r"C:\GitHub\SecimliTiktok"
+    model: str = "sonnet"
+    effort: str = "medium"
+    # Bir üretimin en uzun süresi (yazma + TTS + render + kare kontrolü) ve en çok tur
+    timeout_minutes: int = 75
+    max_turns: int = 150
+    # Sıradaki işe bakma saatleri (dakika 50); günde hesap başına en çok 1 video
+    check_hours: str = "9-22"
+    daily_per_account: int = 1
+
+
+@dataclass
 class Config:
+    production: ProductionConfig = field(default_factory=ProductionConfig)
     youtube: YouTubeConfig = field(default_factory=YouTubeConfig)
     tiktok: TikTokConfig = field(default_factory=TikTokConfig)
     pc: PcConfig = field(default_factory=PcConfig)
@@ -212,4 +229,5 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         modes=raw.get("modes", {}),
         youtube=YouTubeConfig(**raw.get("youtube", {})),
         tiktok=TikTokConfig(**raw.get("tiktok", {})),
+        production=ProductionConfig(**raw.get("production", {})),
     )

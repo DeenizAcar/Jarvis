@@ -59,6 +59,13 @@ def start_scheduler() -> BackgroundScheduler:
     if tt.check_hours:
         s.add_job(lambda: tiktok.connected() and school.checked("tiktok", tiktok.refresh), "cron",
                   hour=tt.check_hours, minute=20, id="tiktok", misfire_grace_time=1800, coalesce=True)
+    # Video üretimi (V4): sıradaki uygun iş (onaylı konu / 24 saati dolmuş kazanan oy). Kapalıysa hiçbir şey yapmaz;
+    # hesap başına günde 1, aynı anda tek iş (production.run_due).
+    from jarvis.modules import production
+    pr = load_config().production
+    if pr.check_hours:
+        s.add_job(lambda: pr.enabled and school._safe(production.run_due), "cron", hour=pr.check_hours, minute=50,
+                  id="production", misfire_grace_time=1800, coalesce=True)
     # Yeni APK derlendiyse telefona haber ver (yerel dosya kontrolü, ağa çıkmaz)
     s.add_job(app_update.announce_if_new, "interval", minutes=1, id="apk_update")
     s.start()

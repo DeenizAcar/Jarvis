@@ -78,7 +78,8 @@ def _help(_: str) -> RouterReply:
         "\"sesi yüzde 40 yap\", \"ne çalıyor\"\n"
         "- Modlar: \"oyun modu\", \"iyi geceler\" (sessiz profil), \"günaydın\", \"güzin film\", \"güzin oyun\"\n"
         "- \"güzin acil modu\" / \"güzin acil kapat\": Güzin yazınca haber veririm\n"
-        "- \"neden konuları\": Neden? serisi için konu adayları\n"
+        "- \"neden konuları\": Neden? serisi için konu adayları; \"üçüncüyü yap\" onaylar ve videoyu ürettirir\n"
+        "- \"üretim ne durumda\", \"sıradaki videoyu yap\", \"üretimi tekrar dene\": video üretimi (paylaşım yok)\n"
         "- \"son videom kaç izlendi\", \"oylar ne durumda\": YouTube kanalları (bağlanınca)\n\n"
         "Yakında: TikTok istatistikleri."
     )
@@ -572,11 +573,36 @@ def _konu_sec(t: str) -> RouterReply | None:
         return _say("konu_sec", f"Listede {', '.join(map(str, bad))} numara yok; {len(topics.shown())} konu vardı.")
     if not added:
         return _say("konu_sec", "O zaten onaylı." if len(nums) == 1 else "Onlar zaten onaylı.")
-    speak = ("Tamam, " + " ve ".join(added) + " onaylandı. "
-             "Video üretimi henüz bağlı değil; bağlanınca sıradakini Claude'a ben vereceğim.")
+    from jarvis.modules import production
+
+    speak = "Tamam, " + " ve ".join(added) + " onaylandı."
     if bad:
         speak += f" {', '.join(map(str, bad))} numara listede yoktu."
-    return _say("konu_sec", speak)
+    return _say("konu_sec", speak + " " + production.on_approved())
+
+
+def _uretim_durum(_: str) -> RouterReply:
+    from jarvis.modules import production
+
+    speak, display = production.status_text()
+    return _say("uretim_durum", speak, display)
+
+
+def _uretim_baslat(_: str) -> RouterReply:
+    from jarvis.modules import production
+
+    _ok, msg = production.run_due()
+    return _say("uretim_baslat", msg or "Şu an üretilecek bir şey yok.")
+
+
+def _uretim_tekrar(_: str) -> RouterReply:
+    from jarvis.modules import production
+
+    n = production.retry_failed()
+    if not n:
+        return _say("uretim_tekrar", "Başarısız olan bir üretim yok.")
+    _ok, msg = production.run_due()
+    return _say("uretim_tekrar", f"{n} başarısız üretim yeniden sıraya girdi. {msg}")
 
 
 def _onayli_konular(_: str) -> RouterReply:
@@ -649,6 +675,11 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("konu_liste", re.compile(r"^(onaylanan|onayladığım|sıradaki|bekleyen) (neden )?konular(ım)?( neler| hangileri)?$"),
      _onayli_konular),
     ("konu_geri", re.compile(r"^(son )?(konu )?onayı(nı)? geri al$|^son konuyu (geri al|iptal et)$"), _konu_geri),
+    ("uretim_durum", re.compile(r"^((video )?üretim(i)? (ne durumda|durumu|nerede)|video (hazır mı|üretiliyor mu)|"
+                                r"yeni video (hazır mı|ne durumda))$"), _uretim_durum),
+    ("uretim_baslat", re.compile(r"^((video )?üretimi başlat|sıradaki videoyu (yap|üret|başlat)|videoyu üret)$"),
+     _uretim_baslat),
+    ("uretim_tekrar", re.compile(r"^((video )?üretimi tekrar dene|videoyu tekrar dene)$"), _uretim_tekrar),
     ("mod", _MOD, _mod),
     ("video_stat", _VIDEO_STAT, _video_stat),
     ("oylar", _OYLAR, _oylar),

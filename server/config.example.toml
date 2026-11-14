@@ -91,3 +91,13 @@ open_homework_on_pc = true         # "ödevlerim ne durumda" PC'den sorulursa ö
 [school.absence_limits]
 "ING 101" = "yok"
 "MBP 205" = [7, 7]
+
+[production]
+# Video hattı V4: onaylı Neden? konusu / kazanan oy → SecimliTiktok'ta kısıtlı claude -p ile bölüm üretimi.
+# false = onaylar ve oylar birikir, hiçbir şey üretilmez. Paylaşım yok (V5).
+enabled = false
+model = "sonnet"
+effort = "medium"
+timeout_minutes = 75
+check_hours = "9-22"
+daily_per_account = 1
