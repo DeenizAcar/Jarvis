@@ -369,7 +369,7 @@ def _safe(fn) -> None:
 
 
 FAIL_LIMIT = 3  # üst üste bu kadar başarısız kontrol → tek bildirim
-_SITE = {"learn": "IEULearn", "obs": "OBS", "youtube": "YouTube"}
+_SITE = {"learn": "IEULearn", "obs": "OBS", "youtube": "YouTube", "tiktok": "TikTok"}
 
 
 def checked(name: str, fn) -> None:
@@ -382,9 +382,11 @@ def checked(name: str, fn) -> None:
     except Exception as e:
         state["count"] += 1
         state["last_error"] = str(e)[:200]
+        from jarvis.modules.tiktok import TikTokError
         from jarvis.modules.youtube import YouTubeError
 
-        (log.warning if isinstance(e, (ObsError, learn_mod.LearnError, YouTubeError)) else log.exception)(
+        (log.warning if isinstance(e, (ObsError, learn_mod.LearnError, YouTubeError, TikTokError))
+         else log.exception)(
             "%s kontrolü başarısız (%d. kez): %s", name, state["count"], e)
         if state["count"] >= FAIL_LIMIT and not state["notified"]:
             try:

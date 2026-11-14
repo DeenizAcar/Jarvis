@@ -27,7 +27,8 @@ Deniz'le **Türkçe** konuş.
   **Kuyruk 3 = V1 istatistik:** 14 Kas gecesi YouTube kısmı + A/B oy sayımı yazıldı ve commit'lendi (sahte verili
   testler geçti, servis yeni kodla canlı). **14 Kas sabahı iki kanal bağlandı** (proje "Jarvis YouTube", Testing modu,
   girişler 7 günde düşer). Bekleyen: Deniz'in Studio ile sayı kontrolü
-  (test-listesi §6); sonra TikTok (onay var, hesap başına girişi Deniz yapar), V4 (yeni sohbette).
+  (test-listesi §6). **TikTok kodu 14 Kas öğlen yazıldı + commit** (sahte verili test geçti); iki hesabın girişi
+  Deniz'i bekliyor (test-listesi §6b, uzak masaüstünden tutmadı). Sonra V4 (yeni sohbette).
   GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
@@ -217,6 +218,23 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   sahibinin (Deniz) oyu sadece beraberlikte hakem, hiç alıntılanmaz; en az oy yok; berabere → tek "yorum at" bildirimi.
   Testler: `uv run python tests/test_video.py` (HTTP/keyring sahte).
 - `upload()` yazıldı, hiç denenmedi; `ALLOWED_PRIVACY = {"private"}` (V5'te açılacak).
+
+## TikTok (`jarvis/modules/tiktok.py`, `social.py`, `tiktok_cli.py`; V1–V2)
+- Açık API yok → TikTok Studio, Playwright (`uv add playwright`), **sistem Chrome'u** (`channel="chrome"`, indirme yok),
+  hesap başına kalıcı profil `%LOCALAPPDATA%\Jarvis\tiktok_profiles\<hesap>`. Kısa adlar `[youtube.accounts]`'la aynı
+  (`[tiktok] accounts` boşsa onları kullanır). Şifre/CAPTCHA'yı Claude ASLA girmez; giriş e-postaları repoya/loga yazılmaz.
+- Giriş: `uv run python -m jarvis.tiktok_cli giris <hesap>` → OTOMASYONSUZ düz Chrome penceresi (Playwright'lı pencerede
+  giriş engellenebilir), Deniz girer (QR en kolayı) ve kapatır; komut Studio'yu açıp doğrular (KV `tiktok_connected`).
+  Deniz'in normal Chrome'undaki oturum bu profile geçmez; ana profili otomasyonla açmak Chrome'da yasak.
+- Okuma: `/tiktokstudio/content` açılır, sayfanın kendi `item_list/v1` yanıtı (imzalı, biz yapmayız) dinlenir → son
+  `visibility==1 && status==102` video. Yorumlar sayfa içinden `fetch` ile `POST /tiktokstudio/api/web/commentsV2`
+  (imzasız, `filterConditions item_id`, 50'şer, aralarda 1,5–4 sn). Hesap `GET /tiktokstudio/api/web/user` (`userId` =
+  sahip, oyu sadece beraberlikte). Adresler/alanlar tek yerde: `tiktok.SEL`. Hata → `%LOCALAPPDATA%\Jarvis\debug\tiktok\*.png`.
+- Gizli (headless) okur, UA'dan "Headless" çıkarılır; engellenirse `[tiktok] headless = false`. Kontrol `[tiktok] check_hours`
+  (7,17) dakika 20 = YouTube'dan (dakika 40) önce, `school.checked("tiktok")`. Router/özet tarayıcı AÇMAZ (KV `tiktok_stats`).
+- `social.py`: hesap başına tek rapor (YouTube + TikTok satırı), birleşik oy: iki platformun son videosu ≤36 saat arayla
+  yayınlandıysa aynı bölüm sayılır, yorumlar toplanır (`platforms: ["youtube","tiktok"]`). `youtube.report` → `social.report`.
+- Keşif: `tiktok_cli kesfet <hesap>` Studio'nun JSON yanıtlarını debug klasörüne yazar. Test: `uv run python tests/test_tiktok.py`.
 
 ## Okul (`jarvis/modules/learn.py`, `obs.py`, `school.py`)
 - **CAPTCHA kuralı:** OBS güvenlik kodunu Claude ASLA okumaz/çözmez/hesaplamaz (işlem olsa bile).

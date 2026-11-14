@@ -397,31 +397,32 @@ _VIDEO_STAT = re.compile(
     r"|^son video(m)? (kaç )?(izlendi|izlenme)$")
 _OYLAR = re.compile(r"^((son bölümün |hikayenin |hikâyenin |seçim sendenin )?oyları( ne durumda| kaç kaç)?"
                     r"|oy (durumu|sayımı|sonucu)|oylar ne durumda|hangi seçenek önde|a mı önde b mi)$")
-_YT_YOK = "YouTube hesapların henüz bağlı değil; bağlama adımı test listesinde."
+_YT_YOK = "YouTube ve TikTok hesapların henüz bağlı değil; bağlama adımı test listesinde."
 
 
 def _video_stat(_: str) -> RouterReply:
-    from jarvis.modules import youtube
+    from jarvis.modules import social, youtube
 
-    if not youtube.connected():
+    if not social.connected():
         return _say("video_stat", _YT_YOK)
-    speak, display = youtube.report(youtube.stats(max_age_min=30))
+    # TikTok tarayıcısı burada açılmaz (yavaş, bot riski): zamanlanmış kontrolün kaydı
+    speak, display = social.report(yt_snap=youtube.stats(max_age_min=30) if youtube.connected() else {})
     if not speak:
         return _say("video_stat", "Bağlı kanallarda henüz yayında bir video yok.")
     return _say("video_stat", " ".join(speak), "\n\n".join(display))
 
 
 def _oylar(_: str) -> RouterReply:
-    from jarvis.modules import youtube
+    from jarvis.modules import social, tiktok, youtube
 
-    if not youtube.connected():
+    if not social.connected():
         return _say("oylar", _YT_YOK)
-    snap = youtube.stats(max_age_min=15)
-    for slug, acc in youtube.accounts().items():
-        e = snap.get(slug)
-        if not acc.get("votes") or not e or not e.get("votes"):
+    snap = youtube.stats(max_age_min=15) if youtube.connected() else {}
+    tt_snap = tiktok.snapshot()
+    for slug, acc in social.accounts().items():
+        vt, v = social.account_votes(snap.get(slug), tt_snap.get(slug))
+        if not acc.get("votes") or not vt:
             continue
-        vt, v = e["votes"], e["video"]
         name = acc.get("name", slug)
         if not vt["a"] + vt["b"]:
             return _say("oylar", f"{name} son videosunda henüz oy yok.", f"**{v['title']}**: henüz oy yok.")
@@ -433,7 +434,7 @@ def _oylar(_: str) -> RouterReply:
                      f"toplam {vt['a'] + vt['b']} oyun {win} tanesi.")
         display = (f"**{v['title']}** ({v['url']})\nA %{vt['pct_a']} ({vt['a']}) · B %{vt['pct_b']} ({vt['b']})"
                    f"\n_{vt['comments']} yorum; tekrar oy {vt['duplicates']}, belirsiz {vt['ambiguous']}. "
-                   f"Şimdilik sadece YouTube._")
+                   f"{' + '.join(social.LABEL.get(p, p) for p in vt.get('platforms', []))}._")
         for q in vt.get("quotes") or []:
             display += f"\n> “{q['text']}” — {q['author']} ({q['vote']})"
         return _say("oylar", speak, display)

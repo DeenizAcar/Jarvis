@@ -17,6 +17,7 @@ dependencies = [
     "nvidia-cublas-cu12<=12.9.2.10; sys_platform == 'win32'",  # sonraki sürümün Windows tekerleği yok
     "nvidia-cudnn-cu12>=9,<10; sys_platform == 'win32'",
     "edge-tts>=7",
+    "playwright>=1.65.2",
 ]
 
 [project.scripts]

@@ -111,11 +111,12 @@ def _school_part(now: datetime) -> tuple[list[str], list[str]]:
 
 def _social_part() -> tuple[list[str], list[str]]:
     """Hesap başına son video (Seçim Sende, Nedenmiş). Bağlı hesap yoksa boş. 3 saatten eskiyse tazelenir."""
-    from jarvis.modules import youtube
+    from jarvis.modules import social, youtube
 
-    if not youtube.connected():
+    if not social.connected():
         return [], []
-    return youtube.report(youtube.stats(max_age_min=180))
+    # TikTok: tarayıcı açılmaz, zamanlanmış kontrolün kaydı kullanılır
+    return social.report(yt_snap=youtube.stats(max_age_min=180) if youtube.connected() else {})
 
 
 def build(kind: str = "morning", now: datetime | None = None) -> tuple[str, str]:

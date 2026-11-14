@@ -296,8 +296,6 @@ def snapshot() -> dict:
 
 def check_account(slug: str) -> dict:
     """Bir hesabın kanalını, son videosunu ve (hikâye kanalıysa) oyunu okur."""
-    from jarvis.modules import votes
-
     acc = accounts()[slug]
     ch = channel(slug)
     video = latest_video(slug, ch["uploads"])
@@ -305,10 +303,9 @@ def check_account(slug: str) -> dict:
              "subscribers": ch["subscribers"], "video": video, "votes": None,
              "checked": datetime.now().isoformat(timespec="seconds")}
     if video and acc.get("votes"):
-        res = votes.count_votes(comments(slug, video["id"], ch["id"]))
-        entry["votes"] = {"a": res.a, "b": res.b, "pct_a": res.pct_a, "pct_b": res.pct_b, "winner": res.winner,
-                          "owner_vote": res.owner_vote, "tiebreak": res.tiebreak, "comments": res.comments, "duplicates": res.duplicates,
-                          "ambiguous": res.ambiguous, "quotes": res.quotes, "platforms": ["youtube"]}
+        from jarvis.modules import social
+
+        entry["votes"] = social.combined_votes(slug, video, comments(slug, video["id"], ch["id"]))
     return entry
 
 
@@ -435,46 +432,11 @@ def _ago(published: str, now: datetime) -> tuple[float, str]:
     return hours, f"{int(hours // 24)} gün önce"
 
 
-def _spoken_counts(v: dict) -> str:
-    parts = [f"{v['views']} izlenme" if v.get("views") is not None else None,
-             f"{v['likes']} beğeni" if v.get("likes") is not None else None,
-             f"{v['comments']} yorum" if v.get("comments") is not None else None]
-    return ", ".join(p for p in parts if p)
-
-
-VOTE_AFTER_HOURS = 20  # oy sonucu sesli söylenmeden önce yayından geçmesi gereken süre (sayım 24 saatte)
-
-
 def report(snap: dict | None = None, now: datetime | None = None) -> tuple[list[str], list[str]]:
-    """(speak, display) satırları; verisi olmayan hesap için satır yok."""
-    snap = snapshot() if snap is None else snap
-    now = now or datetime.now().astimezone()
-    speak, display = [], []
-    for slug, acc in accounts().items():
-        e = snap.get(slug)
-        if not e or not e.get("video"):
-            continue
-        v = e["video"]
-        hours, ago = _ago(v["published"], now)
-        name = acc.get("name", slug)
-        s = f"{name}: YouTube son videosu {_spoken_counts(v)}."
-        d = (f"**{name}** · YouTube: [{v['title']}]({v['url']}) ({ago})\n"
-             f"- {fmt_n(v.get('views'))} izlenme · {fmt_n(v.get('likes'))} beğeni · {fmt_n(v.get('comments'))} yorum")
-        vt = e.get("votes")
-        if vt and vt["a"] + vt["b"]:
-            line = f"A %{vt['pct_a']} ({vt['a']}) · B %{vt['pct_b']} ({vt['b']})"
-            line += " · berabere" if vt["winner"] is None else f" · önde: {vt['winner']}"
-            if hours < 24:
-                line += " _(sayım yayından 24 saat sonra)_"
-            d += f"\n- Oy: {line}"
-            if hours >= VOTE_AFTER_HOURS:
-                s += (" Oylar berabere." if vt["winner"] is None
-                      else f" Oylarda {vt['winner']} önde, yüzde {max(vt['pct_a'], vt['pct_b'])}.")
-            for q in vt.get("quotes") or []:
-                d += f"\n  > “{q['text']}” — {q['author']} ({q['vote']})"
-        speak.append(s)
-        display.append(d)
-    return speak, display
+    """(speak, display) satırları, YouTube + (kaydı varsa) TikTok; ayrıntı `social.report`."""
+    from jarvis.modules import social
+
+    return social.report(yt_snap=snap, now=now)
 
 
 # ── Yükleme (V5; şimdilik yalnız private, gece denenmedi) ──────────────────

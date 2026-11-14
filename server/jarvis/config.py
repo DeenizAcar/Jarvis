@@ -164,8 +164,24 @@ class YouTubeConfig:
 
 
 @dataclass
+class TikTokConfig:
+    # Hesaplar: YouTube'la aynı kısa adlar ({kısa_ad: {name, votes}}). Boş = [youtube.accounts].
+    # Bir hesap ancak `python -m jarvis.tiktok_cli giris <kısa_ad>` ile giriş yapılınca kullanılır.
+    accounts: dict = field(default_factory=dict)
+    # Kontrol saatleri (dakika 50). Bot tespiti riski: günde birkaç kez, yavaş.
+    check_hours: str = "7,17"
+    # Sistem tarayıcısı (indirme yok): "chrome" | "msedge"
+    channel: str = "chrome"
+    # Zamanlanmış okumada pencere görünmesin (yeni headless). TikTok engellerse false yap.
+    headless: bool = True
+    # Oy sayımında en çok okunacak yorum
+    max_comments: int = 300
+
+
+@dataclass
 class Config:
     youtube: YouTubeConfig = field(default_factory=YouTubeConfig)
+    tiktok: TikTokConfig = field(default_factory=TikTokConfig)
     pc: PcConfig = field(default_factory=PcConfig)
     watch: WatchConfig = field(default_factory=WatchConfig)
     spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
@@ -195,4 +211,5 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         spotify=SpotifyConfig(**raw.get("spotify", {})),
         modes=raw.get("modes", {}),
         youtube=YouTubeConfig(**raw.get("youtube", {})),
+        tiktok=TikTokConfig(**raw.get("tiktok", {})),
     )
