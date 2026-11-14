@@ -258,6 +258,10 @@ Ek paket yok (urllib); para harcanmaz (Data API ücretsiz kota: günde 10.000 bi
 1. https://console.cloud.google.com → yeni proje (ör. "Jarvis") → **API'ler ve Hizmetler → Kitaplık** →
    "YouTube Data API v3" → **Etkinleştir**.
 2. **OAuth izin ekranı** (Google Auth Platform): Tür **Harici**, uygulama adı "Jarvis", destek e-postası kendi adresin.
+   **14 Kas notu:** kanallar ayrı Google hesaplarında (marka hesabı değil) → iki kanal hesabı da **test kullanıcısı**
+   olmalı. Ana sayfa + gizlilik politikası linki olmadan "Publish app" açılmıyor → şimdilik Testing: girişler
+   **7 günde bir** düşer (Jarvis 3 başarısız kontrolden sonra "YouTube kontrol edilemiyor" bildirimi atar → `giris` tekrarla).
+   Test kullanıcıları panelinde Save'e basmadan önce e-posta öneri kutusu Esc ile kapatılmalı (yoksa Save tepki vermiyor).
    **Kitle → Test kullanıcıları**'na kendi Google hesabını ekle. Sonra **"Uygulamayı yayınla" (In production)**:
    Testing'de kalırsa giriş 7 günde düşer. Doğrulama başvurusu gerekmez (girişte "Google bu uygulamayı doğrulamadı"
    uyarısı çıkar → Gelişmiş → Jarvis'e git).

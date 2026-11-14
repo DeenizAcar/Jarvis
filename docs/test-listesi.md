@@ -53,8 +53,11 @@ Sırayla dene; olmayanı yanına not et, Claude'a ver. Sesli ya da yazılı, tel
 ## 6. YouTube (Aşama 6, 14 Kas gecesi yazıldı; önce kurulum: docs/kurulum.md "Aşama 6")
 Gece yapılan: kod + sahte verili testler (`tests/test_video.py`), servis yeni kodla çalışıyor. Hesap bağlı
 olmadan "son videom kaç izlendi" → "YouTube hesapların henüz bağlı değil" diyor (canlı denendi).
-- [ ] Google Cloud projesi + `youtube-client.json` + iki `giris` komutu (kurulum belgesindeki 5 adım, ~10 dk).
-- [ ] `uv run python -m jarvis.youtube_cli durum` → iki kanalın son videosu, izlenme/beğeni/yorum doğru mu?
+- [x] Google Cloud projesi "Jarvis YouTube" + istemci dosyası + iki kanal girişi (14 Kas sabahı, Claude Chrome'dan yaptı, şart/izin
+      tıklamaları Deniz'in onayıyla). Kanallar AYRI Google hesaplarında; uygulama Testing modunda, 3 test kullanıcısı.
+- [x] `youtube_cli durum` gerçek veriyle çalıştı: Seçim Sende 1.293 izlenme · 9 beğeni · 4 yorum (1 oy: A);
+      Nedenmiş 1.254 izlenme · 16 beğeni · 0 yorum.
+- [ ] Sayılar YouTube Studio ile tutuyor mu? (Seçim Sende 1.293/9/4, Nedenmiş 1.254/16/0, 14 Kas ~10:00)
       (YouTube Studio ile karşılaştır.)
 - [ ] `uv run python -m jarvis.youtube_cli oy secim_sende` → oy sayısı senin sayımınla tutuyor mu?
 - [ ] Sesle: "son videom kaç izlendi", "oylar ne durumda".

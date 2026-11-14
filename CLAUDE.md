@@ -25,7 +25,8 @@ Deniz'le **Türkçe** konuş.
   Güzin modları (film/oyun/acil, SmartThings ışık), APK 0.5.1, bakım (yedek + hata bildirimi), Neden? konu
   adayları. **Aşama 5 commit'lendi (14 Kas).** Telefonla yapılacak testler: `docs/test-listesi.md`.
   **Kuyruk 3 = V1 istatistik:** 14 Kas gecesi YouTube kısmı + A/B oy sayımı yazıldı ve commit'lendi (sahte verili
-  testler geçti, servis yeni kodla canlı). **Bekleyen:** Deniz'in Google Cloud kurulumu + `youtube_cli giris`
+  testler geçti, servis yeni kodla canlı). **14 Kas sabahı iki kanal bağlandı** (proje "Jarvis YouTube", Testing modu,
+  girişler 7 günde düşer). Bekleyen: Deniz'in Studio ile sayı kontrolü
   (docs/kurulum.md "Aşama 6"), test-listesi §6 ve sorular 4–7; sonra TikTok (Deniz'in onayı + kullanıcı adları).
   GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
