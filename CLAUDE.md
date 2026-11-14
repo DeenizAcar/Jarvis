@@ -199,6 +199,9 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   **Onay (V3):** "neden konuları" okunan listeyi KV `topics_shown`'a yazar (24 saat geçerli); "üçüncüyü yap",
   "2 ve 5'i seç" → KV `topics_approved` (status bekliyor/uretimde/bitti; V4 buradan alacak). Sadece sıra sayısı ve
   rakam ("onu yap" Claude'a gider). Onaylananlar sonraki listelerden elenir. Testlerde `topics.desktop` geçici klasöre.
+  **Geri bildirim (14 Kas):** KV `topics_rejected` (bir daha önerilmez, benzerleri de) ve `topics_liked` (aynı konu
+  alanına +2 puan). Amaç/öğüt/rahatsızlık soruları (`_BAD`) ve yapılmış bölümün konu alanı elenir. Deniz'in sevdiği
+  tarz: gündelik somut olay + bilimsel sebep (süt kesilir, hapşırma, köpek ulur, deniz tuzlu).
 - KV sadece metin tutar: sözlükleri `json.dumps` ile yaz.
 - Elle deneme: `uv run python -m jarvis.pc_cli profil|mod <ad>|sor "<komut>"|spotify-giris|spotify-durum|wol|monitor`
   (yeni `[project.scripts]` girişi eklemek `uv sync` ister, o da servisi durdurmayı; bu yüzden `-m`).

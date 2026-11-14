@@ -86,8 +86,7 @@ olmadan "son videom kaç izlendi" → "YouTube hesapların henüz bağlı değil
    (ör. hikâye videosu hiç oy almadıysa devam bölümü çıkmaz; Nedenmiş'te böyle durum yok).
 
 9. Günde 1 video **hesap başına** (toplam 2). Sabahki test onayları test idi; sıra boş (onaylar silindi).
-   Bugünkü konu listesini Deniz pek beğenmedi → konu seçimi iyileştirilecek (aşağıdaki soru).
+   Konu listesi: 1, 8, 9, 13 beğenildi, gerisi reddedildi → filtre + puanlama düzeltildi, liste yeniden üretildi.
 
 ## Açık sorular
-- Neden? konu listesinde neyi beğenmedin? (ör. "Kahve neden yapılır?", "Neden yemek yemeliyiz?" gibi cevabı bariz
-  olanlar mı, "Süt neden kesilir?" gibi sıkıcı olanlar mı?) Beğendiğin tarzda 2–3 örnek soru yazarsan filtreyi ona göre ayarlarım.
+- (şimdilik yok)

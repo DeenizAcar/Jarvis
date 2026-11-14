@@ -34,7 +34,11 @@ SUBJECTS = [
     "tüylerimiz", "parmaklarımız", "kalbimiz", "beynimiz", "kediler", "köpekler", "kuşlar", "balıklar",
     "arılar", "sinekler", "gökyüzü", "deniz", "ay", "güneş", "yıldızlar", "bulutlar", "gökkuşağı", "şimşek",
     "kar", "buz", "ateş", "uçaklar", "telefon", "insanlar", "bebekler",
+    # 14 Kas: Deniz'in beğendiği tarz (süt kesilir, hapşırma, köpek ulur, deniz tuzlu) → gündelik olay + bilimsel sebep
+    "kediler", "tavuklar", "inekler", "karıncalar", "yumurta", "ekmek", "mısır", "tırnaklarımız", "saçlarımız",
+    "dilimiz", "parmaklarımız", "göl", "nehirler", "kum", "mıknatıs", "ayna",
 ]
+SUBJECTS = list(dict.fromkeys(SUBJECTS))
 PATTERNS = ["{s} neden", "neden {s}"]
 
 # Şarkı/kişisel/duygusal kalıplar (öneriler çoğunlukla şarkı sözü)
@@ -45,6 +49,10 @@ _PERSONAL = re.compile(r"\b(ben|beni|bana|benim|sen|seni|sana|senin|gülüm|sevg
 _HEALTH = re.compile(r"\b(ilaç|tedavi|hastalık|kanser|tümör|zayıfla\w*|kilo ver\w*|diyet\w*|hamile\w*|gebelik|"
                      r"bulantı|ağrı\w*|kanama|ateşi|virüs|enfeksiyon|şeker hastalığı|tansiyon|doktor|belirti\w*|"
                      r"zararlı|zararları|faydalı|faydaları|yararlı|yararları|yanar|yanması|kusar|ölür|ölüyor)\b")
+# Amaç/öğüt soruları ve rahatsızlık soruları (14 Kas, Deniz beğenmedi: "Kahve neden yapılır?", "Uyku neden
+# önemlidir?", "Neden yemek yemeliyiz?", "Midemiz neden bulanır?", "Uyku neden gelmez?", "Kuşlar neden kaşınır?")
+_BAD = re.compile(r"\b(önemli\w*|yapılır|yapılıyor|gerekli\w*|gerekir|kullanılır|\w+(meli|malı)\w*|"
+                  r"bulan\w*|gelmez|kaçar|kaşın\w*|uyuyamı\w*)\b")
 _QWORD = re.compile(r"\b(neden|niye|niçin)\b")
 
 
@@ -81,7 +89,7 @@ def _norm(t: str) -> str:
 def _ok(s: str) -> bool:
     words = s.split()
     return (_QWORD.search(s) is not None and 3 <= len(words) <= 9
-            and not _PERSONAL.search(s) and not _HEALTH.search(s))
+            and not _PERSONAL.search(s) and not _HEALTH.search(s) and not _BAD.search(s))
 
 
 def _similar(a: str, b: str) -> bool:
@@ -96,13 +104,24 @@ def _stems(t: str) -> set[str]:
     return {w[:4] for w in t.split() if len(w) >= 4 and w not in _STOP}
 
 
-def _already_done(q: str, done: list[str]) -> bool:
+# Konu alanı kökleri: ilk kelimenin ilk 4 harfi ("köpekler" → "köpe", "süt" → "süt"); 2 harfliler ("su", "ay") çok genel
+_SUBJECT_STEMS = {s.split()[0][:4] for s in SUBJECTS if len(s.split()[0]) >= 3}
+
+
+def _subjects(t: str) -> set[str]:
+    """Sorudaki konu alanı kökleri ("soğan", "tatlı" …)."""
+    return {st for st in _SUBJECT_STEMS for w in t.split() if w.startswith(st)}
+
+
+def _already_done(q: str, done: list[str], same_subject: list[str] = ()) -> bool:
+    """Yapılmış/onaylı/reddedilmiş bir soruya benziyor mu. `same_subject`: konu alanı bile tekrar edilmeyecekler
+    (yapılmış bölümler: "Soğan neden göz yakar?" ≈ "Soğan doğrarken neden ağlarız?")."""
     qs = _stems(q)
     for d in done:
         ds = _stems(d)
         if _similar(q, d) or (ds and len(qs & ds) >= min(2, len(ds))):
             return True
-    return False
+    return any(_subjects(q) & _subjects(d) for d in same_subject)
 
 
 def collect(pause: float = 0.15) -> list[dict]:
@@ -119,14 +138,18 @@ def collect(pause: float = 0.15) -> list[dict]:
                     e = found.setdefault(s, {"q": s, "seeds": set(), "youtube": False, "score": 0.0, "rank": 0.0})
                     e["seeds"].add(seed)
                     e["youtube"] |= yt
-                    e["rank"] = max(e["rank"], (10 - min(rank, 10)) / 10)  # listede üstte = daha çok aranıyor
+                    e["rank"] += (10 - min(rank, 10)) / 10  # her listede üstte olması toplanır (tavan yok)
                 time.sleep(pause)  # servisi yormamak için
-    done = [_norm(t) for t in done_titles() + [a["q"] for a in approved()] + rejected()]
+    made = [_norm(t) for t in done_titles()]
+    done = made + [_norm(a["q"]) for a in approved()] + [_norm(r) for r in rejected()]
+    liked_subj = set().union(*(_subjects(_norm(x)) for x in liked())) if liked() else set()
     items = []
     for e in found.values():
-        if _already_done(e["q"], done):
+        if _already_done(e["q"], done, made):
             continue
-        e["score"] = round(len(e["seeds"]) + (1.5 if e["youtube"] else 0) + e.pop("rank"), 1)
+        # Puan: kaç tohumda + YouTube'da çıktı mı + sıralardaki yeri (toplam) + Deniz'in beğendiği konu alanı
+        bonus = 2.0 if _subjects(e["q"]) & liked_subj else 0.0
+        e["score"] = round(len(e["seeds"]) + (1.5 if e["youtube"] else 0) + e.pop("rank") + bonus, 1)
         items.append(e)
     items.sort(key=lambda e: (-e["score"], len(e["q"])))
     # Birbirine çok benzeyenlerden yalnız en yüksek puanlıyı tut
@@ -236,6 +259,16 @@ def approve(numbers: list[int], now: datetime | None = None) -> tuple[list[str],
 
 
 REJECTED_KEY = "topics_rejected"  # Deniz'in beğenmediği konular: bir daha önerilmez
+LIKED_KEY = "topics_liked"  # beğendiği (ama henüz onaylamadığı) konular: aynı konu alanı öne çıkar
+
+
+def liked() -> list[str]:
+    return json.loads(kv_get(LIKED_KEY) or "[]")
+
+
+def like(questions: list[str]) -> None:
+    have = liked()
+    kv_set(LIKED_KEY, json.dumps(have + [q for q in questions if q not in have], ensure_ascii=False))
 
 
 def rejected() -> list[str]:

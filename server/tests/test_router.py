@@ -129,5 +129,16 @@ gone = topics.reject_pending()
 ok = len(gone) == 2 and topics.approved("bekliyor") == [] and set(gone) <= set(topics.rejected())
 bad += not ok
 print("OK  " if ok else "FAIL", "reject_pending", gone, topics.rejected())
+
+# Konu filtresi (14 Kas geri bildirimi): amaç/öğüt/rahatsızlık soruları elenir, yapılmış bölümün konusu tekrar gelmez
+for q, want in [("kahve neden yapılır", False), ("uyku neden önemlidir", False), ("neden yemek yemeliyiz", False),
+                ("midemiz neden bulanır", False), ("deniz neden tuzludur", True), ("köpekler neden ulur", True)]:
+    ok = topics._ok(q) == want
+    bad += not ok
+    print("OK  " if ok else "FAIL", "filtre", q)
+ok = topics._already_done("soğan neden göz yakar", [], ["soğan doğrarken neden ağlarız"]) and \
+    not topics._already_done("köpekler neden havlar", [], ["soğan doğrarken neden ağlarız"])
+bad += not ok
+print("OK  " if ok else "FAIL", "yapılmış konu alanı elenir")
 print("\nHATALI:", bad)
 sys.exit(1 if bad else 0)
