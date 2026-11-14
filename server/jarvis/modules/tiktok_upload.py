@@ -37,11 +37,13 @@ UP = {
     # Paylaştıktan sonra çıkabilen "yine de paylaş" penceresi (içerik kontrolü sürerken)
     "post_now_text": ["Şimdi paylaş", "Post now"],
     "more_options_text": ["Daha fazla seçenek", "Show more", "More options", "Daha fazla göster"],
-    "ai_label_text": ["Yapay zekâ ile oluşturulan içerik", "Yapay zeka ile oluşturulan içerik", "AI-generated content"],
+    "ai_label_text": ["AI ile oluşturulmuş içerik", "Yapay zekâ ile oluşturulan içerik", "Yapay zeka ile oluşturulan içerik",
+                      "AI-generated content"],
     # AI anahtarını açınca çıkan bilgi penceresinin onay düğmesi (bir beyan, şart kabulü değil)
     "ai_confirm_text": ["Aç", "Turn on"],
     "cover_edit_text": ["Kapağı düzenle", "Edit cover", "Kapak seç", "Select cover"],
-    "cover_upload_tab_text": ["Görsel yükle", "Upload image"],
+    # 14 Kas: kapak penceresinin altında "Kapak yükleyin" düğmesi (sekme değil; dosya seçiciyi açar)
+    "cover_upload_tab_text": ["Kapak yükleyin", "Upload cover", "Görsel yükle", "Upload image"],
     "cover_confirm_text": ["Onayla", "Confirm", "Kaydet", "Save"],
     "done_url": "/tiktokstudio/content",
     "done_text": ["Videon yüklendi", "Your video has been uploaded", "Gönderiler", "Posts"],
@@ -109,6 +111,40 @@ def _check_stop(page, slug: str, where: str) -> None:
         raise TikTokError(f"{slug}: TikTok doğrulama (CAPTCHA) istedi; Jarvis çözmez. Paylaşım yapılmadı.")
 
 
+_TOUR = "#react-joyride-portal"
+# react-joyride'ın kendi düğmeleri (data-test-id sabit): atla/kapat önce, yoksa "ileri"yi tur bitene kadar
+_TOUR_BUTTONS = [f'{_TOUR} [data-test-id="button-skip"]', f'{_TOUR} [data-test-id="button-close"]',
+                 f'{_TOUR} [data-test-id="button-primary"]', '.react-joyride__tooltip button']
+
+
+def _dismiss_tour(page, slug: str) -> bool:
+    """TikTok Studio'nun ilk kullanım tanıtım turu (react-joyride) tıklamaları engelliyor (14 Kas, Mutfak 4 provası).
+    Turun düğmeleriyle kapatır; olmazsa Esc; o da olmazsa yalnızca turun katmanını sayfadan kaldırır."""
+    def present() -> bool:
+        return _first_visible(page, [f"{_TOUR} .react-joyride__overlay", ".react-joyride__tooltip"]) is not None
+
+    if not present():
+        return False
+    for _ in range(10):
+        btn = _first_visible(page, _TOUR_BUTTONS)
+        if btn is None:
+            break
+        try:
+            btn.click(timeout=3000)
+        except Exception:  # noqa: BLE001
+            break
+        _pause(0.6, 1.2)
+        if not present():
+            log.info("TikTok %s: tanıtım turu kapatıldı", slug)
+            return True
+    page.keyboard.press("Escape")
+    _pause(0.5, 1)
+    if present():
+        page.evaluate(f"document.querySelector('{_TOUR}')?.remove()")
+        log.info("TikTok %s: tanıtım turu katmanı kaldırıldı", slug)
+    return True
+
+
 def _type_caption(page, editor, text: str) -> None:
     editor.click()
     page.keyboard.press("Control+A")
@@ -172,40 +208,87 @@ def _set_ai_label(page, slug: str) -> bool:
     return is_on()
 
 
+_DIALOG = '[role="dialog"][data-open="true"]'
+_DIALOG_CLOSE = [f'{_DIALOG} [aria-label="Kapat"]', f'{_DIALOG} [aria-label="Close"]',
+                 f'{_DIALOG} button:has-text("İptal")', f'{_DIALOG} button:has-text("Cancel")']
+
+
+def _dialog_open(page) -> bool:
+    return _first_visible(page, [_DIALOG]) is not None
+
+
+def _dialog_buttons(page) -> list[str]:
+    try:
+        return [t.strip() for t in page.locator(f"{_DIALOG} button").all_inner_texts() if t.strip()][:15]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _close_dialog(page, slug: str, why: str) -> None:
+    """Açık kalan pencereyi (kapak düzenleyici vb.) kapatır: Esc, sonra kendi Kapat/İptal düğmesi. Paylaş'a dokunmaz."""
+    if not _dialog_open(page):
+        return
+    log.warning("TikTok %s: %s; açık pencere kapatılıyor (düğmeler: %s)", slug, why, _dialog_buttons(page))
+    _shot(page, slug, f"upload-pencere-{why}")
+    page.keyboard.press("Escape")
+    _pause(0.8, 1.5)
+    for _ in range(2):
+        if not _dialog_open(page):
+            return
+        btn = _first_visible(page, _DIALOG_CLOSE)
+        if btn is None:
+            break
+        btn.click(timeout=5000)
+        _pause(0.8, 1.5)
+    if _dialog_open(page):
+        raise TikTokError(f"{slug}: açık pencere kapatılamadı ({why}); paylaşmadım.")
+
+
 def _set_cover(page, slug: str, cover: Path) -> bool:
-    """Kapak görselini yükler (en iyi çaba; olmazsa TikTok'un seçtiği kare kalır)."""
+    """Kapak görselini yükler (en iyi çaba; olmazsa TikTok'un seçtiği kare kalır). Pencere açık kalmaz."""
+    step = "kapak-dugmesi"
     try:
         edit = _by_text(page, UP["cover_edit_text"], timeout=3)
         if edit is None:
+            log.info("TikTok %s: kapak düğmesi yok, TikTok'un karesi kalıyor", slug)
             return False
         edit.click()
         _pause(1.5, 3)
+        step = "gorsel-sekmesi"
         tab = _by_text(page, UP["cover_upload_tab_text"], timeout=5)
         if tab is None:
-            page.keyboard.press("Escape")
+            _close_dialog(page, slug, "kapak-sekme-yok")
             return False
-        tab.click()
-        _pause(1, 2)
-        inputs = page.locator('input[type="file"][accept*="image"]')
-        if not inputs.count():
-            page.keyboard.press("Escape")
-            return False
-        inputs.last.set_input_files(str(cover))
+        step = "dosya"
+        inputs = page.locator(f'{_DIALOG} input[type="file"]')
+        if inputs.count():
+            inputs.last.set_input_files(str(cover))
+        else:  # düğme işletim sisteminin dosya penceresini açıyor: Playwright onu yakalayıp dosyayı verir
+            try:
+                with page.expect_file_chooser(timeout=8000) as fc:
+                    tab.click()
+                fc.value.set_files(str(cover))
+            except Exception:  # noqa: BLE001
+                _close_dialog(page, slug, "kapak-dosya-secici-yok")
+                return False
         _pause(3, 5)
-        ok = _by_text(page, UP["cover_confirm_text"], role="button", timeout=10)
+        step = "onay"
+        ok = _first_visible(page, [f'{_DIALOG} button:has-text("{t}")' for t in UP["cover_confirm_text"]], timeout=10)
         if ok is None:
-            page.keyboard.press("Escape")
+            _close_dialog(page, slug, "kapak-onay-yok")
             return False
         ok.click()
         _pause(2, 3)
+        if _dialog_open(page):
+            _close_dialog(page, slug, "kapak-onay-sonrasi-acik")
+            return False
+        log.info("TikTok %s: kapak yüklendi", slug)
         return True
+    except TikTokError:
+        raise
     except Exception as e:  # noqa: BLE001
-        log.warning("TikTok kapak yüklenemedi: %s", e)
-        _shot(page, slug, "upload-kapak")
-        try:
-            page.keyboard.press("Escape")
-        except Exception:  # noqa: BLE001
-            pass
+        log.warning("TikTok kapak yüklenemedi (%s): %s", step, e)
+        _close_dialog(page, slug, f"kapak-hata-{step}")
         return False
 
 
@@ -277,6 +360,7 @@ def post_video(slug: str, video: Path, caption: str, cover: Path | None = None, 
             _shot(page, slug, "upload-bitmedi")
             raise TikTokError(f"{slug}: video 5 dakikada yüklenemedi.")
         _pause(2, 4)
+        _dismiss_tour(page, slug)
         _type_caption(page, editor, caption)
         _pause(1.5, 3)
         typed = _norm(editor.inner_text())
@@ -285,9 +369,12 @@ def post_video(slug: str, video: Path, caption: str, cover: Path | None = None, 
             _shot(page, slug, "upload-aciklama-tutmadi")
             raise TikTokError(f"{slug}: açıklama yazılamadı (kutuda: {typed[:80]!r}).")
         if cover is not None and pc.tiktok_cover:
+            _dismiss_tour(page, slug)
             result["cover"] = _set_cover(page, slug, cover)
             _pause(1.5, 3)
+        _dismiss_tour(page, slug)
         result["ai_label"] = _set_ai_label(page, slug)
+        _dismiss_tour(page, slug)
         if not result["ai_label"]:
             raise TikTokError(f"{slug}: \"AI-generated content\" anahtarı bulunamadı/açılamadı; paylaşmadım.")
         _check_stop(page, slug, "paylas-oncesi")
