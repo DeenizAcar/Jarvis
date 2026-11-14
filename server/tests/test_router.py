@@ -19,6 +19,7 @@ pc.run_mode_async = lambda n: calls.append(("mode", n))
 from jarvis.modules import topics, youtube
 youtube.connected = lambda: []  # gerçek keyring'e bakma
 topics.todays = lambda today=None: ["Süt neden kesilir?", "Deniz neden tuzludur?"]
+topics.desktop = lambda: __import__("pathlib").Path(tempfile.mkdtemp())  # gerçek masaüstüne yazma
 pc.cancel_shutdown = lambda: calls.append(("cancel",)) or True
 R = spotify.Result
 spotify.configured = lambda: True
@@ -84,7 +85,17 @@ CASES = [
     ("oyun modu", "mod", ("mode", "oyun")),
     ("Oyun modunu aç", "mod", ("mode", "oyun")),
     ("uçak modu", None, None),
+    ("üçüncüyü yap", None, None),  # liste okunmadan → Claude
     ("neden konuları", "konu", None),
+    ("ikinciyi yap", "konu_sec", None),
+    ("1 ve 2'yi seç", "konu_sec", None),
+    ("5 numarayı onayla", "konu_sec", None),
+    ("birinci konu olsun", "konu_sec", None),
+    ("onaylanan konular", "konu_liste", None),
+    ("son onayı geri al", "konu_geri", None),
+    ("onu yap", None, None),
+    ("ikisini de yap", None, None),
+    ("bir şey yap", None, None),
     ("yeni konular neler", "konu", None),
     ("neden için konu öner", "konu", None),
     ("neden konuşmuyorsun", None, None),

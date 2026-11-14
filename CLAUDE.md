@@ -196,6 +196,9 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   (`suggestqueries`, ücretsiz) + konu tohumları → şarkı/kişisel/sağlık ve yapılmış bölümler (SecimliTiktok
   `episodes/neden-*.json`) elenir → `Masaüstü\Jarvis\konular-<tarih>.md`. Claude çağrılmaz. Sesle: "neden konuları".
   Masaüstü OneDrive'a yönlenmiş (`User Shell Folders`); Bash sandbox oraya yazamaz, PowerShell/Terminal ile çalıştır.
+  **Onay (V3):** "neden konuları" okunan listeyi KV `topics_shown`'a yazar (24 saat geçerli); "üçüncüyü yap",
+  "2 ve 5'i seç" → KV `topics_approved` (status bekliyor/uretimde/bitti; V4 buradan alacak). Sadece sıra sayısı ve
+  rakam ("onu yap" Claude'a gider). Onaylananlar sonraki listelerden elenir. Testlerde `topics.desktop` geçici klasöre.
 - KV sadece metin tutar: sözlükleri `json.dumps` ile yaz.
 - Elle deneme: `uv run python -m jarvis.pc_cli profil|mod <ad>|sor "<komut>"|spotify-giris|spotify-durum|wol|monitor`
   (yeni `[project.scripts]` girişi eklemek `uv sync` ister, o da servisi durdurmayı; bu yüzden `-m`).

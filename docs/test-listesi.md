@@ -63,6 +63,14 @@ olmadan "son videom kaç izlendi" → "YouTube hesapların henüz bağlı değil
 - [ ] Seçim Sende'deki son video 24 saati geçince: masaüstünde `Jarvis\oy-secim_sende-….md` + telefonda
       "oy sonucu" bildirimi. Dosya video üretiminde işine yarıyor mu?
 
+## 7. Neden? konu onayı (14 Kas gecesi, V3)
+- [ ] "neden konuları" → 5 aday okur, sonunda "beğendiğinin numarasını söyle" der.
+- [ ] Ardından "üçüncüyü yap" / "2 ve 5'i seç" / "4 numarayı onayla" → "Tamam, … onaylandı." Masaüstündeki
+      `konular-<tarih>.md` dosyasının altına "✅ Onaylandı" satırı düşer. Numara, son okunan listeye göre (24 saat geçerli).
+- [ ] "onaylanan konular" → sıradakiler; "son onayı geri al" → sonuncuyu siler.
+- [ ] Ertesi gün yeni listede onayladığın konular **çıkmamalı**.
+- Üretim (V4) henüz yok: onaylananlar sırada bekliyor (KV `topics_approved`).
+
 ## Sorular (cevaplarsan ayarlarım)
 1. Güzin film'de kapanacak uygulama listesi uygun mu? (Şu an: Epic, VS Code, Visual Studio, Unity, GitHub Desktop,
    Aseprite, CurseForge, WPS, Xbox, Steam penceresi.)

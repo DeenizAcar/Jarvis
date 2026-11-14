@@ -17,9 +17,11 @@ import re
 import time
 import urllib.parse
 import urllib.request
-from datetime import date
+from datetime import date, datetime, timedelta
 from difflib import SequenceMatcher
 from pathlib import Path
+
+from jarvis.storage.db import kv_get, kv_set
 
 log = logging.getLogger("jarvis.topics")
 SECIMLI = Path(r"C:\GitHub\SecimliTiktok")
@@ -119,7 +121,7 @@ def collect(pause: float = 0.15) -> list[dict]:
                     e["youtube"] |= yt
                     e["rank"] = max(e["rank"], (10 - min(rank, 10)) / 10)  # listede üstte = daha çok aranıyor
                 time.sleep(pause)  # servisi yormamak için
-    done = [_norm(t) for t in done_titles()]
+    done = [_norm(t) for t in done_titles() + [a["q"] for a in approved()]]
     items = []
     for e in found.values():
         if _already_done(e["q"], done):
@@ -162,7 +164,7 @@ def write_file(items: list[dict], top: int = 20, today: date | None = None) -> P
     lines = [f"# Neden? için konu adayları ({today.day}.{today.month}.{today.year})", "",
              "İnsanların YouTube/Google'da gerçekten yazdığı sorular (otomatik tamamlama). Puan: kaç farklı aramada",
              "çıktığı + YouTube'da da çıkıyorsa 1,5 + öneri listesinde ne kadar üstte olduğu (en çok 1). Sağlık/tedavi, şarkı ve yapılmış konular elendi.",
-             "Beğendiğinin numarasını Jarvis'e söyle (onay akışı yakında) ya da video sohbetine ver.", "",
+             "Beğendiğinin numarasını Jarvis'e söyle (\"üçüncüyü yap\", \"2 ve 5'i seç\"); onaylananlar üretim sırasına girer.", "",
              "Yapılmışlar: " + ", ".join(done_titles()), ""]
     for i, e in enumerate(items[:top], 1):
         yt = " · YouTube" if e["youtube"] else ""
@@ -178,6 +180,77 @@ def todays(today: date | None = None) -> list[str]:
     if not path.is_file():
         write_file(collect(), today=today)
     return re.findall(r"^\d+\. \*\*(.+?)\*\*", path.read_text(encoding="utf-8"), re.M)
+
+
+# ── Onay (V3): Deniz numara söyleyerek seçer, seçilenler üretim sırasına (V4) girer ─────────────
+SHOWN_KEY = "topics_shown"  # en son okunan liste: numaralar buna göre (ertesi gün dosya değişse de)
+APPROVED_KEY = "topics_approved"  # [{"q", "approved", "status": "bekliyor" | "uretimde" | "bitti"}]
+SHOWN_VALID_HOURS = 24
+
+
+def mark_shown(questions: list[str], now: datetime | None = None) -> None:
+    now = now or datetime.now()
+    kv_set(SHOWN_KEY, json.dumps({"at": now.isoformat(timespec="seconds"), "list": questions}, ensure_ascii=False))
+
+
+def shown(now: datetime | None = None) -> list[str]:
+    """Son 24 saatte Deniz'e okunan/gösterilen liste; yoksa boş (o zaman "üçüncüyü yap" Claude'a gider)."""
+    raw = kv_get(SHOWN_KEY)
+    if not raw:
+        return []
+    data = json.loads(raw)
+    now = now or datetime.now()
+    if now - datetime.fromisoformat(data["at"]) > timedelta(hours=SHOWN_VALID_HOURS):
+        return []
+    return data["list"]
+
+
+def approved(status: str | None = None) -> list[dict]:
+    items = json.loads(kv_get(APPROVED_KEY) or "[]")
+    return [a for a in items if status is None or a["status"] == status]
+
+
+def approve(numbers: list[int], now: datetime | None = None) -> tuple[list[str], list[int]]:
+    """Numaralı konuları onaylar. Döner: (yeni onaylananlar, listede olmayan numaralar). Zaten onaylı olan tekrar eklenmez."""
+    now = now or datetime.now()
+    qs = shown(now)
+    items = approved()
+    have = {a["q"] for a in items}
+    added, bad = [], []
+    for n in numbers:
+        if not 1 <= n <= len(qs):
+            bad.append(n)
+            continue
+        q = qs[n - 1]
+        if q not in have:
+            items.append({"q": q, "approved": now.isoformat(timespec="seconds"), "status": "bekliyor"})
+            have.add(q)
+            added.append(q)
+    kv_set(APPROVED_KEY, json.dumps(items, ensure_ascii=False))
+    if added:
+        try:
+            _note_in_file(added, now)
+        except OSError as e:
+            log.warning("Konu dosyasına onay notu yazılamadı: %s", e)
+    return added, bad
+
+
+def unapprove_last() -> str | None:
+    """Son onaylanan (henüz üretime girmemiş) konuyu geri alır."""
+    items = approved()
+    for i in range(len(items) - 1, -1, -1):
+        if items[i]["status"] == "bekliyor":
+            q = items.pop(i)["q"]
+            kv_set(APPROVED_KEY, json.dumps(items, ensure_ascii=False))
+            return q
+    return None
+
+
+def _note_in_file(added: list[str], now: datetime) -> None:
+    path = desktop() / "Jarvis" / f"konular-{now.date().isoformat()}.md"
+    if path.is_file():
+        with path.open("a", encoding="utf-8") as f:
+            f.write("".join(f"\n✅ Onaylandı ({now:%H:%M}): **{q}**" for q in added) + "\n")
 
 
 def main() -> int:

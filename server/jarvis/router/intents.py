@@ -533,12 +533,66 @@ def _konu(_: str) -> RouterReply:
     qs = topics.todays()
     if not qs:
         return _say("konu", "Şu an konu önerisi bulamadım.")
+    topics.mark_shown(qs[:15])  # "üçüncüyü yap" bu numaralara göre
     top = qs[:5]
     speak = "Neden serisi için ilk beş aday: " + " ".join(f"{i}, {q}" for i, q in enumerate(top, 1)) + \
             " Tam liste masaüstünde, Jarvis klasöründe."
     display = "**Neden? konu adayları**\n" + "\n".join(f"{i}. {q}" for i, q in enumerate(qs[:15], 1)) + \
               "\n\n_Tam liste: Masaüstü\\Jarvis\\konular-<tarih>.md_"
-    return _say("konu", speak, display)
+    return _say("konu", speak + " Beğendiğinin numarasını söyle, ör. üçüncüyü yap.", display)
+
+
+# Konu onayı (V3): "üçüncüyü yap", "2 ve 5i seç", "3 numarayı onayla", "dördüncü konu olsun".
+# Sadece sıra sayıları ve rakamlar ("onu yap", "ikisini de yap" yakalanmasın); son 24 saatte liste okunmadıysa Claude'a.
+_SIRA = ["birinci", "ikinci", "üçüncü", "dördüncü", "beşinci", "altıncı", "yedinci", "sekizinci", "dokuzuncu",
+         "onuncu"]
+_NUM = r"(?:\d{1,2}[a-zçğıöşü]{0,6}|(?:" + "|".join(_SIRA) + r")(?:yi|yı|yu|yü|sini|sunu|sünü|si|sı|su|sü)?)"
+_KONU_SEC = re.compile(rf"^(neden (serisi(nden|nde|için)? |için )?)?(?P<n>{_NUM}(( ve |, | |,){_NUM})*)"
+                       r"( (numara|numaralı|konu)\w*)? (yap|seç|onayla|olsun|çek|üret)(alım|elim|ıyorum|iyorum)?$")
+
+
+def _numbers(text: str) -> list[int]:
+    out = []
+    for tok in re.findall(r"\d{1,2}|" + "|".join(_SIRA), text):
+        n = int(tok) if tok.isdigit() else _SIRA.index(tok) + 1
+        if n not in out:
+            out.append(n)
+    return out
+
+
+def _konu_sec(t: str) -> RouterReply | None:
+    from jarvis.modules import topics
+
+    if not topics.shown():
+        return None
+    nums = _numbers(_KONU_SEC.match(t).group("n"))
+    added, bad = topics.approve(nums)
+    if bad and not added:
+        return _say("konu_sec", f"Listede {', '.join(map(str, bad))} numara yok; {len(topics.shown())} konu vardı.")
+    if not added:
+        return _say("konu_sec", "O zaten onaylı." if len(nums) == 1 else "Onlar zaten onaylı.")
+    speak = ("Tamam, " + " ve ".join(added) + " onaylandı. "
+             "Video üretimi henüz bağlı değil; bağlanınca sıradakini Claude'a ben vereceğim.")
+    if bad:
+        speak += f" {', '.join(map(str, bad))} numara listede yoktu."
+    return _say("konu_sec", speak)
+
+
+def _onayli_konular(_: str) -> RouterReply:
+    from jarvis.modules import topics
+
+    items = topics.approved("bekliyor")
+    if not items:
+        return _say("konu_liste", "Onaylanmış, sırada bekleyen konu yok.")
+    return _say("konu_liste", f"Sırada {len(items)} konu var: " + ", ".join(a["q"].rstrip("?") for a in items) + ".",
+                "**Üretim sırasındaki Neden? konuları**\n" + "\n".join(f"- {a['q']}" for a in items))
+
+
+def _konu_geri(_: str) -> RouterReply:
+    from jarvis.modules import topics
+
+    q = topics.unapprove_last()
+    return _say("konu_geri", f"{q} onayını geri aldım." if q else "Geri alınacak onay yok.")
 
 
 _MOD = re.compile(r"^(?P<m>[a-zçğıöşü ]+?) modu(nu|na)?( aç| başlat| geç| al)?$"
@@ -590,6 +644,10 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("iptal", re.compile(r"^(hayır|iptal|iptal et|vazgeç|vazgeçtim|boş ?ver|kapatma|kapatmayı iptal et)$"), _iptal),
     ("guzin_acil", _ACIL, _acil),
     ("konu", _KONU, _konu),
+    ("konu_sec", _KONU_SEC, _konu_sec),
+    ("konu_liste", re.compile(r"^(onaylanan|onayladığım|sıradaki|bekleyen) (neden )?konular(ım)?( neler| hangileri)?$"),
+     _onayli_konular),
+    ("konu_geri", re.compile(r"^(son )?(konu )?onayı(nı)? geri al$|^son konuyu (geri al|iptal et)$"), _konu_geri),
     ("mod", _MOD, _mod),
     ("video_stat", _VIDEO_STAT, _video_stat),
     ("oylar", _OYLAR, _oylar),
