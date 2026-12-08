@@ -234,6 +234,8 @@ def main() -> int:
             wanted = False
         if wanted:
             threading.Thread(target=_hud_when_ready, args=(log, stop), daemon=True, name="hud").start()
+        # Kapalıyken (8 Ara, Deniz: "ben açmadığım sürece hiçbir şey yapmasın") açılışta pencere, ses ve
+        # Control Center profil geçişi olmaz; profil geçişi HUD'un /api/briefing startup çağrısına bağlı.
     backoff = _BACKOFF_START
     while True:
         started = time.monotonic()

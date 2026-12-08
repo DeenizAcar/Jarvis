@@ -167,6 +167,8 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   (ayrı profil `%LOCALAPPDATA%\Jarvis\hud_profile`: Edge arka planda açıkken bayraklar yok sayılıyor;
   `--autoplay-policy=no-user-gesture-required`; Job'dan `CREATE_BREAKAWAY_FROM_JOB` ile çıkar).
   Test: `scripts\jarvis-servis.ps1 acilis`. `uv run jarvis-school ozet | sabah-ozeti | takvim-iste`.
+  **8 Ara (Deniz): yerel config.toml `[briefing] hud_on_login = false`** → PC açılınca hiçbir şey olmaz (HUD, sesli özet,
+  Control Center Entertainment geçişi yok; geçiş HUD'un `/api/briefing` startup çağrısına bağlı). Sabah FCM özeti telefonda sürer.
 
 ## PC kontrolü (`jarvis/modules/pc.py`, `spotify.py`, `control_center.py`; Aşama 5)
 - **Güç:** kilitle/uyut ~8 sn gecikmeli (cevap önce okunsun), kapat/yeniden başlat onaylı (`pc_pending` KV,
