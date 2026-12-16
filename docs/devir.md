@@ -31,6 +31,10 @@ _Son güncelleme: 16 Ara 2026 akşam, Opus 5.5._
   olsa da), "ekranı kapat" → PC kapatma onayı, ajan `type`+`\n` ile onaysız gönderim / `win+r` / "Evet" düğmesi, "ceviz" = Jarvis,
   `intents._original` global yarışı. **Sıradaki:** Deniz hangi düzeltmeyi seçerse (öneri: rapor §4 adım 1 güvenlik düzeltmeleri).
   Bekleyen Deniz kararları rapor §6'da (beyin modeli Opus mu, SmartThings API, yeni paketler…).
+- **Skydive raporu bitti (16 Ara akşam, commit'li):** [docs/skydive-raporu.md](skydive-raporu.md) (OpenAI'ın 14 Ara'da çıkan Mac
+  bilgisayar kullanımı modu ↔ Jarvis ajanı). Önerilen sıra: güvenlik ön koşulu (hata 3/4/6) → ajan adım süresi ölçümü → değişim
+  algılama/kısa çıktı/JPEG/UIA önbelleği → fareyle devretme + görev sırasında sesle düzeltme → "öğret" çizim modu → eylem dizisi → makrolar.
+  İki raporun txt hali Deniz'in İndirilenler klasöründe (`Jarvis-test-raporu-2026-12-16.txt`, `Jarvis-skydive-raporu-2026-12-16.txt`).
 
 - **Son oturumda eklenenler (commit'li, push'lu):** pencere yerleştirme modelsiz ("X'i yan monitöre taşı", "1. monitöre X,
   yan monitöre Y aç", "önüme getir", "monitörünü değiştir", Cloud=Claude); açık uygulamada yeni pencere yerine öne getirme;
