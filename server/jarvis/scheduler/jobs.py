@@ -9,6 +9,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from jarvis.brain import warmup
 from jarvis.config import load_config
 from jarvis.modules import app_update, briefing, school
+from jarvis.storage.db import kv_get
 
 
 def start_scheduler() -> BackgroundScheduler:
@@ -52,6 +53,14 @@ def start_scheduler() -> BackgroundScheduler:
         # PC sabah biraz geç açıldıysa da (1 saate kadar) gönder; günde bir kez.
         s.add_job(lambda: school._safe(briefing.send_morning), "cron", hour=h, minute=m, id="morning",
                   misfire_grace_time=3600, coalesce=True)
+        # Servis özet saatinden SONRA başladıysa (PC soğuk açıldı) cron işi ertesi güne kurulur, misfire tolerans
+        # işe yaramaz (16 Ara test raporu, hata 7). 3 saate kadar: önce takvim senkronu iste, 2 dk sonra gönder.
+        now = datetime.now()
+        start = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if start <= now <= start + timedelta(hours=3) and kv_get("briefing_sent") != now.date().isoformat():
+            s.add_job(lambda: school._safe(briefing.request_calendar_sync), id="calendar_sync_late")
+            s.add_job(lambda: school._safe(briefing.send_morning), "date", run_date=now + timedelta(minutes=2),
+                      id="morning_late")
     # YouTube istatistik + oy (V1–V2). Bağlı hesap yoksa hiçbir şey yapmaz. Sabah özetinden önce de (07:40).
     from jarvis.modules import youtube
     yt = load_config().youtube

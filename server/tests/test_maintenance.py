@@ -6,7 +6,7 @@ import os
 import sys
 import tempfile
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 os.environ["JARVIS_DATA_DIR"] = tempfile.mkdtemp()
 os.environ["JARVIS_NO_SCHEDULER"] = "1"
@@ -131,5 +131,44 @@ except school.EmptyPage:
 r3 = school.check_learn(notify=False)
 check("boş Learn sayfası hata sayılır", empty_raised)
 check("boş sayfadan sonra eski ödev 'yeni' bildirilmez", r3["events"] == [])
+# ── Sabah özeti: servis özet saatinden sonra açılırsa (soğuk açılış) 3 saate kadar telafi (16 Ara, hata 7) ──
+from unittest import mock  # noqa: E402
+
+import jarvis.scheduler.jobs as jobs  # noqa: E402
+
+
+def _jobs_at(h, mi, sent=None):
+    class FakeDT(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 16, h, mi)
+    ids = []
+
+    class FakeSched:
+        def __init__(self, *a, **k):
+            pass
+
+        def add_job(self, fn, *a, **k):
+            ids.append(k.get("id"))
+
+        def start(self):
+            pass
+    cfg = jobs.load_config()
+    cfg.briefing.morning_time = "07:30"
+    school._store("briefing_sent", None)
+    if sent:
+        from jarvis.storage.db import kv_set as _kvs
+        _kvs("briefing_sent", sent)
+    with mock.patch.object(jobs, "datetime", FakeDT), mock.patch.object(jobs, "BackgroundScheduler", FakeSched), \
+            mock.patch.object(jobs, "load_config", lambda: cfg):
+        jobs.start_scheduler()
+    return ids
+
+
+check("08:40 açılış: geç sabah özeti kurulur", "morning_late" in _jobs_at(8, 40))
+check("07:00 açılış: geç özet yok (cron gönderir)", "morning_late" not in _jobs_at(7, 0))
+check("bugün gönderildiyse geç özet yok", "morning_late" not in _jobs_at(8, 40, "2026-12-16"))
+check("11:00 açılış: 3 saati geçti, yok", "morning_late" not in _jobs_at(11, 0))
+
 print("\nHATALI:", bad)
 sys.exit(1 if bad else 0)
