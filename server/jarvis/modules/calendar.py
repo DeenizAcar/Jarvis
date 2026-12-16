@@ -191,7 +191,9 @@ def week_days(today: date, which: str) -> list[date]:
     if which == "bu hafta":  # bugünden pazar gününe kadar
         return [today + timedelta(days=i) for i in range(7 - today.weekday())]
     if which == "hafta sonu":
-        sat = today + timedelta(days=(5 - today.weekday()) % 7) if today.weekday() < 6 else today
+        if today.weekday() == 6:  # Pazar: sadece bugün (eskiden Pazartesi'yi de getiriyordu)
+            return [today]
+        sat = today + timedelta(days=5 - today.weekday())
         return [d for d in (sat, sat + timedelta(days=1)) if d >= today]
     if which == "haftaya":  # gelecek hafta pazartesi–pazar
         mon = today + timedelta(days=7 - today.weekday())

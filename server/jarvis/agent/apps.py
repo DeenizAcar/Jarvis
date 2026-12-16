@@ -163,24 +163,34 @@ def _windows() -> list[tuple[int, str, str]]:
 
 
 @real_effect(None)
-def close_app(spoken: str) -> tuple[str, int] | None:
-    """Adı pencere başlığının sonunda ("… - Not Defteri") ya da exe adında geçen pencereleri kapatır.
-    (Görünen ad, kapatılan pencere sayısı); eşleşen pencere yoksa None."""
-    import ctypes
-
+def _close_targets(spoken: str) -> tuple[str, list]:
     hit = resolve(spoken)
     names = {hit[0]} if hit else set()
     names |= {ALIASES.get(c, c) for c in _candidates(spoken)}
     wins = []
     for hwnd, title, exe in _windows():
-        if exe in NEVER_CLOSE:
+        if exe in NEVER_CLOSE or title == "Jarvis":  # "Jarvis" = HUD penceresi (Edge --app); asla kapanmaz
             continue
         if any(_matches(n, title, exe) for n in names):
             wins.append(hwnd)
+    return (display(hit[0]) if hit else norm(spoken)), wins
+
+
+def count_windows(spoken: str) -> tuple[str, int] | None:
+    """(Görünen ad, eşleşen pencere sayısı); hiç yoksa None. Kapatmadan önce sormak için."""
+    shown, wins = _close_targets(spoken)
+    return (shown, len(wins)) if wins else None
+
+
+def close_app(spoken: str) -> tuple[str, int] | None:
+    """Adı pencere başlığının sonunda ("… - Not Defteri") ya da exe adında geçen pencereleri kapatır.
+    (Görünen ad, kapatılan pencere sayısı); eşleşen pencere yoksa None."""
+    import ctypes
+
+    shown, wins = _close_targets(spoken)
     if not wins:
         return None
     for hwnd in wins:
         ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
-    shown = display(hit[0]) if hit else norm(spoken)
     log.info("Kapatılan pencere: %d (%s)", len(wins), shown)
     return shown, len(wins)

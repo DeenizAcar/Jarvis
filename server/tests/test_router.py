@@ -42,7 +42,9 @@ from jarvis.agent import apps, core as agent  # noqa: E402
 _KNOWN = {"not defteri": "not defteri", "chrome": "google chrome", "hesap makinesi": "hesap makinesi", "spotify": "spotify"}
 apps.resolve = lambda s: next(((v, "id") for c in apps._candidates(s) if (v := _KNOWN.get(c))), None)
 apps.open_app = lambda s: (r := apps.resolve(s)) and (calls.append(("app", r[0])) or r[0])
-apps.close_app = lambda s: (r := apps.resolve(s)) and (calls.append(("close", r[0])) or (r[0], 1))
+_WINS = {"google chrome": 3}
+apps.close_app = lambda s: (r := apps.resolve(s)) and (calls.append(("close", r[0])) or (r[0], _WINS.get(r[0], 1)))
+apps.count_windows = lambda s: (r := apps.resolve(s)) and (r[0], _WINS.get(r[0], 1))
 _running = {"on": False}
 agent.start = lambda task, from_phone=False: calls.append(("agent", task)) or "Başlıyorum."
 agent.running = lambda: _running["on"]
@@ -292,6 +294,45 @@ r3 = intents.route("sesi biraz aç")
 ok = ok and not _muted[0]   # sessizdeyken ses açılınca sessizden çıkar
 bad += not ok
 print("OK  " if ok else "FAIL", "sessize al ×2 + ses aç →", calls, r2.speak, _muted[0])
+
+# Düşük önemli hatalar (16 Ara test raporu)
+calls.clear()
+r1 = intents.route("chrome'u kapat")
+ok = r1 and "hepsini kapatayım mı" in r1.speak and not any(c[0] == "close" for c in calls)
+r2 = intents.route("evet")
+ok = ok and r2 and ("close", "google chrome") in calls
+bad += not ok
+print("OK  " if ok else "FAIL", "birden çok pencere önce sorulur →", r1 and r1.speak, "|", r2 and r2.speak)
+
+calls.clear()
+r = intents.route("saat 12 30 yarın toplantıyı hatırlat")
+sec = next((c[1] for c in calls if c[0] == "timer"), 0)
+ok = r and "yarın" in r.speak and "toplantıyı" in r.speak and sec > 12 * 3600 - 60 and " da " not in r.speak
+bad += not ok
+print("OK  " if ok else "FAIL", "yarın hatırlatma →", r and r.speak, sec)
+calls.clear()
+r = intents.route("saat 9 da beni uyar")
+ok = r and " da " not in r.speak
+bad += not ok
+print("OK  " if ok else "FAIL", "ayrı yazılmış 'da' →", r and r.speak)
+
+for txt in ("ödevlerim hakkında mail yaz", "notlarım hakkında bir mesaj yaz"):
+    r = intents.route(txt)
+    bad += r is not None
+    print("OK  " if r is None else "FAIL", repr(txt), "→", r and r.intent)
+
+from datetime import date as _date  # noqa: E402
+
+from jarvis.modules import calendar as _cal  # noqa: E402
+
+sun = _date(2026, 12, 20)  # Pazar
+ok = _cal.week_days(sun, "hafta sonu") == [sun] and _cal.week_days(_date(2026, 12, 16), "hafta sonu") == [
+    _date(2026, 12, 19), _date(2026, 12, 20)]
+bad += not ok
+print("OK  " if ok else "FAIL", "hafta sonu (Pazar sadece bugün)")
+ok = commands.domain_in("example.company") is None and commands.domain_in("github.com'a git") == "https://github.com"
+bad += not ok
+print("OK  " if ok else "FAIL", "alan adı: example.company eşleşmez")
 
 # Reddetme: sıradaki onaylar silinir, reddedilenler listesine girer
 intents.route("neden konuları")

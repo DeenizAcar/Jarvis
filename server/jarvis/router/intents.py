@@ -113,6 +113,10 @@ def _soon(feature: str, phase: int) -> Callable[[str], RouterReply]:
 
 
 # ── Okul (Aşama 2) ───────────────────────────────────────────────────────────
+# Ödev/not/devamsızlık kalıpları cümle içinde de aranır; başka bir iş isteniyorsa (yaz, gönder, hakkında) Claude'a
+_BASKA_IS = re.compile(r"\b(hakkında|ile ilgili|yaz|yazar mısın|gönder|mail|e posta|eposta|mesaj|özetle|çevir|anlat)\b")
+
+
 def _odev(_: str) -> RouterReply:
     """Ders ders bekleyen ödev/testler + takvimdeki sunum/sınav gibi teslimler.
 
@@ -393,6 +397,11 @@ def _onay(_: str) -> RouterReply | None:
     p = pending.take()  # tek bekleyen soru; başka cümle gelince route() onu düşürür
     if p and p["kind"] == "power":
         return _do_power(p["data"]["action"])
+    if p and p["kind"] == "close_app":
+        from jarvis.agent import apps
+
+        r = apps.close_app(p["data"]["name"])
+        return _say("uygulama", f"Kapattım: {r[1]} {r[0]} penceresi." if r else "Kapatılacak pencere kalmamış.")
     if p and p["kind"] == "agent_task":
         return _say("ajan", agent.start(p["data"]["task"], from_phone=p["data"].get("phone", False)))
     return None  # bekleyen soru yoksa "evet" Claude'a gider
@@ -782,7 +791,16 @@ def _ajan_durum(_: str) -> RouterReply:
 def _app_kapat(t: str) -> RouterReply | None:
     from jarvis.agent import apps
 
-    r = apps.close_app(_APP_KAPAT.match(t).group("app"))
+    from jarvis.router import pending
+
+    name = _APP_KAPAT.match(t).group("app")
+    n = apps.count_windows(name)
+    if n is None:
+        return None
+    if n[1] > 1:  # "chrome kapat" bütün pencereleri onaysız kapatıyordu (16 Ara test raporu)
+        pending.ask("close_app", name=name)
+        return _say("uygulama", f"{n[1]} {n[0]} penceresi açık, hepsini kapatayım mı?")
+    r = apps.close_app(name)
     return _say("uygulama", f"Kapattım: {r[0]}.") if r else None
 
 
@@ -1007,7 +1025,8 @@ _ZAMAN = re.compile(rf"^{_n()} {_unit()}( sonra)? (beni |bana )?(uyar|hatırlat|
                     rf"|^{_n(2)} {_unit(2)} sonra (bana )?(?P<what>.+?) (hatırlat|söyle)$"
                     rf"|^{_n(3)} {_unit(3)}(lık|lik)? (zamanlayıcı|sayaç|alarm|geri sayım)( kur| başlat| ayarla)?$"
                     rf"|^(zamanlayıcı|sayaç|alarm|geri sayım) (kur |başlat )?{_n(4)} {_unit(4)}$")
-_SAAT_HATIRLAT = re.compile(r"^saat (?P<h>\d{1,2})( (?P<m>\d{2}))?(de|da|te|ta)? (bana |beni )?((?P<what>.+?) )?"
+_SAAT_HATIRLAT = re.compile(r"^((?P<day0>yarın|bugün) )?saat (?P<h>\d{1,2})( (?P<m>\d{2}))?( ?(de|da|te|ta))? "
+                            r"((?P<day>yarın|bugün) )?(bana |beni )?((?P<what>.+?) )?"
                             r"(hatırlat|uyar|haber ver)$")
 
 
@@ -1040,12 +1059,18 @@ def _saat_hatirlat(t: str) -> RouterReply | None:
         return None
     now = datetime.now()
     at = now.replace(hour=h, minute=mi, second=0, microsecond=0)
-    if at <= now:
+    day = m.group("day0") or m.group("day")
+    if day == "yarın":
+        at += timedelta(days=1)
+    elif at <= now:
+        if day == "bugün":
+            return _say("zamanlayici", f"Saat {h:02d}:{mi:02d} bugün geçti.")
         at += timedelta(days=1)
     what = (m.group("what") or "").strip()
     commands.add_timer(int((at - now).total_seconds()), f"Hatırlatma: {what}." if what else f"Saat {h:02d}:{mi:02d} oldu.",
                        from_phone=_original["phone"])
-    return _say("zamanlayici", f"Tamam, saat {h:02d}:{mi:02d}'de{' ' + what + ' için' if what else ''} haber vereceğim.")
+    when = "yarın " if at.date() > now.date() else ""
+    return _say("zamanlayici", f"Tamam, {when}saat {h:02d}:{mi:02d} civarı{' ' + what + ' için' if what else ''} haber vereceğim.")
 
 
 def _zaman_durum(_: str) -> RouterReply:
@@ -1181,10 +1206,12 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("odev_ac", re.compile(r"^(ödev(ler)?imi|ödevleri|ödev sayfalarını)( (pcde|pc de|bilgisayarda))? aç$"), _odev_ac),
     ("odev", re.compile(r"\b(ödevim var mı|ödevlerim|ödev var mı|kaç (testim|ödevim) var|teslim tarihleri|testlerim|ödev durumum|"
                         r"hangi ödevler(im)? var|ödevler ne durumda|bekleyen (ödev|iş)ler(im)?|yaklaşan teslimler)\b"),
-     _odev),
+     lambda t: None if _BASKA_IS.search(t) else _odev(t)),
     ("devamsizlik", re.compile(r"\b(devamsızlığım|devamsızlıklarım|devamsızlık durumum|devamsızlık hakkım|"
-                               r"devamsızlık(ım)? ne durumda|kaç saat devamsızlığım var)\b"), _devamsizlik),
-    ("not", re.compile(r"\b(notlarım|notum geldi mi|yeni not var mı|notlar(ım)? ne durumda)\b"), _notlar),
+                               r"devamsızlık(ım)? ne durumda|kaç saat devamsızlığım var)\b"),
+     lambda t: None if _BASKA_IS.search(t) else _devamsizlik(t)),
+    ("not", re.compile(r"\b(notlarım|notum geldi mi|yeni not var mı|notlar(ım)? ne durumda)\b"),
+     lambda t: None if _BASKA_IS.search(t) else _notlar(t)),
     ("takvim", _TAKVIM, _takvim),
     ("ozet", re.compile(r"^(sabah özeti|günün özeti|bugünün özeti|özet ver|özet geç|bana (bir )?özet (ver|geç)|"
                         r"günü özetle|günümü özetle|günüm nasıl)$"

@@ -36,7 +36,7 @@ SITES: dict[str, str] = {
     "prime video": "https://www.primevideo.com", "disney": "https://www.disneyplus.com",
     "trendyol": "https://www.trendyol.com", "hepsiburada": "https://www.hepsiburada.com",
 }
-_DOMAIN = re.compile(r"\b((?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|ai|tv|app|co|me|edu|gov)(?:\.tr)?)(?:/\S*)?", re.I)
+_DOMAIN = re.compile(r"\b((?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|ai|tv|app|co|me|edu|gov)(?:\.tr)?)(?![a-z0-9-])(?:/\S*)?", re.I)
 
 
 def site_url(name: str) -> str | None:
