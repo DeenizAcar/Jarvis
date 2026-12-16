@@ -27,7 +27,7 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 - **Hız adımı (16 Ara gece, rapor §4 adım 2, commit'li):** süre logu (`jarvis.timing`), HUD dolgu sesi (1 sn), TTS metin
   başına kilit, HUD sağırlaşma (hata 14/15) ve kısık parça (hata 19) düzeltmeleri. Dolgu uç noktası canlı denendi; HUD'da
-  Deniz sesle denemedi. Telefon dolgusu yok (APK). Bekleyen Deniz kararı: beyin modeli Opus mu, Sonnet/Haiku mu (rapor §6).
+  Deniz sesle denemedi. Telefon dolgusu yok (APK). Beyin modeli Sonnet'e geçti (Deniz, 16 Ara; ilk iki soru 5,5 ve 3,6 sn). Kalan gecikmenin büyüğü her soruda yeni claude süreci (rapor §3 madde 11).
 
 - **Güvenlik düzeltmeleri (16 Ara gece, test raporu §4 adım 1, commit'li):** hata 1 (eski "evet" → tek bekleyen soru,
   `router/pending.py`), 2 ("ekranı kapat" = monitör), 3 (ajan risk kapısı), 4 (`_original` ContextVar), 5 ("ceviz"),

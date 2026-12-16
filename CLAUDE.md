@@ -116,7 +116,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   süreci oluyor, oturum kapanınca ölüyordu (16 Ara, hesap değişiminde Jarvis kapandı).
 - Uzun süre çalışacak diğer süreçleri **Terminal panelinde** başlat; Bash arka plan işi
   Claude Code oturumu yeniden başlayınca ölüyor.
-- `server/config.toml` git'e girmez; `[brain] model = "opus"`.
+- `server/config.toml` git'e girmez; `[brain] model = "sonnet"` (16 Ara, Deniz: Opus yerine hız için; ilk ölçüm 3,6–5,5 sn).
 - Servis çalışırken `uv sync` başarısız olur (exe kilitli): önce `scripts\jarvis-servis.ps1 durdur`.
 - venv'deki `python.exe`/`pythonw.exe` de uv başlatıcısıdır (asıl yorumlayıcıyı alt süreç olarak açar);
   uv başlatıcısının Job'u torunları kapsamaz, o yüzden gözetmen kendi Job nesnesini kurar.
