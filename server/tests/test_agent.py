@@ -59,6 +59,9 @@ class FakeOverlay:
     def end_ask(self):
         pass
 
+    def highlight(self, rect, text, seconds=8):
+        did.append(("highlight", tuple(rect), text))
+
 
 bad = 0
 
@@ -69,7 +72,7 @@ def check(name, cond, extra=""):
     bad += 0 if cond else 1
 
 
-def run(plan, snap=None, answer=None, stop_after=None):
+def run(plan, snap=None, answer=None, stop_after=None, teach=False):
     did.clear()
     PLAN[:] = plan
     SNAP.clear()
@@ -77,7 +80,7 @@ def run(plan, snap=None, answer=None, stop_after=None):
                          "elements": [{"type": "Button", "name": "Gönder", "rect": [100, 100, 200, 140]},
                                       {"type": "Edit", "name": "Metin", "rect": [0, 200, 2000, 900]},
                                       {"type": "Button", "name": "Yan", "rect": [-900, 0, -800, 40]}]})
-    r = core.Run(id="t", task="deneme")
+    r = core.Run(id="t", task="deneme", teach=teach)
     if stop_after is not None:
         r.stop.set()
     core._current = r  # pending_confirm/answer_confirm çalışsın
@@ -138,6 +141,11 @@ ok, msg = run([A("click", element=2), A("click", element=2), A("done", summary="
 winio.click = _click
 check("fareyi oynatınca sorar, hayır → bırakır", not ok and "Fareyi sen aldın" in msg
       and sum(d[0] == "click" for d in did) == 1, (msg, did))
+
+# 5c) Öğret modu (Skydive B3): tıklamaz, hedef öğenin UIA dikdörtgenini çizer
+ok, msg = run([A("click", element=2, summary="Metin alanı burada")], teach=True)
+check("öğret modu tıklamaz, çerçeve çizer", ok and not any(d[0] == "click" for d in did)
+      and ("highlight", (0, 200, 2000, 900), "Metin alanı burada") in did, (msg, did))
 
 # 6) Cevap gelmezse (süre dolar) yapılmaz
 ok, msg = run([{"thought": "sil", "action": "key", "keys": "delete", "risk": "confirm", "risk_reason": "dosya sil"}])

@@ -114,7 +114,7 @@ def _soon(feature: str, phase: int) -> Callable[[str], RouterReply]:
 
 # ── Okul (Aşama 2) ───────────────────────────────────────────────────────────
 # Ödev/not/devamsızlık kalıpları cümle içinde de aranır; başka bir iş isteniyorsa (yaz, gönder, hakkında) Claude'a
-_BASKA_IS = re.compile(r"\b(hakkında|ile ilgili|yaz|yazar mısın|gönder|mail|e posta|eposta|mesaj|özetle|çevir|anlat)\b")
+_BASKA_IS = re.compile(r"\b(hakkında|ile ilgili|nerede|nasıl|yaz|yazar mısın|gönder|mail|e posta|eposta|mesaj|özetle|çevir|anlat)\b")
 
 
 def _odev(_: str) -> RouterReply:
@@ -748,6 +748,23 @@ _original = _Original()
 _AJAN = re.compile(r"^(bilgisayarda|ekranda|pcde|pc de) (?P<task>.{6,})$"
                    r"|^(?P<app>.{2,40}?) (aç|başlat) (ve )?(?P<rest>.{4,})$")
 _APP_KAPAT = re.compile(r"^(?P<app>.{2,40}?) kapat$")
+# Öğret modu (Skydive raporu B3): "OBS'te notlarım nerede, göster", "bana Chrome'da geçmişi göster"
+# Dar: sadece "nerede / nasıl … göster" (çıplak "X göster" ekran ajanını başlatmasın)
+_GOSTER = re.compile(r"^(bana )?(?P<task>.{4,}?) (nerede|nasıl (yapılır|açılır|bulunur|değiştirilir|kapatılır|"
+                     r"ayarlanır))( bana)? (göster|gösterir misin|gösterebilir misin)( bana)?$"
+                     r"|^(bana )?(?P<task2>.{4,}?) (nasıl yapıldığını|nasıl yapılacağını|nerede olduğunu) "
+                     r"(göster|gösterir misin)( bana)?$")
+
+
+def _goster(t: str) -> RouterReply | None:
+    from jarvis.agent import core as agent
+
+    m = _GOSTER.match(t)
+    task = (m.group("task") or m.group("task2") or "").strip()
+    if not task or task in ("masaüstünü", "masaüstü"):
+        return None
+    return _say("ajan", agent.start(f"{_original['text'] or task} (göster, tıklama)", from_phone=_original["phone"],
+                                    teach=True))
 _SORU = re.compile(r"(^| )(ne|neler|nedir|nasıl|kaç|hangi|hangisi|nerede|neresi|kim|niye|neden)( |$)"
                    r"|(^| )(mı|mi|mu|mü|mısın|misin|musun|müsün)$|\?$")
 
@@ -1264,6 +1281,7 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("ara", _ARA, _ara),
     ("ayar", _AYAR, _ayar),
     *[(f"muzik_{k}", p, _music(k)) for k, p in _MUSIC.items()],
+    ("ajan_goster", _GOSTER, _goster),
     ("ajan_dur", re.compile(r"^(dur|durdur|dur dur|yeter|bırak|görevi (durdur|bırak|iptal et))$"), _ajan_dur),
     ("ajan_durum", re.compile(r"^(görev|ajan|bilgisayar görevi) (ne durumda|durumu|bitti mi)$|^ne yapıyorsun$"),
      _ajan_durum),

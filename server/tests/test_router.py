@@ -46,7 +46,7 @@ _WINS = {"google chrome": 3}
 apps.close_app = lambda s: (r := apps.resolve(s)) and (calls.append(("close", r[0])) or (r[0], _WINS.get(r[0], 1)))
 apps.count_windows = lambda s: (r := apps.resolve(s)) and (r[0], _WINS.get(r[0], 1))
 _running = {"on": False}
-agent.start = lambda task, from_phone=False: calls.append(("agent", task)) or "Başlıyorum."
+agent.start = lambda task, from_phone=False, teach=False: calls.append(("agent", task) if not teach else ("teach", task)) or "Başlıyorum."
 agent.running = lambda: _running["on"]
 agent.stop = lambda: _running["on"] and (calls.append(("agent_stop",)) or True)
 
@@ -201,6 +201,10 @@ CASES = [
     ("ışığı kapat ve sonra müziği durdur", "isik", ("pause",)),
     ("ışığı aç, sonra müziği çal", "isik", ("resume",)),
     ("kapıyı çal", None, None),
+    ("OBS'te notlarım nerede göster", "ajan", ("teach", "OBS'te notlarım nerede göster (göster, tıklama)")),
+    ("Chrome'da geçmiş nasıl açılır bana göster", "ajan", None),
+    ("hava durumunu göster", None, None),       # ekran ajanını başlatmaz
+    ("şarkı sözlerini göster", None, None),
     ("telefonumu çal", None, None),
     ("sesi kıs", "ses", ("key", "volume_down", 5)),
     ("müziğin sesini aç", "muzik", ("vol", None, 10)),

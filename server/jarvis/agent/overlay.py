@@ -81,6 +81,10 @@ class Overlay:
         """Son mesajı gösterir; şerit birkaç saniye sonra kendiliğinden kapanır."""
         self._send(kind="note", text=text, seconds=seconds)
 
+    def highlight(self, rect: tuple[int, int, int, int], text: str, seconds: float = 8) -> None:
+        """Ekrana tıklanmayan bir çerçeve + yazı çizer (öğret modu, Skydive raporu B3). rect: sol, üst, sağ, alt."""
+        self._send(kind="highlight", rect=list(rect), text=text, seconds=seconds)
+
     def close(self) -> None:
         self._send(kind="close")
 
@@ -166,6 +170,33 @@ def _ui() -> None:
             shown["on"] = True
         u32.SetWindowPos(hwnd, -1, sw - w - 24, 24, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW)  # HWND_TOPMOST
 
+    def draw_highlight(rect, text: str, seconds: float) -> None:
+        """Şeffaf, tıklanmayan, ekran görüntüsüne girmeyen pencerede hedefin etrafına çerçeve + kısa yazı."""
+        x0, y0, x1, y1 = (int(v) for v in rect)
+        pad, lab = 10, 30
+        x, y = x0 - pad, y0 - pad - lab
+        w, h = (x1 - x0) + 2 * pad, (y1 - y0) + 2 * pad + lab
+        key = "#010203"
+        top = tk.Toplevel(root)
+        top.overrideredirect(True)
+        top.configure(bg=key)
+        top.attributes("-transparentcolor", key)
+        cv = tk.Canvas(top, width=w, height=h, bg=key, highlightthickness=0)
+        cv.pack()
+        cv.create_rectangle(3, lab + 3, w - 3, h - 3, outline=ACCENT, width=4)
+        cv.create_text(6, lab // 2, text=text[:60], anchor="w", fill=ACCENT, font=("Segoe UI", 12, "bold"))
+        top.update_idletasks()
+        th = u32.GetParent(top.winfo_id()) or top.winfo_id()
+        u32.SetWindowLongW(th, GWL_EXSTYLE, u32.GetWindowLongW(th, GWL_EXSTYLE) | WS_EX_TOPMOST | WS_EX_TOOLWINDOW
+                           | WS_EX_NOACTIVATE | 0x20 | 0x80000)  # WS_EX_TRANSPARENT | WS_EX_LAYERED: tıklama geçer
+        try:
+            u32.SetWindowDisplayAffinity(th, WDA_EXCLUDEFROMCAPTURE)
+        except (AttributeError, OSError):
+            pass
+        u32.ShowWindow(th, 4)
+        u32.SetWindowPos(th, -1, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW)
+        root.after(int(seconds * 1000), top.destroy)
+
     def pump() -> None:
         try:
             while True:
@@ -184,6 +215,8 @@ def _ui() -> None:
                     asking["on"] = False
                     buttons.pack_forget()
                     place()
+                elif kind == "highlight":
+                    draw_highlight(c.get("rect") or [0, 0, 0, 0], c.get("text", ""), float(c.get("seconds", 8)))
                 elif kind == "note":
                     asking["on"] = False
                     buttons.pack_forget()

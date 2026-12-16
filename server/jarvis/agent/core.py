@@ -104,6 +104,7 @@ class Run:
     history: list[str] = field(default_factory=list)
     inbox: list[str] = field(default_factory=list)  # görev sürerken Deniz'in sesle eklediği düzeltmeler (B2)
     narrate: bool = False        # Deniz PC başında değil: ilerleme PC hoparlöründen anlatılır (B5)
+    teach: bool = False          # öğret modu (B3): tıklamaz/yazmaz, hedefi ekranda çizerek gösterir
     last_kind: str = ""
 
 
@@ -123,7 +124,7 @@ def last() -> Run | None:
     return _current or _last
 
 
-def start(task: str, from_phone: bool = False) -> str:
+def start(task: str, from_phone: bool = False, teach: bool = False) -> str:
     """Görevi arka planda başlatır; hemen söylenecek cevabı döndürür."""
     global _current
     cfg = load_config().agent
@@ -137,7 +138,7 @@ def start(task: str, from_phone: bool = False) -> str:
         if not gemini.api_key():
             return "Gemini anahtarı bulunamadı; bilgisayar ajanı çalışamıyor."
         run = Run(id=datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4], task=task.strip(),
-                  from_phone=from_phone)
+                  from_phone=from_phone, teach=teach)
         _current = run
     threading.Thread(target=_main, args=(run,), name="agent", daemon=True).start()
     return "Başlıyorum. Ekran görüntüleri Gemini'ye gidiyor; durdurmak için Esc'e iki kez bas ya da \"dur\" de."
@@ -372,7 +373,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
                       f"{' [ŞİFRE ALANI]' if focus.get('password') else ''}\n\n"
                       f"Tıklanabilir öğeler (numara. tür \"ad\" (x,y 0-1000)):\n{etext or '(okunamadı)'}\n\n"
                       f"Şimdiye kadar yapılanlar:\n" + ("\n".join(run.history[-12:]) or "(henüz yok)")
-                      + _notes(run)
+                      + _notes(run) + (TEACH if run.teach else "")
                       + f"\n\nAdım {run.step}/{cfg.max_steps}. Sıradaki TEK eylem?")
             if run.stop.is_set():
                 raise Stopped
@@ -384,6 +385,9 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             a = act.get("action")
             _log(run, event="plan", model=model, window=win.get("title"), action=act, ms=tm)
             overlay.status(f"Adım {run.step}: {act.get('thought', '')[:160]}")
+            if run.teach and (a in ("click", "double_click", "right_click", "type", "key")
+                              or (a == "done" and act.get("element"))):
+                return _show(run, overlay, act, elems, mon)
             if a == "done":
                 return True, act.get("summary") or "Bitti."
             if a in ("fail", "ask"):
@@ -450,6 +454,23 @@ def _narrate(run: Run, act: dict) -> None:
         watch.speak_on_pc(_NARRATION[a])
     except Exception as e:  # noqa: BLE001
         log.info("Anlatım çalınamadı: %s", e)
+
+
+TEACH = ("\n\nÖĞRETME MODU: Deniz yapmayı öğrenmek istiyor. TIKLAMA, YAZMA, TUŞ YOK. Gerekirse open_app/open_url/"
+         "scroll/wait ile doğru ekrana gel; hedef öğe görününce action=done, element=<numara>, summary=Deniz'e kısa "
+         "açıklama (ör. \"Notlar menüsü burada, tıkla\").")
+
+
+def _show(run: Run, overlay, act: dict, elems: list[dict], mon) -> tuple[bool, str]:
+    """Öğret modu: hedef öğenin çerçevesini ekrana çizer (koordinat UIA'dan, Gemini'den değil)."""
+    i = act.get("element")
+    el = elems[i - 1] if isinstance(i, int) and 1 <= i <= len(elems) else None
+    text = act.get("summary") or act.get("thought") or "Burada"
+    if not el or not el.get("rect"):
+        return False, "Ekranda gösterecek öğeyi bulamadım."
+    overlay.highlight(tuple(el["rect"]), text[:60], 10)
+    _log(run, event="show", element=el.get("name"), rect=el["rect"])
+    return True, f"{text} (ekranda işaretledim)."
 
 
 def _notes(run: Run) -> str:
