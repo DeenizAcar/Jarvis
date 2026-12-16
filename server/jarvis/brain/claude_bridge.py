@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 import shutil
@@ -130,13 +131,31 @@ def find_claude(configured: str = "") -> Path:
     )
 
 
-def _child_env() -> dict[str, str]:
+# Deniz'in iki Claude hesabı (16 Ara): biri limite takılınca (ya da token'ı geçersizse) öbürüyle denenir,
+# sonra çalışan hesapta kalınır. İkinci token yoksa davranış eskisi gibi tek hesap.
+TOKEN_KEYS = ("claude_oauth_token", "claude_oauth_token_2")
+_active_key: str | None = None  # en son başarılı olan token anahtarı (süreç ömrü boyunca)
+_SWITCH_ERRORS = {"quota", "auth"}
+
+log = logging.getLogger("jarvis.brain")
+
+
+def _token_order() -> list[tuple[str, str]]:
+    """Keyring'deki token'lar, en son çalışan önde."""
+    found = [(k, t) for k in TOKEN_KEYS if (t := get_secret(k))]
+    found.sort(key=lambda kt: kt[0] != _active_key)  # kararlı sıralama: aktif başa, diğerleri yerinde
+    return found
+
+
+def _child_env(token: str | None = None) -> dict[str, str]:
     env = {
         k: v
         for k, v in os.environ.items()
         if k in _KEEP or not (k.startswith(_STRIP_PREFIXES) or k in _STRIP_EXACT)
     }
-    token = get_secret("claude_oauth_token")
+    if token is None:
+        order = _token_order()
+        token = order[0][1] if order else None
     if token:
         env["CLAUDE_CODE_OAUTH_TOKEN"] = token
     return env
@@ -174,16 +193,29 @@ class ClaudeBridge:
         return args
 
     def ask_sync(self, prompt: str, session_id: str | None = None) -> BrainReply:
-        reply = self._run(prompt, session_id)
-        # Saklanan oturum artık yoksa yeni oturumla bir kez daha dene.
-        if session_id and reply.error == "failed" and reply.usage and reply.usage.get("_no_session"):
-            reply = self._run(prompt, None)
+        global _active_key
+        order = _token_order() or [(None, None)]
+        reply = None
+        for i, (key, token) in enumerate(order):
+            reply = self._run(prompt, session_id, token)
+            # Saklanan oturum artık yoksa yeni oturumla bir kez daha dene.
+            if session_id and reply.error == "failed" and reply.usage and reply.usage.get("_no_session"):
+                reply = self._run(prompt, None, token)
+            if reply.ok:
+                if key and key != _active_key:
+                    if _active_key is not None:
+                        log.info("Claude hesabı değişti: %s → %s", _active_key, key)
+                    _active_key = key
+                return reply
+            if reply.error not in _SWITCH_ERRORS or i == len(order) - 1:
+                return reply
+            log.info("Claude hesabı %s: %s; öbür hesapla deneniyor.", key, reply.error)
         return reply
 
     async def ask(self, prompt: str, session_id: str | None = None) -> BrainReply:
         return await asyncio.to_thread(self.ask_sync, prompt, session_id)
 
-    def _run(self, prompt: str, session_id: str | None) -> BrainReply:
+    def _run(self, prompt: str, session_id: str | None, token: str | None = None) -> BrainReply:
         started = time.monotonic()
         try:
             proc = subprocess.run(
@@ -191,7 +223,7 @@ class ClaudeBridge:
                 input=prompt.encode("utf-8"),
                 capture_output=True,
                 cwd=self.workdir,
-                env=_child_env(),
+                env=_child_env(token),
                 timeout=self.cfg.timeout_seconds,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )

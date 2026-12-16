@@ -112,6 +112,8 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   (`jarvis/service.py`, gözetmen: sunucuyu alt süreç olarak başlatır, çökünce yeniden başlatır).
   Yönetim: `scripts\jarvis-servis.ps1 kur|kaldir|baslat|durdur|durum|log` (kur/kaldir yönetici ister).
   Log: `%LOCALAPPDATA%\Jarvis\logs\service.log`. Kod değişince: `durdur` + `baslat` (reload yok).
+  `baslat` görev kuruluysa `Start-ScheduledTask` kullanır: `Start-Process`'le başlayan servis Claude oturumunun alt
+  süreci oluyor, oturum kapanınca ölüyordu (16 Ara, hesap değişiminde Jarvis kapandı).
 - Uzun süre çalışacak diğer süreçleri **Terminal panelinde** başlat; Bash arka plan işi
   Claude Code oturumu yeniden başlayınca ölüyor.
 - `server/config.toml` git'e girmez; `[brain] model = "opus"`.
@@ -158,6 +160,10 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 ## claude -p köprüsü (`jarvis/brain/claude_bridge.py`)
 - Abonelik token'ı keyring'de (`claude_oauth_token`, `claude setup-token`, 1 yıl), alt sürece
   `CLAUDE_CODE_OAUTH_TOKEN` olarak verilir. ANTHROPIC_* değişkenleri alt sürece geçirilmez.
+- **İki hesap (16 Ara):** `claude_oauth_token_2` = Deniz'in ikinci hesabı. Limit (429/quota) ya da giriş hatasında köprü
+  öbür token'la dener, çalışan hesapta kalır (`TOKEN_KEYS`, `_active_key`, log "Claude hesabı değişti"). Token'ı Deniz
+  alır: o hesapla `claude setup-token` → `uv run python -m jarvis.setup_credentials claude_oauth_token_2 --pano`.
+  Test: `tests/test_brain_accounts.py`.
 - `claude.exe` doğrudan çağrılır (`.cmd` yok), komut stdin'den gider. `--bare` **kullanılmaz**
   (abonelik girişini okumaz). Yerleşik araçlar kapalı (`--tools ""`), `--strict-mcp-config`.
 - Çalışma klasörü repo **dışında** (`%LOCALAPPDATA%\Jarvis\brain_workspace`): Claude üst

@@ -13,6 +13,7 @@ SERVICE = "jarvis"
 # Bilinen anahtarlar ve açıklamaları (setup_credentials menüsünde görünür).
 KNOWN_KEYS: dict[str, str] = {
     "claude_oauth_token": "Claude abonelik token'ı ('claude setup-token' çıktısı)",
+    "claude_oauth_token_2": "İkinci Claude hesabının token'ı (biri limite takılınca öbürü kullanılır)",
     "learn_email": "IEULearn giriş e-postası",
     "learn_password": "IEULearn şifresi",
     "obs_student_no": "OBS öğrenci numarası",

@@ -70,7 +70,12 @@ switch ($Komut) {
     'baslat' {
         Require-Exe
         if ((Get-Supervisor).Count -gt 0) { Write-Host 'Zaten calisiyor.'; break }
-        Start-Process -FilePath $Exe -WorkingDirectory $ServerDir
+        # Gorev Zamanlayici uzerinden: Start-Process ile baslatilan servis, onu baslatan terminalin /
+        # Claude oturumunun alt sureci olur ve o kapaninca olur (16 Ara: hesap degisince Jarvis kapandi).
+        # Gorevin --login argumani sadece [briefing] hud_on_login acikken HUD acar (yerelde kapali).
+        $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+        if ($task) { Start-ScheduledTask -TaskName $TaskName }
+        else { Start-Process -FilePath $Exe -WorkingDirectory $ServerDir }
         Start-Sleep -Seconds 3
         if ((Get-Supervisor).Count -gt 0) { Write-Host "Baslatildi. Log: $LogFile" }
         else { Write-Host "Baslamadi. Loga bak: $LogFile" }
