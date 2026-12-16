@@ -73,7 +73,17 @@ def _help(_: str) -> RouterReply:
         "- \"saat kaç\", \"bugün ayın kaçı\"\n"
         "- \"yeni konu\": sohbeti sıfırlar\n"
         "- PC: \"bilgisayarı kilitle / uyut / kapat / yeniden başlat\" (kapatmada onay sorar, \"iptal\" durdurur)\n"
-        "- \"YouTube <arama>\": PC'de YouTube'da arar\n"
+        "- \"YouTube <arama>\": PC'de YouTube'da arar; \"googleda <arama> ara\"\n"
+        "- Işık: \"ışığı aç / kapat / kıs / yüzde 30 yap\", \"ışık açık mı\"\n"
+        "- Ses: \"sesi biraz kıs\", \"bilgisayarın sesini yüzde 30 yap\", \"sessize al\"\n"
+        "- Aç: \"Gmail'i aç\", \"learne gir\", \"github.com'a git\", \"Discord'u aç / kapat\", \"İndirilenleri aç\", "
+        "\"bluetooth ayarlarını aç\"\n"
+        "- Oyun: \"Silksong'u aç\", \"balatro oyna\", \"hangi oyunlarım var\"\n"
+        "- \"ekran görüntüsü al\", \"masaüstünü göster\"\n"
+        "- \"10 dakika sonra beni uyar\", \"5 dakika sonra çayı hatırlat\", \"saat 15 30da ders hatırlat\", "
+        "\"zamanlayıcı iptal et\"\n"
+        "- \"hava nasıl\", \"yarın yağmur yağacak mı\"\n"
+        "- Bilgisayarda çok adımlı işler: \"bilgisayarda …\" (ekranı görerek yapar; Esc'e iki kez basınca durur)\n"
         "- Spotify (PC'de): \"omagad listemi çal\", \"<sanatçı ya da şarkı> çal\", \"müziği durdur\", \"sonraki şarkı\", "
         "\"sesi yüzde 40 yap\", \"ne çalıyor\"\n"
         "- Modlar: \"oyun modu\", \"iyi geceler\" (sessiz profil), \"günaydın\", \"güzin film\", \"güzin oyun\"\n"
@@ -84,8 +94,9 @@ def _help(_: str) -> RouterReply:
         "- \"son videom kaç izlendi\", \"oylar ne durumda\": YouTube kanalları (bağlanınca)\n\n"
         "Yakında: TikTok istatistikleri."
     )
-    return _say("yardim", "Ödevlerini, notlarını, devamsızlığını ve takvimini söyleyebilirim, günün özetini "
-                          "verebilirim, bilgisayarı ve Spotify'ı yönetebilirim; geri kalan her şeyi de sorabilirsin.",
+    return _say("yardim", "Ödevlerini, notlarını ve takvimini söylerim; ışığı, sesi, müziği, oyunları, siteleri ve "
+                          "uygulamaları açıp kapatırım, hatırlatma kurarım, hava durumunu söylerim; bilgisayarda "
+                          "çok adımlı işleri de ekranı görerek yaparım. Geri kalan her şeyi sorabilirsin.",
                 display)
 
 
@@ -686,7 +697,6 @@ def _mod(t: str) -> RouterReply | None:
 _original = {"text": ""}  # route() doldurur: ajana noktalama/URL bozulmadan gitsin
 _AJAN = re.compile(r"^(bilgisayarda|ekranda|pcde|pc de) (?P<task>.{6,})$"
                    r"|^(?P<app>.{2,40}?) (aç|başlat) (ve )?(?P<rest>.{4,})$")
-_APP_AC = re.compile(r"^(?P<app>.{2,40}?) (aç|başlat|çalıştır)$")
 _APP_KAPAT = re.compile(r"^(?P<app>.{2,40}?) kapat$")
 
 
@@ -721,18 +731,285 @@ def _ajan_durum(_: str) -> RouterReply:
     return _say("ajan", f"Son görev: \"{r.task}\". {r.result}")
 
 
-def _app_ac(t: str) -> RouterReply | None:
-    from jarvis.agent import apps
-
-    name = apps.open_app(_APP_AC.match(t).group("app"))
-    return _say("uygulama", f"Açtım: {name}.") if name else None
-
-
 def _app_kapat(t: str) -> RouterReply | None:
     from jarvis.agent import apps
 
     r = apps.close_app(_APP_KAPAT.match(t).group("app"))
     return _say("uygulama", f"Kapattım: {r[0]}.") if r else None
+
+
+# --- Günlük PC komutları (16 Ara): ışık, ses, siteler, oyunlar, klasörler, ayarlar, ekran, zamanlayıcı, hava ---
+_SAYI = {"bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9, "on": 10,
+         "on beş": 15, "yirmi": 20, "otuz": 30, "kırk": 40, "kırk beş": 45, "elli": 50, "altmış": 60, "yarım": 0.5,
+         "çeyrek": 0.25}
+_NUMS = r"(\d{1,3}|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on beş|on|yirmi|otuz|kırk beş|kırk|elli|altmış|yarım|çeyrek)"
+
+
+def _n(i: int = 0) -> str:
+    return rf"(?P<n{i or ''}>{_NUMS})"
+
+_ISIK_AD = r"(odanın |odamın )?(ışığı|ışığımı|ışıkları|ışıklarımı|lambayı|lambamı|ışık|ışıklar)(nı)?"
+_ISIK = re.compile(rf"^{_ISIK_AD} (?P<op>aç|yak|kapat|söndür|kıs|azalt|düşür|artır|yükselt|biraz aç|biraz kıs|"
+                   rf"tam aç|sonuna kadar aç|loş yap|aç biraz|kıs biraz)$"
+                   rf"|^{_ISIK_AD}( seviyesini)? (yüzde )?(?P<n>\d{{1,3}})( ?(e|a|ye|ya) (ayarla|getir|çek|indir|çıkar)| yap| olsun)?$"
+                   rf"|^(?P<q>ışık(lar)? (açık mı|kapalı mı|ne durumda|yüzde kaç|kaçta))$")
+
+
+def _isik(t: str) -> RouterReply:
+    from jarvis.modules import commands, smartthings
+
+    m = _ISIK.match(t)
+    if m.group("q"):
+        lv = smartthings.level()
+        if lv is None:
+            return _say("isik", "Işığın durumunu okuyamadım.")
+        return _say("isik", "Işık kapalı." if lv == 0 else f"Işık yüzde {lv}.")
+    op = m.group("op") or ""
+    if m.group("n"):
+        ok, lv = commands.light(int(m.group("n")))
+    elif op in ("aç", "yak", "tam aç", "sonuna kadar aç"):
+        ok, lv = commands.light(100)
+    elif op in ("kapat", "söndür"):
+        ok, lv = commands.light(0)
+    elif op == "loş yap":
+        ok, lv = commands.light(20)
+    else:
+        up = op in ("artır", "yükselt", "biraz aç", "aç biraz")
+        ok, lv = commands.light(delta=25 if up else -25)
+    if not ok:
+        return _say("isik", "Işığı ayarlayamadım; SmartThings açılamadı ya da bilgisayar kilitli.")
+    return _say("isik", "Işığı kapattım." if lv == 0 else "Işığı açtım." if lv == 100 else f"Işık yüzde {lv}.")
+
+
+_SES = re.compile(r"^(bilgisayarın |pcnin )?sesi(ni)? (?P<amt>biraz |az |çok |sonuna kadar |tamamen |tam )?"
+                  r"(?P<op>aç|yükselt|artır|kıs|azalt|düşür|kapat)$"
+                  r"|^(?P<mute>sessize al|sesi sustur|sessizden çıkar|sesi geri aç)$"
+                  r"|^(bilgisayarın |pcnin )sesi(ni)? (yüzde )?(?P<n>\d{1,3})( yap| olsun)?$")
+
+
+def _ses(t: str) -> RouterReply:
+    from jarvis.modules import commands
+
+    m = _SES.match(t)
+    if m.group("mute"):
+        commands.system_volume(mute=True)
+        return _say("ses", "Tamam.")
+    if m.group("n"):
+        n = max(0, min(100, int(m.group("n"))))
+        commands.system_volume(percent=n)
+        return _say("ses", f"Ses yüzde {n}.")
+    op, amt = m.group("op"), (m.group("amt") or "").strip()
+    if op == "kapat" or (amt in ("tamamen", "tam") and op in ("kıs", "azalt", "düşür")):
+        commands.system_volume(percent=0)
+        return _say("ses", "Sesi kapattım.")
+    if amt in ("sonuna kadar", "tamamen", "tam"):
+        commands.system_volume(percent=100)
+        return _say("ses", "Sesi sonuna kadar açtım.")
+    step = {"biraz": 6, "az": 6, "çok": 20}.get(amt, 10)
+    up = op in ("aç", "yükselt", "artır")
+    commands.system_volume(delta=step if up else -step)
+    return _say("ses", "Sesi açtım." if up else "Sesi kıstım.")
+
+
+_ACMA = r"(aç|açar mısın|açsana|başlat|çalıştır|gir|git)"
+_GIT = re.compile(rf"^(?P<x>.{{2,40}}?) (sitesini |sayfasını |web sitesini |klasörünü |klasörü )?{_ACMA}$")
+_SITE_ADI = re.compile(r"\b(com|net|org|io|dev|ai|tv|app|edu)(\s?tr)?[a-zçğıöşü]*\b")
+
+
+def _git(t: str) -> RouterReply | None:
+    """"X aç / X'e git": site → klasör → uygulama → Steam oyunu → yoksa Claude."""
+    from jarvis.agent import apps
+    from jarvis.modules import commands, pc
+
+    m = _GIT.match(t)
+    x = m.group("x")
+    if _SITE_ADI.search(x):  # "github.com'a git" (adres normalize'da bozulur, asıl metinden alınır)
+        url = commands.domain_in(_original["text"] or t)
+        if url:
+            ok = pc.open_url(url)
+            return _say("site", f"{url.split('//', 1)[1]} açıldı." if ok else "Adresi açamadım.")
+    cands = [re.sub(r"\s*(sitesi|sayfası|klasörü)$", "", c) for c in apps._candidates(x)]
+    app = apps.resolve(x)
+    exact_app = app and apps.norm(app[0]) in cands
+    for c in cands:
+        if c in commands.FOLDERS:
+            ok = commands.open_shell(commands.FOLDERS[c])
+            return _say("klasor", f"{c.capitalize()} klasörünü açtım." if ok else "Klasörü açamadım.")
+        if c in commands.SITES and not exact_app:
+            ok = pc.open_url(commands.SITES[c])
+            return _say("site", f"{c.capitalize()} açıldı." if ok else "Sayfayı açamadım.")
+    if m.group(0).endswith((" git", " gir")) and not app:
+        return None
+    game = commands.find_game(x)
+    if app and not (game and apps.norm(app[0]) not in cands):
+        name = apps.open_app(x)
+        if name:
+            return _say("uygulama", f"Açtım: {name}.")
+    if game:
+        ok = commands.launch_game(game[1])
+        return _say("oyun", f"{game[0]} açılıyor." if ok else f"{game[0]} açılamadı.")
+    return None
+
+
+_OYNA = re.compile(r"^(?P<x>.{2,40}?) (oyna|oynayalım|oynamak istiyorum|oyununu aç|oyununu başlat)$")
+
+
+def _oyna(t: str) -> RouterReply | None:
+    from jarvis.modules import commands
+
+    x = _OYNA.match(t).group("x")
+    game = commands.find_game(x)
+    if not game:
+        if x in ("oyun", "bir oyun", "bir şeyler"):
+            names = ", ".join(sorted(g[0] for g in commands.steam_games().values()))
+            return _say("oyun", f"Steam'deki oyunların: {names}. Hangisini açayım?")
+        return None
+    ok = commands.launch_game(game[1])
+    return _say("oyun", f"{game[0]} açılıyor." if ok else f"{game[0]} açılamadı.")
+
+
+_OYUNLAR = re.compile(r"^(hangi oyunlar(ım)? var|oyunlarım( neler)?|yüklü oyunlar(ım)?( neler)?|steamde (ne|hangi oyunlar) var)$")
+
+
+def _oyunlar(_: str) -> RouterReply:
+    from jarvis.modules import commands
+
+    names = sorted(g[0] for g in commands.steam_games().values())
+    if not names:
+        return _say("oyun", "Steam'de yüklü oyun bulamadım.")
+    return _say("oyun", f"Yüklü oyunların: {', '.join(names)}.")
+
+
+_ARA = re.compile(r"^(googleda|internette|webde|googlea) (?P<q>.+?) (ara|arat|bak)$"
+                  r"|^(?P<q2>.+?) (googleda|internette|googlea) (ara|arat|bak)$|^google (?P<q3>.+)$")
+
+
+def _ara(t: str) -> RouterReply | None:
+    from jarvis.modules import commands
+
+    m = _ARA.match(t)
+    q = (m.group("q") or m.group("q2") or m.group("q3") or "").strip()
+    if not q or q in ("aç", "chromeu aç"):
+        return None
+    ok = commands.google_search(q)
+    return _say("ara", f"Google'da {q} aramasını açtım." if ok else "Tarayıcıyı açamadım.")
+
+
+_AYAR = re.compile(r"^((?P<x>.{2,30}?) )?ayarlar(ı|ını|ına|a)( aç| git| gir)?$")
+
+
+def _ayar(t: str) -> RouterReply | None:
+    from jarvis.agent import apps
+    from jarvis.modules import commands
+
+    x = _AYAR.match(t).group("x")
+    if not x or x in ("windows", "bilgisayar", "bilgisayarın", "pc", "sistem"):
+        commands.open_shell("ms-settings:")
+        return _say("ayar", "Ayarları açtım.")
+    for c in apps._candidates(x):
+        if c in commands.SETTINGS:
+            commands.open_shell(commands.SETTINGS[c])
+            return _say("ayar", f"{c.capitalize()} ayarlarını açtım.")
+    return None
+
+
+def _ekran_goruntusu(_: str) -> RouterReply:
+    from jarvis.modules import commands
+
+    p = commands.screenshot()
+    if not p:
+        return _say("ekran", "Ekran görüntüsü alamadım.")
+    return _say("ekran", "Ekran görüntüsünü aldım, Resimler'deki Ekran Görüntüleri klasöründe.", f"Kaydedildi: {p}")
+
+
+def _masaustu(_: str) -> RouterReply:
+    from jarvis.modules import commands
+
+    commands.show_desktop()
+    return _say("masaustu", "Tamam.")
+
+
+def _unit(i: int = 0) -> str:
+    return rf"(?P<u{i or ''}>saniye|dakika|dk|saat)"
+
+
+_ZAMAN = re.compile(rf"^{_n()} {_unit()}( sonra)? (beni |bana )?(uyar|hatırlat|haber ver|söyle)( bana)?$"
+                    rf"|^{_n(2)} {_unit(2)} sonra (bana )?(?P<what>.+?) (hatırlat|söyle)$"
+                    rf"|^{_n(3)} {_unit(3)}(lık|lik)? (zamanlayıcı|sayaç|alarm|geri sayım)( kur| başlat| ayarla)?$"
+                    rf"|^(zamanlayıcı|sayaç|alarm) (kur |başlat )?{_n(4)} {_unit(4)}$")
+_SAAT_HATIRLAT = re.compile(r"^saat (?P<h>\d{1,2})( (?P<m>\d{2}))?(de|da|te|ta)? (bana |beni )?((?P<what>.+?) )?"
+                            r"(hatırlat|uyar|haber ver)$")
+
+
+def _zaman(t: str) -> RouterReply | None:
+    from jarvis.modules import commands
+
+    g = _ZAMAN.match(t).groupdict()
+    raw = next(g[k] for k in ("n", "n2", "n3", "n4") if g[k])
+    unit = next(g[k] for k in ("u", "u2", "u3", "u4") if g[k])
+    n = float(raw) if raw.isdigit() else _SAYI[raw]
+    sec = int(n * {"saniye": 1, "dakika": 60, "dk": 60, "saat": 3600}[unit])
+    if not 5 <= sec <= 24 * 3600:
+        return None
+    what = (g.get("what") or "").strip()
+    unit_s = "dakika" if unit == "dk" else unit
+    amount = ("yarım" if n == 0.5 else "çeyrek" if n == 0.25 else str(int(n)))
+    text = f"Hatırlatma: {what}." if what else f"{amount} {unit_s} doldu."
+    at = commands.add_timer(sec, text)
+    tail = f" {what} için" if what else ""
+    return _say("zamanlayici", f"Tamam, {amount} {unit_s} sonra{tail} haber vereceğim.",
+                f"⏱ {at:%H:%M:%S}: {text}")
+
+
+def _saat_hatirlat(t: str) -> RouterReply | None:
+    from jarvis.modules import commands
+
+    m = _SAAT_HATIRLAT.match(t)
+    h, mi = int(m.group("h")), int(m.group("m") or 0)
+    if h > 23 or mi > 59:
+        return None
+    now = datetime.now()
+    at = now.replace(hour=h, minute=mi, second=0, microsecond=0)
+    if at <= now:
+        at += timedelta(days=1)
+    what = (m.group("what") or "").strip()
+    commands.add_timer(int((at - now).total_seconds()), f"Hatırlatma: {what}." if what else f"Saat {h:02d}:{mi:02d} oldu.")
+    return _say("zamanlayici", f"Tamam, saat {h:02d}:{mi:02d}'de{' ' + what + ' için' if what else ''} haber vereceğim.")
+
+
+def _zaman_durum(_: str) -> RouterReply:
+    from jarvis.modules import commands
+
+    ts = commands.timers()
+    if not ts:
+        return _say("zamanlayici", "Kurulu zamanlayıcı yok.")
+    left = []
+    for i in ts:
+        s = int((i["at"] - datetime.now()).total_seconds())
+        left.append(f"{s // 60} dakika {s % 60} saniye" if s >= 60 else f"{s} saniye")
+    return _say("zamanlayici", "Kalan: " + ", ".join(left) + ".",
+                "\n".join(f"{i['at']:%H:%M:%S}: {i['text']}" for i in ts))
+
+
+def _zaman_iptal(_: str) -> RouterReply:
+    from jarvis.modules import commands
+
+    n = commands.cancel_timers()
+    return _say("zamanlayici", f"{n} zamanlayıcıyı iptal ettim." if n else "Kurulu zamanlayıcı yoktu.")
+
+
+_HAVA = re.compile(r"^((bugün|yarın|bu akşam|dışarıda) )?hava( durumu)?( nasıl( olacak)?| ne durumda| kaç derece)?$"
+                   r"|^(bugün |yarın )?(yağmur yağacak mı|kar yağacak mı|şemsiye (almalı mıyım|lazım mı|alayım mı)|"
+                   r"(hava )?soğuk mu|sıcak mı)$|^(dışarısı|dışarıda) (kaç derece|soğuk mu|sıcak mı)$|^kaç derece$")
+
+
+def _hava(t: str) -> RouterReply:
+    from jarvis.modules import commands
+
+    try:
+        return _say("hava", commands.weather(1 if t.startswith("yarın") else 0))
+    except Exception:  # noqa: BLE001
+        return _say("hava", "Hava durumuna şu an ulaşamadım.")
 
 
 INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
@@ -779,12 +1056,29 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("video_stat", _VIDEO_STAT, _video_stat),
     ("oylar", _OYLAR, _oylar),
     ("youtube", _YOUTUBE, _youtube),
+    ("isik", _ISIK, _isik),
+    ("ses", _SES, _ses),
+    ("hava", _HAVA, _hava),
+    ("zamanlayici", _ZAMAN, _zaman),
+    ("saat_hatirlat", _SAAT_HATIRLAT, _saat_hatirlat),
+    ("zaman_durum", re.compile(r"^(zamanlayıcı|sayaç|hatırlatma)(lar)?( ne durumda| kaç dakika kaldı)?$"
+                               r"|^(ne kadar|kaç dakika) kaldı$"), _zaman_durum),
+    ("zaman_iptal", re.compile(r"^(zamanlayıcı|zamanlayıcıları|sayacı|alarmı|hatırlatmayı|hatırlatmaları) "
+                               r"(iptal et|kapat|sil|durdur)$"), _zaman_iptal),
+    ("ekran_goruntusu", re.compile(r"^(ekran görüntüsü|ekran resmi|screenshot|ekranın (görüntüsünü|fotoğrafını|resmini))"
+                                   r"( al| çek)?$"), _ekran_goruntusu),
+    ("masaustu", re.compile(r"^(masaüstünü göster|masaüstüne (dön|git|geç)|(her şeyi|tüm pencereleri|pencereleri) "
+                            r"(küçült|indir|gizle))$"), _masaustu),
+    ("oyunlar", _OYUNLAR, _oyunlar),
+    ("ara", _ARA, _ara),
+    ("ayar", _AYAR, _ayar),
     *[(f"muzik_{k}", p, _music(k)) for k, p in _MUSIC.items()],
     ("ajan_dur", re.compile(r"^(dur|durdur|dur dur|yeter|bırak|görevi (durdur|bırak|iptal et))$"), _ajan_dur),
     ("ajan_durum", re.compile(r"^(görev|ajan|bilgisayar görevi) (ne durumda|durumu|bitti mi)$|^ne yapıyorsun$"),
      _ajan_durum),
     ("ajan", _AJAN, _ajan),
-    ("uygulama_ac", _APP_AC, _app_ac),
+    ("oyna", _OYNA, _oyna),
+    ("git", _GIT, _git),
     ("uygulama_kapat", _APP_KAPAT, _app_kapat),
 ]
 

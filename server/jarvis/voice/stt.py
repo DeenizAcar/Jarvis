@@ -20,7 +20,7 @@ from jarvis.config import LOCAL_DIR, load_config
 log = logging.getLogger("jarvis.stt")
 MODELS_DIR = LOCAL_DIR / "models"
 # Whisper'ın özel adları doğru yazması için ipucu.
-HOTWORDS = "Jarvis OBS IEULearn Spotify YouTube TikTok"
+HOTWORDS = "Jarvis OBS IEULearn Spotify YouTube Steam Gmail WhatsApp"
 
 _model = None
 _device = ""
@@ -117,10 +117,12 @@ _HALLUCINATIONS = ("izlediğiniz için teşekkür", "altyazı m.k", "abone olmay
 MIN_AVG_LOGPROB = -1.0
 
 
-def _run(model, pcm) -> tuple[str, float]:
-    """(metin, güven). Güven: bölütlerin ortalama log-olasılığı (0'a yakın = emin)."""
+def _run(model, pcm, vad: bool = True) -> tuple[str, float]:
+    """(metin, güven). Güven: bölütlerin ortalama log-olasılığı (0'a yakın = emin).
+    vad=False: konuşmayı istemci zaten ayırdıysa (HUD sürekli dinleme). Whisper'ın Silero VAD'ı JBL kulaklıktan
+    gelen net konuşmayı da sessizlik sayıp atıyordu (16 Ara: -30 dB konuşma → 0 karakter)."""
     segments, _info = model.transcribe(
-        pcm, language="tr", beam_size=5, vad_filter=True,
+        pcm, language="tr", beam_size=5, vad_filter=vad,
         condition_on_previous_text=False, hotwords=HOTWORDS,
     )
     segments = list(segments)
@@ -129,7 +131,7 @@ def _run(model, pcm) -> tuple[str, float]:
     return text, conf
 
 
-def transcribe(data: bytes) -> Transcript:
+def transcribe(data: bytes, vad: bool = True) -> Transcript:
     """Ses dosyası baytlarını (m4a, mp3, wav, ogg…) Türkçe metne çevirir. Konuşma yoksa text boş."""
     with _lock:
         started = time.monotonic()
@@ -139,12 +141,12 @@ def transcribe(data: bytes) -> Transcript:
         except Exception as e:
             raise SttError(f"Ses dosyası açılamadı: {e}") from e
         try:
-            text, conf = _run(model, pcm)
+            text, conf = _run(model, pcm, vad)
         except Exception as e:
             # CUDA modeli yüklenip ilk çalıştırmada patlayabilir (ör. cuDNN DLL'i): CPU ile bir kez dene.
             if _device == "cuda" and load_config().voice.stt_device == "auto" and _looks_like_cuda(e):
                 log.warning("CUDA ile çözümleme başarısız (%s); CPU'ya geçiliyor.", e)
-                text, conf = _run(_ensure(force_cpu=True), pcm)
+                text, conf = _run(_ensure(force_cpu=True), pcm, vad)
             else:
                 raise SttError(f"Ses çözümlenemedi: {e}") from e
         from jarvis.router.intents import tr_lower

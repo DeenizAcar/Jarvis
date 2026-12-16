@@ -24,7 +24,7 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 - Deniz "devret" / "devir yaz" derse: durumu güncelle, commit + push, "diğer hesapta 'devir' de" diye bitir.
 
 ## Şu anki durum
-_Son güncelleme: 16 Ara 2026 ~19:40, Opus 5.5 (hesap 1)._
+_Son güncelleme: 16 Ara 2026 ~20:00, Opus 5.5 (hesap 1)._
 
 - **Bitti + commit'li:** kuyruk 6b bilgisayar ajanı ilk sürüm (CLAUDE.md "Bilgisayar ajanı"), canlı denemeler geçti
   (test-listesi §10). Learn kontrolü 15 dk'da bir (Deniz'in isteği). Video işi rafta. İki hesap devir sistemi kuruldu.
@@ -32,6 +32,9 @@ _Son güncelleme: 16 Ara 2026 ~19:40, Opus 5.5 (hesap 1)._
   testler (Evet/Hayır düğmesi, şerit, Esc×2, "dur").
 - **Sürekli dinleme yazıldı** (HUD açıkken, "Jarvis …" hitabı; CLAUDE.md "Sürekli dinleme"): sunucu tarafı yapay
   kayıtlarla denendi; HUD'da gerçek mikrofonla Deniz denemedi.
+- **Günlük PC komutları + dinleme düzeltmesi yazıldı** (CLAUDE.md "Günlük PC komutları"): ışık/ses/site/oyun/klasör/
+  ayar/ekran/zamanlayıcı/hava yerelde; Claude `run`/`computer_task` ile yedek. Testler geçti, hava + Claude çevirisi canlı
+  denendi; ışık/oyun/ses Deniz'in sesli denemesini bekliyor.
 - **Sıradaki adım:** Deniz'in test sonuçlarına göre düzeltme. Sonra kuyruk 7 (1.0 kapanışı) ya da ajanı genişletme
   (dosya işleri, OBS/IEULearn gezinme; OBS CAPTCHA'sı hep Deniz'de).
 - **Bekleyen onay:** yok.

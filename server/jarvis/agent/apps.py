@@ -26,7 +26,8 @@ ALIASES = {
 # Kapatılmayacaklar (Jarvis'in kendisi, sistem kabuğu)
 NEVER_CLOSE = {"explorer.exe", "python.exe", "pythonw.exe", "jarvis-service.exe", "claude.exe",
                "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe", "textinputhost.exe"}
-_SUFFIXES = ("nı", "ni", "nu", "nü", "yı", "yi", "yu", "yü", "ı", "i", "u", "ü")  # "-(y/n)ı" belirtme eki
+_SUFFIXES = ("nı", "ni", "nu", "nü", "yı", "yi", "yu", "yü", "ı", "i", "u", "ü",  # "-(y/n)ı" belirtme eki
+             "nın", "nin", "nun", "nün", "ye", "ya", "ne", "na", "e", "a")  # "balatronun", "learne git"
 
 _cache: dict = {"at": 0.0, "apps": {}, "names": {}}
 

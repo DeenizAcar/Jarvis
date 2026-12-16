@@ -42,8 +42,56 @@ agent.start = lambda task: calls.append(("agent", task)) or "Başlıyorum."
 agent.running = lambda: _running["on"]
 agent.stop = lambda: _running["on"] and (calls.append(("agent_stop",)) or True)
 
+# Günlük PC komutları (16 Ara): ışık, ses, klasör, ayar, oyun, ekran, zamanlayıcı, hava sahte
+from jarvis.modules import commands, smartthings  # noqa: E402
+_light = {"lv": 50}
+smartthings.level = lambda: _light["lv"]
+smartthings.set_level = lambda p: calls.append(("light", p)) or _light.update(lv=p) or True
+commands.open_shell = lambda t: calls.append(("shell", t)) or True
+commands.steam_games = lambda: {"hollow knight silksong": ("Hollow Knight: Silksong", "1030300"),
+                                "balatro": ("Balatro", "2379780"), "the alters": ("The Alters", "1601570")}
+commands.launch_game = lambda appid: calls.append(("game", appid)) or True
+commands.screenshot = lambda: calls.append(("shot",)) or __import__("pathlib").Path("x.png")
+commands.show_desktop = lambda: calls.append(("desktop",))
+commands.add_timer = lambda sec, text: calls.append(("timer", sec, text)) or __import__("datetime").datetime.now()
+commands.weather = lambda day=0: calls.append(("weather", day)) or "Hava güzel."
+
 CASES = [
     # (metin, beklenen niyet (None = Claude), beklenen çağrı ya da None)
+    ("Jarvis Işığımı Aç", "isik", ("light", 100)),
+    ("ışıkları kapat", "isik", ("light", 0)),
+    ("ışığı yüzde 30 yap", "isik", ("light", 30)),
+    ("ışığı %40'a getir", "isik", ("light", 40)),
+    ("lambayı kıs", "isik", ("light", 15)),
+    ("ışık açık mı", "isik", None),
+    ("sesi biraz kıs", "ses", ("key", "volume_down", 3)),
+    ("bilgisayarın sesini yüzde 30 yap", "ses", ("key", "volume_up", 15)),
+    ("sessize al", "ses", ("key", "mute", 1)),
+    ("sesi kapat", "ses", ("key", "volume_down", 50)),
+    ("YouTube'u aç", "youtube", ("url", "https://www.youtube.com")),
+    ("Gmail'i aç", "site", ("url", "https://mail.google.com")),
+    ("learne gir", "site", ("url", "https://learn.ieu.edu.tr")),
+    ("WhatsApp'ı aç", "site", ("url", "https://web.whatsapp.com")),
+    ("github.com'a git", "site", ("url", "https://github.com")),
+    ("İndirilenleri aç", "klasor", ("shell", "shell:Downloads")),
+    ("masaüstü klasörünü aç", "klasor", ("shell", "shell:Desktop")),
+    ("bluetooth ayarlarını aç", "ayar", ("shell", "ms-settings:bluetooth")),
+    ("ayarları aç", "ayar", ("shell", "ms-settings:")),
+    ("Silksong'u aç", "oyun", ("game", "1030300")),
+    ("balatro oyna", "oyun", ("game", "2379780")),
+    ("Balatro oyununu aç", "oyun", ("game", "2379780")),
+    ("hangi oyunlarım var", "oyun", None),
+    ("googleda en yakın eczane ara", "ara", ("url", "https://www.google.com/search?q=en+yak%C4%B1n+eczane")),
+    ("ekran görüntüsü al", "ekran", ("shot",)),
+    ("masaüstünü göster", "masaustu", ("desktop",)),
+    ("10 dakika sonra beni uyar", "zamanlayici", ("timer", 600, "10 dakika doldu.")),
+    ("5 dakika sonra bana çayı hatırlat", "zamanlayici", ("timer", 300, "Hatırlatma: çayı.")),
+    ("yarım saatlik zamanlayıcı kur", "zamanlayici", ("timer", 1800, "yarım saat doldu.")),
+    ("hava nasıl", "hava", ("weather", 0)),
+    ("yarın hava nasıl", "hava", ("weather", 1)),
+    ("yarın yağmur yağacak mı", "hava", ("weather", 1)),
+    ("hava neden mavi", None, None),
+    ("ışık neden bu kadar hızlı", None, None),
     ("Bilgisayarı kilitle", "pc_guc", ("power", "kilitle")),
     ("PC'yi uyut.", "pc_guc", ("power", "uyut")),
     ("Jarvis, bilgisayarı kapat", "pc_guc_onay", None),
@@ -87,7 +135,7 @@ CASES = [
     ("şarkıyı geç", "muzik", ("skip", False)),
     ("önceki şarkıya dön", "muzik", ("skip", True)),
     ("sesi yüzde 40 yap", "muzik", ("vol", 40, 0)),
-    ("sesi kıs", "muzik", ("vol", None, -10)),
+    ("sesi kıs", "ses", ("key", "volume_down", 5)),
     ("müziğin sesini aç", "muzik", ("vol", None, 10)),
     ("karıştırmayı kapat", "muzik", ("shuffle", False)),
     ("ne çalıyor", "muzik", ("now",)),

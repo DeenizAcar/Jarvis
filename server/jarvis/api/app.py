@@ -8,6 +8,7 @@ IP'sini dinler (brief §7-8).
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import os
 import logging
 import socket
@@ -243,10 +244,34 @@ async def _answer(text: str, device: Device) -> ChatOut:
         return ChatOut(id=msg.id, ok=True, speak=r.speak, display=r.display, source="router",
                        intent=r.intent, created_at=msg.created_at)
 
+    from jarvis.brain.claude_bridge import SYSTEM_PROMPT
+
+    # Talimat değiştiyse eski oturum sürdürülmez (Claude eski talimatla ve eski cevaplarıyla devam ediyordu)
+    prompt_id = hashlib.sha1(SYSTEM_PROMPT.encode()).hexdigest()[:10]
     async with _brain_lock:
-        reply = await bridge().ask(text, kv_get(BRAIN_SESSION_KEY))
+        sid = kv_get(BRAIN_SESSION_KEY) if kv_get("brain_prompt_id") == prompt_id else None
+        reply = await bridge().ask(text, sid)
         if reply.ok and reply.session_id:
             kv_set(BRAIN_SESSION_KEY, reply.session_id)
+            kv_set("brain_prompt_id", prompt_id)
+    log = logging.getLogger("jarvis.chat")
+    if reply.ok and reply.run:
+        # Claude isteği Jarvis'in kendi komutuna çevirdi: yönlendirici yapar (log'dan yeni kalıp adayı çıkar)
+        r2 = await asyncio.to_thread(route, reply.run)
+        log.info("Claude → komut %r: %s", reply.run, r2.intent if r2 else "eşleşmedi")
+        if r2 is not None and r2.action is None:
+            msg = _save(Message(device_id=device.id, role="jarvis", text=r2.display, speak=r2.speak,
+                                source="claude", intent=r2.intent))
+            return ChatOut(id=msg.id, ok=True, speak=r2.speak, display=r2.display, source="claude",
+                           intent=r2.intent, created_at=msg.created_at)
+    if reply.ok and reply.computer_task and not reply.run:
+        from jarvis.agent import core as agent
+
+        log.info("Claude → bilgisayar görevi: %s", reply.computer_task)
+        said = await asyncio.to_thread(agent.start, reply.computer_task)
+        msg = _save(Message(device_id=device.id, role="jarvis", text=said, speak=said, source="claude", intent="ajan"))
+        return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", intent="ajan",
+                       created_at=msg.created_at)
     source = "claude" if reply.ok else "error"
     msg = _save(Message(device_id=device.id, role="jarvis", text=reply.display, speak=reply.speak,
                         source=source))
@@ -258,7 +283,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
 MAX_AUDIO_BYTES = 10 * 1024 * 1024  # ~10 dk AAC; bas-konuş için fazlasıyla yeter
 
 
-async def _hear(request: Request, device: Device):
+async def _hear(request: Request, device: Device, vad: bool = True):
     """İstek gövdesindeki sesi yazıya çevirir (stt.Transcript)."""
     from jarvis.voice import stt
 
@@ -271,7 +296,7 @@ async def _hear(request: Request, device: Device):
     if len(data) < 1000:
         raise HTTPException(422, "Kayıt çok kısa, tekrar dener misin?")
     try:
-        heard = await asyncio.to_thread(stt.transcribe, data)
+        heard = await asyncio.to_thread(stt.transcribe, data, vad)
     except stt.SttError as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e))
     logging.getLogger("jarvis.stt").info(
@@ -313,14 +338,16 @@ async def api_voice_listen(request: Request, follow: bool = False, device: Devic
     from jarvis.voice import wake
 
     try:
-        heard = await _hear(request, device)
+        heard = await _hear(request, device, vad=False)  # HUD konuşmayı zaten ayırdı
     except HTTPException as e:
         if e.status_code == 422:  # çok kısa kayıt
             return {"addressed": False}
         raise
-    if heard.unsure or not heard.text:
+    if not heard.text:
         return {"addressed": False}
-    ok, command = wake.addressed(heard.text, follow)
+    # Emin olunmayan duyuş sadece açık hitapla kabul (kısa komutlarda güven düşük çıkabiliyor; uydurma
+    # duyuşlarda başta "Jarvis" olmaz). Takip penceresi emin olunmayanı kabul etmez.
+    ok, command = wake.addressed(heard.text, follow and not heard.unsure)
     if not ok:
         return {"addressed": False}
     return {"addressed": True, "heard": heard.text, "command": command or "jarvis"}

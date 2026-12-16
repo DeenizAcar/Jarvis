@@ -292,6 +292,19 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   2+ kelime ya da "evet/hayır/dur". Hitap edilmeyen konuşmanın metni döndürülmez/loglanmaz/saklanmaz.
 - Jarvis konuşurken, düşünürken, müzik çalarken ve bitişten 0,6 sn sonrasına kadar dinlemez (kendi sesi).
   Test: `tests/test_wake.py`.
+- Dinleme yolunda Whisper'ın kendi VAD'ı KAPALI (`stt.transcribe(vad=False)`): JBL kulaklıktaki net konuşmayı
+  sessizlik sayıp 0 karakter döndürüyordu. Emin olunmayan duyuş sadece açık "Jarvis" hitabıyla kabul.
+
+## Günlük PC komutları (`jarvis/modules/commands.py`, 16 Ara, Deniz: "ışığımı aç, YouTube aç, oyunu aç…")
+- Yönlendiricide (model yok): ışık (aç/kapat/kıs/artır/yüzde, durum), sistem sesi, siteler (`commands.SITES`,
+  alan adı "x.com'a git"), klasörler (`FOLDERS`, shell:), Windows ayarları (`SETTINGS`, ms-settings:), Steam oyunları
+  (appmanifest okunur, `steam://rungameid/`), Google araması, ekran görüntüsü (Resimler\Screenshots\Jarvis-*.png),
+  masaüstünü göster, zamanlayıcı/hatırlatma (bellekte; servis yeniden başlarsa kaybolur; PC'de sesli + telefona
+  "sistem" bildirimi), hava (Open-Meteo, anahtarsız; `[pc] weather_*`, varsayılan İzmir).
+- "X aç" sırası: alan adı → klasör → site (aynı adlı kurulu uygulama yoksa) → uygulama → Steam oyunu → Claude.
+- **Claude yedeği:** şemada `run` (isteği Jarvis komutuna çevirir, yönlendirici yapar; log "Claude → komut") ve
+  `computer_task` (bilgisayar ajanına görev). Talimat (SYSTEM_PROMPT) değişince saklı oturum sürdürülmez
+  (KV `brain_prompt_id`); sürdürülen eski oturum yeni talimatı yok sayıyordu.
 
 ## Bilgisayar ajanı (`jarvis/agent/`; kuyruk 6b, 16 Ara)
 - **Tek adım, model yok:** "X'i aç / kapat" → `apps.py` (`Get-StartApps` → `shell:AppsFolder\<AppID>`, açılan pencere

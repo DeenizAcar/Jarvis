@@ -1,0 +1,284 @@
+"""Model gerektirmeyen günlük PC komutları (16 Ara, Deniz: "ışığımı aç, YouTube aç, oyunu aç… güzelce düşün").
+
+Siteler, klasörler, Windows ayarları, Steam oyunları, sistem sesi, ışık, ekran görüntüsü, masaüstü,
+zamanlayıcı/hatırlatma, hava durumu. Yönlendirici (`router/intents.py`) buradaki fonksiyonları çağırır.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import threading
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta
+from pathlib import Path
+
+log = logging.getLogger("jarvis.commands")
+
+# --- Siteler ---------------------------------------------------------------------------------------------
+# Söylenen ad (normalize, eksiz) → adres. Uygulaması kurulu olsa da web'i açılır (WhatsApp Web: Güzin acil ile aynı).
+SITES: dict[str, str] = {
+    "gmail": "https://mail.google.com", "mail": "https://mail.google.com", "e posta": "https://mail.google.com",
+    "mailim": "https://mail.google.com", "whatsapp": "https://web.whatsapp.com", "instagram": "https://www.instagram.com",
+    "twitter": "https://x.com", "x": "https://x.com", "netflix": "https://www.netflix.com",
+    "github": "https://github.com", "chatgpt": "https://chatgpt.com", "claude": "https://claude.ai",
+    "drive": "https://drive.google.com", "google drive": "https://drive.google.com",
+    "google": "https://www.google.com", "haritalar": "https://maps.google.com", "harita": "https://maps.google.com",
+    "çeviri": "https://translate.google.com", "google çeviri": "https://translate.google.com",
+    "twitch": "https://www.twitch.tv", "reddit": "https://www.reddit.com", "linkedin": "https://www.linkedin.com",
+    "learn": "https://learn.ieu.edu.tr", "ieulearn": "https://learn.ieu.edu.tr", "ieu learn": "https://learn.ieu.edu.tr",
+    "obs": "https://obs.izmirekonomi.edu.tr/oibs/std/", "google takvim": "https://calendar.google.com",
+    "prime video": "https://www.primevideo.com", "disney": "https://www.disneyplus.com",
+    "trendyol": "https://www.trendyol.com", "hepsiburada": "https://www.hepsiburada.com",
+}
+_DOMAIN = re.compile(r"\b((?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|ai|tv|app|co|me|edu|gov)(?:\.tr)?)(?:/\S*)?", re.I)
+
+
+def site_url(name: str) -> str | None:
+    return SITES.get(name)
+
+
+def domain_in(text: str) -> str | None:
+    """Metindeki ilk alan adı → https adresi ("github.com'a git" → https://github.com)."""
+    m = _DOMAIN.search(text)
+    return f"https://{m.group(0).rstrip('.,;:!?')}" if m else None
+
+
+def google_search(q: str) -> bool:
+    from jarvis.modules import pc
+
+    return pc.open_url("https://www.google.com/search?q=" + urllib.parse.quote_plus(q))
+
+
+# --- Klasörler ve ayarlar --------------------------------------------------------------------------------
+FOLDERS = {
+    "indirilenler": "shell:Downloads", "indirmeler": "shell:Downloads", "downloads": "shell:Downloads",
+    "masaüstü": "shell:Desktop", "belgeler": "shell:Personal", "belgelerim": "shell:Personal",
+    "dokümanlar": "shell:Personal", "resimler": "shell:My Pictures", "fotoğraflar": "shell:My Pictures",
+    "videolar": "shell:My Video", "müzikler": "shell:My Music", "müzik klasörü": "shell:My Music",
+    "geri dönüşüm kutusu": "shell:RecycleBinFolder", "çöp kutusu": "shell:RecycleBinFolder",
+    "bu bilgisayar": "shell:MyComputerFolder", "ekran görüntüleri": "shell:My Pictures\\Screenshots",
+}
+SETTINGS = {
+    "bluetooth": "ms-settings:bluetooth", "wifi": "ms-settings:network-wifi", "wi fi": "ms-settings:network-wifi",
+    "kablosuz": "ms-settings:network-wifi", "internet": "ms-settings:network", "ağ": "ms-settings:network",
+    "ses": "ms-settings:sound", "ekran": "ms-settings:display", "görüntü": "ms-settings:display",
+    "güncelleme": "ms-settings:windowsupdate", "windows update": "ms-settings:windowsupdate",
+    "bildirim": "ms-settings:notifications", "uygulama": "ms-settings:appsfeatures",
+    "pil": "ms-settings:batterysaver", "güç": "ms-settings:powersleep", "fare": "ms-settings:mousetouchpad",
+    "klavye": "ms-settings:typing", "dil": "ms-settings:regionlanguage", "tarih": "ms-settings:dateandtime",
+    "saat": "ms-settings:dateandtime", "depolama": "ms-settings:storagesense", "kişiselleştirme": "ms-settings:personalization",
+    "arka plan": "ms-settings:personalization-background", "gizlilik": "ms-settings:privacy",
+    "mikrofon": "ms-settings:privacy-microphone", "kamera": "ms-settings:privacy-webcam",
+    "odak": "ms-settings:quiethours", "rahatsız etmeyin": "ms-settings:quiethours", "yazıcı": "ms-settings:printers",
+}
+
+
+def open_shell(target: str) -> bool:
+    try:
+        os.startfile(target)  # noqa: S606 (sabit listeden)
+        return True
+    except OSError as e:
+        log.warning("%s açılamadı: %s", target, e)
+        return False
+
+
+# --- Steam oyunları --------------------------------------------------------------------------------------
+_NOT_GAMES = ("steamworks common redistributables", "proton", "steam linux runtime")
+_games_cache: dict = {"at": 0.0, "games": {}}
+
+
+def steam_games() -> dict[str, tuple[str, str]]:
+    """{normalize ad: (görünen ad, appid)} — Steam kitaplık klasörlerindeki appmanifest dosyalarından."""
+    from jarvis.agent.apps import norm
+
+    if time.monotonic() - _games_cache["at"] < 600 and _games_cache["games"]:
+        return _games_cache["games"]
+    roots = []
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
+            roots.append(Path(winreg.QueryValueEx(k, "SteamPath")[0]))
+    except OSError:
+        pass
+    roots.append(Path(r"C:\Program Files (x86)\Steam"))
+    libs: list[Path] = []
+    for r in roots:
+        vdf = r / "steamapps" / "libraryfolders.vdf"
+        if vdf.exists():
+            libs += [Path(p.replace("\\\\", "\\")) for p in re.findall(r'"path"\s+"([^"]+)"', vdf.read_text("utf-8", "replace"))]
+        libs.append(r)
+    games: dict[str, tuple[str, str]] = {}
+    for lib in dict.fromkeys(libs):
+        for m in (lib / "steamapps").glob("appmanifest_*.acf"):
+            txt = m.read_text("utf-8", "replace")
+            name = re.search(r'"name"\s+"([^"]+)"', txt)
+            appid = re.search(r'"appid"\s+"(\d+)"', txt)
+            if name and appid and not name.group(1).lower().startswith(_NOT_GAMES):
+                games[norm(name.group(1))] = (name.group(1), appid.group(1))
+    _games_cache.update(at=time.monotonic(), games=games)
+    return games
+
+
+def find_game(spoken: str) -> tuple[str, str] | None:
+    from jarvis.agent.apps import _candidates
+
+    games = steam_games()
+    for c in _candidates(spoken):
+        c = re.sub(r"\s*oyun(u|unu)?$", "", c).strip()
+        if not c:
+            continue
+        if c in games:
+            return games[c]
+        hits = [g for n, g in games.items() if n.startswith(c + " ") or re.search(rf"\b{re.escape(c)}\b", n)]
+        if len(hits) == 1 and len(c) >= 3:
+            return hits[0]
+    return None
+
+
+def launch_game(appid: str) -> bool:
+    return open_shell(f"steam://rungameid/{appid}")
+
+
+# --- Sistem sesi -----------------------------------------------------------------------------------------
+def system_volume(percent: int | None = None, delta: int = 0, mute: bool = False) -> None:
+    """Medya tuşlarıyla (her basış 2 birim). percent: önce sıfıra indir, sonra yükselt."""
+    from jarvis.modules import pc
+
+    if mute:
+        pc.media_key("mute")
+    elif percent is not None:
+        pc.media_key("volume_down", 50)
+        if percent > 0:
+            pc.media_key("volume_up", max(1, round(percent / 2)))
+    elif delta:
+        pc.media_key("volume_up" if delta > 0 else "volume_down", max(1, abs(delta) // 2))
+
+
+# --- Işık ------------------------------------------------------------------------------------------------
+def light(percent: int | None = None, delta: int = 0) -> tuple[bool, int | None]:
+    """(başarılı, yeni seviye). percent=None ve delta≠0: mevcut seviyeye göre."""
+    from jarvis.modules import smartthings
+
+    if percent is None:
+        cur = smartthings.level()
+        if cur is None:
+            return False, None
+        percent = cur + delta
+    percent = max(0, min(100, percent))
+    return smartthings.set_level(percent), percent
+
+
+# --- Ekran görüntüsü / masaüstü --------------------------------------------------------------------------
+def screenshot() -> Path | None:
+    """Öndeki pencerenin monitörünün tam çözünürlüklü görüntüsü → Resimler\\Ekran Görüntüleri\\Jarvis-*.png."""
+    from jarvis.agent import winio
+
+    try:
+        winio.dpi_aware()
+        rect = winio.active_monitor()
+        png = winio.png(winio.capture(rect, max_w=rect[2]))
+    except OSError as e:
+        log.warning("Ekran görüntüsü alınamadı: %s", e)
+        return None
+    pics = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Pictures"
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+            pics = Path(os.path.expandvars(winreg.QueryValueEx(k, "My Pictures")[0]))
+    except OSError:
+        pass
+    out = pics / "Screenshots" / f"Jarvis-{datetime.now():%Y%m%d-%H%M%S}.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(png)
+    return out
+
+
+def show_desktop() -> None:
+    from jarvis.agent import winio
+
+    winio.press("win+d")
+
+
+# --- Zamanlayıcı / hatırlatma ----------------------------------------------------------------------------
+_timers: list[dict] = []  # {"at": datetime, "text": str, "timer": threading.Timer}; servis kapanınca kaybolur
+
+
+def _fire(item: dict) -> None:
+    if item in _timers:
+        _timers.remove(item)
+    text = item["text"]
+    try:
+        from jarvis.modules import watch
+
+        if watch.session_unlocked():
+            watch.speak_on_pc(text)
+    except Exception:  # noqa: BLE001
+        log.exception("Hatırlatma PC'de okunamadı")
+    try:
+        from jarvis.notify import fcm
+
+        fcm.send("Jarvis hatırlatıyor", text, "sistem")
+    except Exception as e:  # noqa: BLE001
+        log.info("Hatırlatma telefona gitmedi: %s", e)
+
+
+def add_timer(seconds: int, text: str) -> datetime:
+    at = datetime.now() + timedelta(seconds=seconds)
+    item = {"at": at, "text": text}
+    t = threading.Timer(seconds, _fire, args=(item,))
+    t.daemon = True
+    item["timer"] = t
+    _timers.append(item)
+    t.start()
+    return at
+
+
+def cancel_timers() -> int:
+    n = len(_timers)
+    for item in list(_timers):
+        item["timer"].cancel()
+    _timers.clear()
+    return n
+
+
+def timers() -> list[dict]:
+    return sorted(_timers, key=lambda i: i["at"])
+
+
+# --- Hava durumu (Open-Meteo: ücretsiz, anahtarsız) ------------------------------------------------------
+_WMO = {0: "açık", 1: "çoğunlukla açık", 2: "parçalı bulutlu", 3: "kapalı", 45: "sisli", 48: "sisli",
+        51: "hafif çiseleyen", 53: "çiseleyen", 55: "yoğun çiseleyen", 61: "hafif yağmurlu", 63: "yağmurlu",
+        65: "sağanak yağmurlu", 66: "dondurucu yağmurlu", 67: "dondurucu yağmurlu", 71: "hafif karlı", 73: "karlı",
+        75: "yoğun karlı", 77: "kar taneli", 80: "hafif sağanaklı", 81: "sağanaklı", 82: "şiddetli sağanaklı",
+        85: "kar sağanaklı", 86: "yoğun kar sağanaklı", 95: "gök gürültülü", 96: "dolu ihtimalli fırtınalı",
+        99: "dolu ihtimalli fırtınalı"}
+
+
+def weather(day: int = 0) -> str:
+    """day: 0 bugün, 1 yarın. Konum config `[pc] weather_*` (varsayılan İzmir)."""
+    from jarvis.config import load_config
+
+    c = load_config().pc
+    q = urllib.parse.urlencode({
+        "latitude": c.weather_lat, "longitude": c.weather_lon, "timezone": "Europe/Istanbul", "forecast_days": 2,
+        "current": "temperature_2m,weather_code", "daily": "weather_code,temperature_2m_max,temperature_2m_min,"
+                                                            "precipitation_probability_max"})
+    with urllib.request.urlopen("https://api.open-meteo.com/v1/forecast?" + q, timeout=10) as r:  # noqa: S310
+        d = json.load(r)
+    daily = d["daily"]
+    desc = _WMO.get(daily["weather_code"][day], "")
+    hi, lo = round(daily["temperature_2m_max"][day]), round(daily["temperature_2m_min"][day])
+    rain = daily.get("precipitation_probability_max", [None, None])[day]
+    rain_s = f", yağış ihtimali yüzde {rain}" if rain is not None and rain >= 20 else ""
+    if day == 0:
+        now = round(d["current"]["temperature_2m"])
+        return f"{c.weather_city}'de şu an {now} derece, bugün {desc}; en yüksek {hi}, en düşük {lo}{rain_s}."
+    return f"Yarın {c.weather_city}'de {desc}; en yüksek {hi}, en düşük {lo} derece{rain_s}."

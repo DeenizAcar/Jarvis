@@ -32,13 +32,39 @@ Her zaman Türkçe konuş. Kısa ve net ol.
 Cevabını iki alanda ver:
 - speak: sesli okunacak kısa özet. En fazla 2-3 cümle. Markdown, madde işareti, emoji, link yok.
 - display: telefonda ekranda gösterilecek metin. Gerekirse daha ayrıntılı olabilir, sade markdown kullanabilirsin.
-Bilmediğin bir şeyi uydurma; emin değilsen söyle."""
+Bilmediğin bir şeyi uydurma; emin değilsen söyle.
+
+ÖNCE şuna bak: Jarvis'in kendi komutları var (aşağıda). İstek bunlardan birinin farklı söylenişiyse cevabı
+kendin yazma, `run` alanına o kalıba uyan TEK komutu yaz; Jarvis yapar ve kendi cevabını okur (speak/display'e
+kısa bir "Tamam" yazman yeter). Hava, ışık, ses, ödev, takvim gibi konularda "erişimim yok" DEME; komutu kullan.
+Örnekler: "odayı biraz karart" → run "ışığı yüzde 30 yap"; "yarın dışarıda üşür müyüm" → run "yarın hava nasıl";
+"şu Balatro'yu açıver" → run "balatro oyna"; "biraz müzik koy" → run "müzik aç"; "on dakikaya çayı unutmayayım"
+→ run "10 dakika sonra çayı hatırlat". Komutlar:
+- ışığı aç | ışığı kapat | ışığı yüzde N yap | ışığı kıs | ışığı artır
+- sesi aç | sesi kıs | bilgisayarın sesini yüzde N yap | sesi kapat | sessize al
+- <uygulama> aç | <uygulama> kapat (Başlat menüsündeki uygulamalar: chrome, not defteri, discord, steam…)
+- <site> aç (gmail, whatsapp, instagram, learn, obs, github, chatgpt, drive, netflix…) | <alanadı.com> aç
+- <oyun> oyna (Steam oyunları) | hangi oyunlarım var
+- youtube <arama> | googleda <arama> ara
+- <liste> listemi çal | <şarkı ya da sanatçı> çal | müziği durdur | sonraki şarkı | ne çalıyor
+- indirilenler aç | masaüstü aç | belgeler aç | bluetooth ayarlarını aç | ayarları aç
+- ekran görüntüsü al | masaüstünü göster
+- N dakika sonra <şey> hatırlat | saat HH MM de <şey> hatırlat | zamanlayıcı iptal et
+- hava nasıl | yarın hava nasıl | ödevlerim ne durumda | notlarım | devamsızlığım | bugün ne var | günaydın
+- oyun modu | iyi geceler | bilgisayarı kilitle | bilgisayarı uyut
+Bu kalıplarla olmayan ama bilgisayarın ekranında yapılabilecek bir iş istediyse (bir sitede gezinme, arama
+yapıp sonuç açma, form doldurma, dosya taşıma…) `computer_task` alanına görevi açık bir Türkçe cümleyle yaz;
+Jarvis'in bilgisayar ajanı ekranı görerek yapar. Bu durumlarda "aracım yok" ya da "yapamam" DEME.
+Yalnız bilgi/sohbet sorularında ve fiziksel dünyada olan işlerde (kapı, perde) iki alanı da boş bırak.
+Para gönderme, satın alma, şifre girme gibi işleri computer_task'a yazma."""
 
 RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
         "speak": {"type": "string"},
         "display": {"type": "string"},
+        "run": {"type": "string"},
+        "computer_task": {"type": "string"},
     },
     "required": ["speak", "display"],
     "additionalProperties": False,
@@ -74,6 +100,8 @@ class BrainReply:
     duration_ms: int = 0
     model: str | None = None
     usage: dict | None = None
+    run: str | None = None            # Claude'un Jarvis komutuna çevirdiği istek ("ışığı yüzde 30 yap")
+    computer_task: str | None = None  # bilgisayar ajanına verilecek görev
 
 
 class ClaudeNotFound(RuntimeError):
@@ -182,8 +210,10 @@ class ClaudeBridge:
             return self._error(str(data.get("result", "")) + " " + stderr, sid, elapsed,
                                status=data.get("api_error_status"))
 
-        speak, display = _extract(data)
+        speak, display, run, task = _extract(data)
         return BrainReply(
+            run=run,
+            computer_task=task,
             ok=True,
             speak=speak,
             display=display,
@@ -216,8 +246,8 @@ def _main_model(model_usage: dict) -> str | None:
     return max(model_usage.items(), key=lambda kv: (kv[1] or {}).get("outputTokens", 0))[0]
 
 
-def _extract(data: dict) -> tuple[str, str]:
-    """speak/display alanlarını çıkarır. Şema çıktısı yoksa düz metne düşer."""
+def _extract(data: dict) -> tuple[str, str, str | None, str | None]:
+    """(speak, display, run, computer_task). Şema çıktısı yoksa düz metne düşer."""
     structured = data.get("structured_output")
     if not isinstance(structured, dict):
         try:
@@ -226,6 +256,8 @@ def _extract(data: dict) -> tuple[str, str]:
             structured = None
     if isinstance(structured, dict) and structured.get("speak"):
         speak = str(structured["speak"]).strip()
-        return speak, str(structured.get("display") or speak).strip()
+        run = str(structured.get("run") or "").strip() or None
+        task = str(structured.get("computer_task") or "").strip() or None
+        return speak, str(structured.get("display") or speak).strip(), run, task
     text = str(data.get("result") or "").strip()
-    return text, text
+    return text, text, None, None

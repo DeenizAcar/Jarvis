@@ -123,6 +123,10 @@ class PcConfig:
     confirm: list = field(default_factory=lambda: ["kapat", "yeniden_baslat"])
     # Control Center profili tepsi menüsünden değiştirilsin mi (modların "profile" adımı)
     control_center: bool = True
+    # Hava durumu konumu (Open-Meteo, ücretsiz/anahtarsız; sadece koordinat gider)
+    weather_city: str = "İzmir"
+    weather_lat: float = 38.42
+    weather_lon: float = 27.14
 
 
 @dataclass

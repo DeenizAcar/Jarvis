@@ -140,6 +140,9 @@ Kuru çalıştırma (ağ yok) Mutfak 4 için doğru: başlık 94/100, açıklama
 - [ ] **Sürekli dinleme (HUD açıkken):** "Jarvis, saat kaç" → cevap; "Jarvis'e sordum…" gibi bahsetme ve sıradan
       konuşma → cevap YOK; Jarvis cevap verdikten sonra 8 sn içinde isimsiz soru → cevap; M tuşu kapatıp açar;
       görev sürerken "Jarvis dur" → ajan durur; müzik/TV açıkken boşuna cevap veriyor mu.
+- [ ] **Günlük komutlar (sesle):** "Jarvis ışığı kapat / aç / yüzde 30 yap", "sesi biraz kıs", "Gmail'i aç",
+      "learne gir", "Silksong'u aç", "İndirilenleri aç", "bluetooth ayarlarını aç", "ekran görüntüsü al",
+      "1 dakika sonra beni uyar", "hava nasıl"; farklı söyleyiş ("odayı biraz karart") Claude üzerinden de yapılmalı.
 - [ ] Learn: yeni ödev gelince bildirim ≤15 dk içinde geliyor mu (16 Ara'dan beri 15 dk'da bir kontrol).
 
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
