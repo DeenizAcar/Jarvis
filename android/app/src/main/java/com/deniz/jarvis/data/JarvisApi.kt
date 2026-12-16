@@ -60,6 +60,12 @@ data class PublishCancelRequest(@SerialName("publish_id") val publishId: String?
 data class PublishCancelResponse(val cancelled: Boolean, val message: String)
 
 @Serializable
+data class AgentConfirmRequest(@SerialName("confirm_id") val confirmId: String? = null, val answer: Boolean)
+
+@Serializable
+data class AgentConfirmResponse(val message: String)
+
+@Serializable
 data class ApkInfo(
     @SerialName("version_code") val versionCode: Int,
     @SerialName("version_name") val versionName: String,
@@ -257,6 +263,12 @@ class JarvisApi(private val settings: Settings) {
         "/api/publish/cancel",
         json.encodeToString(PublishCancelRequest.serializer(), PublishCancelRequest(id)),
         PublishCancelResponse.serializer(),
+    )
+
+    suspend fun agentConfirm(id: String?, answer: Boolean): AgentConfirmResponse = call(
+        "/api/agent/confirm",
+        json.encodeToString(AgentConfirmRequest.serializer(), AgentConfirmRequest(id, answer)),
+        AgentConfirmResponse.serializer(),
     )
 
     private suspend fun <T> call(

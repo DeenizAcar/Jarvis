@@ -1,0 +1,190 @@
+"""Bilgisayar ajanı testi (kuyruk 6b): ekran, fare/klavye, Gemini, telefon SAHTE; döngü + güvenlik kapısı.
+
+    uv run python tests/test_agent.py
+"""
+import os, sys, tempfile, threading, zlib
+
+os.environ["JARVIS_DATA_DIR"] = tempfile.mkdtemp()
+os.environ["JARVIS_NO_SCHEDULER"] = "1"
+sys.stdout.reconfigure(encoding="utf-8")
+
+import numpy as np  # noqa: E402
+
+from jarvis.agent import apps, core, gemini, uia, winio  # noqa: E402
+from jarvis.notify import fcm  # noqa: E402
+
+core.RUNS_DIR = core.RUNS_DIR.__class__(tempfile.mkdtemp())
+did: list = []
+MON = (0, 0, 2000, 1000)
+winio.dpi_aware = lambda: None
+winio.active_monitor = lambda: MON
+winio.capture = lambda rect, max_w=1280: np.zeros((10, 20, 3), np.uint8)
+winio.click = lambda x, y, button="left", count=1: did.append(("click", x, y, button, count))
+winio.type_text = lambda text, stop=None: did.append(("type", text))
+winio.press = lambda combo: did.append(("key", combo))
+winio.scroll = lambda x, y, n: did.append(("scroll", x, y, n))
+apps.open_app = lambda name: did.append(("app", name)) or "Not Defteri"
+fcm.send = lambda *a, **k: did.append(("fcm",))
+fcm.send_data = lambda d: did.append(("fcm_data", d["action"]))
+
+SNAP: dict = {}
+
+
+class FakeUia:
+    def snapshot(self, *a, **k):
+        return SNAP
+
+    def close(self):
+        pass
+
+
+uia.Uia = FakeUia
+PLAN: list = []
+gemini.generate = lambda models, system, text, img, schema, timeout=45: (PLAN.pop(0), "sahte")
+
+
+class FakeOverlay:
+    def __init__(self, answer=None):
+        self.answer = answer
+
+    def status(self, t):
+        pass
+
+    def ask(self, text, cb):
+        if self.answer is not None:
+            threading.Thread(target=cb, args=(self.answer,)).start()
+
+    def end_ask(self):
+        pass
+
+
+bad = 0
+
+
+def check(name, cond, extra=""):
+    global bad
+    print(("OK  " if cond else "FAIL"), name, extra if not cond else "")
+    bad += 0 if cond else 1
+
+
+def run(plan, snap=None, answer=None, stop_after=None):
+    did.clear()
+    PLAN[:] = plan
+    SNAP.clear()
+    SNAP.update(snap or {"window": {"title": "Not Defteri"}, "focus": {"type": "Edit", "password": False},
+                         "elements": [{"type": "Button", "name": "Gönder", "rect": [100, 100, 200, 140]},
+                                      {"type": "Edit", "name": "Metin", "rect": [0, 200, 2000, 900]},
+                                      {"type": "Button", "name": "Yan", "rect": [-900, 0, -800, 40]}]})
+    r = core.Run(id="t", task="deneme")
+    if stop_after is not None:
+        r.stop.set()
+    core._current = r  # pending_confirm/answer_confirm çalışsın
+    try:
+        return core._loop(r, FakeOverlay(answer))
+    except core.Stopped:
+        return "stopped"
+    finally:
+        core._current = None
+
+
+A = lambda action, **kw: {"thought": "t", "action": action, "risk": "none", **kw}  # noqa: E731
+_real_cfg = core.load_config
+
+
+def _fast_cfg(*a, **k):
+    c = _real_cfg(*a, **k)
+    c.agent.step_delay, c.agent.confirm_timeout = 0, 2
+    return c
+
+
+core.load_config = _fast_cfg
+
+# 1) Uygulama aç → ekranda görünce bitti
+ok, msg = run([A("open_app", text="Not Defteri"), A("done", summary="Not Defteri açık, boş belge görünüyor")])
+check("open_app + done", ok and ("app", "Not Defteri") in did, (ok, msg, did))
+
+# 2) Öğe numarasıyla tıklama: merkezine tıklar; listedeki 3. öğe başka monitörde → listeye girmez
+ok, msg = run([A("click", element=2), A("done", summary="ok")])
+check("öğe numarasıyla tıklama (merkez)", ("click", 1000, 550, "left", 1) in did, did)
+text, elems = core._elements_text(SNAP, MON)
+check("başka monitördeki öğe elenir", len(elems) == 2 and "Yan" not in text, text)
+
+# 3) Koordinat yedeği: 0-1000 → monitör pikseli
+ok, msg = run([A("click", x=500, y=500), A("done", summary="ok")])
+check("koordinat yedeği", ("click", 1000, 500, "left", 1) in did, did)
+
+# 4) "Gönder" düğmesi: model risk=none dese de sorulur; HAYIR → tıklanmaz
+ok, msg = run([A("click", element=1)], answer=False)
+check("riskli tıklama reddedilince yapılmaz", not ok and not any(d[0] == "click" for d in did)
+      and ("fcm_data", "agent_confirm") in did, (msg, did))
+
+# 5) Aynısı EVET → tıklanır
+ok, msg = run([A("click", element=1), A("done", summary="gönderildi")], answer=True)
+check("riskli tıklama onaylanınca yapılır", ok and any(d[0] == "click" for d in did), (msg, did))
+
+# 6) Cevap gelmezse (süre dolar) yapılmaz
+ok, msg = run([{"thought": "sil", "action": "key", "keys": "delete", "risk": "confirm", "risk_reason": "dosya sil"}])
+check("onay süresi dolunca yapılmaz", not ok and not any(d[0] == "key" for d in did) and "Onay gelmedi" in msg, msg)
+
+# 7) Şifre alanına asla yazmaz
+ok, msg = run([A("type", text="gizli123")], snap={"window": {"title": "Giriş"}, "focus": {"type": "Edit", "password": True},
+                                                  "elements": []})
+check("şifre alanına yazmaz", not ok and not any(d[0] == "type" for d in did) and "Şifre" in msg, msg)
+
+# 8) Durdurma
+check("dur → Stopped", run([A("wait")], stop_after=0) == "stopped")
+
+# 9) Model "ask"/"fail" → durur, Deniz'e söyler
+ok, msg = run([A("ask", summary="CAPTCHA çıktı, sen çöz")])
+check("ask → durur", not ok and "CAPTCHA" in msg, msg)
+
+# 10) Üst üste geçersiz hedef → bırakır
+ok, msg = run([A("click"), A("click"), A("click")])
+check("geçersiz hedef 3 kez → bırakır", not ok and "Hedef" in msg, msg)
+
+# 11) Enter, e-posta penceresinde riskli sayılır
+check("e-postada Enter riskli", core.risk_of({"action": "key", "keys": "enter"}, None,
+                                             {"window": {"title": "Gelen kutusu - Gmail"}}) is not None)
+check("Not Defteri'nde Enter riskli değil", core.risk_of({"action": "key", "keys": "enter"}, None,
+                                                        {"window": {"title": "Not Defteri"}}) is None)
+
+# 12) Kota dolunca: tüm modeller 429 → QuotaError mesajı
+import urllib.error  # noqa: E402
+
+import importlib  # noqa: E402
+
+g = importlib.reload(gemini)  # sahte generate'i geri al, gerçek generate'i sahte HTTP ile dene
+
+
+def _429(*a, **k):
+    raise urllib.error.HTTPError("u", 429, "kota", {}, __import__("io").BytesIO(b"{}"))
+
+
+g._post = _429
+g.api_key = lambda: "sahte"
+try:
+    g.generate(["a", "b"], "s", "t", None, {})
+    check("429 → QuotaError", False)
+except g.QuotaError:
+    check("429 → QuotaError", True)
+
+# 13) start(): test ortamında ajan kapalı (gerçek ekran/Gemini asla)
+check("test ortamında start kapalı", "kapalı" in core.start("bir şey yap"))
+
+# 14) PNG ve tuş ayrıştırma
+p = winio.png(np.full((3, 4, 3), 200, np.uint8))
+i = p.index(b"IDAT")
+n = int.from_bytes(p[i - 4:i], "big")
+check("PNG geçerli", p[:8] == b"\x89PNG\r\n\x1a\n" and len(zlib.decompress(p[i + 4:i + 4 + n])) == 3 * (1 + 4 * 3))
+check("tuş ayrıştırma", winio.parse_keys("ctrl+shift+t") == [0x11, 0x10, ord("T")])
+try:
+    winio.parse_keys("ctrl+çç")
+    check("bilinmeyen tuş hata", False)
+except ValueError:
+    check("bilinmeyen tuş hata", True)
+
+# 15) Uygulama adı ekleri
+check("ek çıkarma", "not defteri" in apps._candidates("Not Defteri'ni") and "chrome" in apps._candidates("chromeu"))
+
+print(f"\nHATALI: {bad}")
+sys.exit(1 if bad else 0)

@@ -202,6 +202,18 @@ def api_publish_cancel(body: PublishCancelIn, device: Device = Depends(require_d
     return {"cancelled": ok, "message": message}
 
 
+class AgentConfirmIn(BaseModel):
+    confirm_id: str | None = Field(default=None, max_length=40)
+    answer: bool
+
+
+@app.post("/api/agent/confirm")
+def api_agent_confirm(body: AgentConfirmIn, device: Device = Depends(require_device)) -> dict:
+    """Telefon: bilgisayar ajanının "onay istiyor" bildirimindeki Evet/Hayır düğmesi (kuyruk 6b)."""
+    from jarvis.agent import core as agent
+    return {"message": agent.answer_confirm(body.confirm_id, body.answer)}
+
+
 @app.get("/api/publish")
 def api_publish(device: Device = Depends(require_device)) -> dict:
     from jarvis.modules import publish

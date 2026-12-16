@@ -354,14 +354,25 @@ def _pc_guc(t: str) -> RouterReply:
 
 
 def _onay(_: str) -> RouterReply | None:
+    from jarvis.agent import core as agent
     from jarvis.modules import pc
+
+    if agent.pending_confirm():  # bilgisayar ajanı riskli adım için onay bekliyor
+        return _say("ajan", agent.answer_confirm(None, True))
 
     action = pc.take_pending()
     return _do_power(action) if action else None  # bekleyen iş yoksa "evet" Claude'a gider
 
 
 def _iptal(_: str) -> RouterReply | None:
+    from jarvis.agent import core as agent
     from jarvis.modules import pc
+
+    if agent.pending_confirm():
+        return _say("ajan", agent.answer_confirm(None, False))
+    if agent.running():
+        agent.stop()
+        return _say("ajan", "Görevi durdurdum.")
 
     if pc.take_pending():
         return _say("pc_guc", "Tamam, vazgeçtim.")
@@ -671,6 +682,59 @@ def _mod(t: str) -> RouterReply | None:
 # (isim, kalıp, işleyici). Sıra önemli: ilk eşleşen kazanır. Kalıplar normalize edilmiş
 # metne uygulanır (küçük harf, kesme işareti ve noktalama yok). İşleyici None dönerse
 # sıradaki kalıplara (en sonda Claude'a) geçilir.
+# --- Bilgisayar ajanı (kuyruk 6b) ---
+_original = {"text": ""}  # route() doldurur: ajana noktalama/URL bozulmadan gitsin
+_AJAN = re.compile(r"^(bilgisayarda|ekranda|pcde|pc de) (?P<task>.{6,})$"
+                   r"|^(?P<app>.{2,40}?) (aç|başlat) (ve )?(?P<rest>.{4,})$")
+_APP_AC = re.compile(r"^(?P<app>.{2,40}?) (aç|başlat|çalıştır)$")
+_APP_KAPAT = re.compile(r"^(?P<app>.{2,40}?) kapat$")
+
+
+def _ajan(t: str) -> RouterReply | None:
+    from jarvis.agent import core as agent
+
+    m = _AJAN.match(t)
+    if m.group("app"):
+        from jarvis.agent import apps
+
+        # "X aç ve Y" ancak X gerçekten bir uygulama ya da site ise (yanlış eşleşmeyi Claude'a bırak)
+        if not apps.resolve(m.group("app")) and not re.search(r"\b(com|net|org|tr|io)\b", t):
+            return None
+    task = _original["text"] or t
+    return _say("ajan", agent.start(task))
+
+
+def _ajan_dur(_: str) -> RouterReply | None:
+    from jarvis.agent import core as agent
+
+    return _say("ajan", "Durdum.") if agent.stop() else None
+
+
+def _ajan_durum(_: str) -> RouterReply:
+    from jarvis.agent import core as agent
+
+    r = agent.last()
+    if not r:
+        return _say("ajan", "Bilgisayarda bir görev yapmadım.")
+    if r.status == "çalışıyor":
+        return _say("ajan", f"\"{r.task}\" üzerindeyim, {r.step}. adımdayım.")
+    return _say("ajan", f"Son görev: \"{r.task}\". {r.result}")
+
+
+def _app_ac(t: str) -> RouterReply | None:
+    from jarvis.agent import apps
+
+    name = apps.open_app(_APP_AC.match(t).group("app"))
+    return _say("uygulama", f"Açtım: {name}.") if name else None
+
+
+def _app_kapat(t: str) -> RouterReply | None:
+    from jarvis.agent import apps
+
+    r = apps.close_app(_APP_KAPAT.match(t).group("app"))
+    return _say("uygulama", f"Kapattım: {r[0]}.") if r else None
+
+
 INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("yeni_konu", re.compile(r"^(yeni (konu|sohbet)|konuyu değiştir(elim)?|baştan başla(yalım)?)$"), _reset),
     ("saat", re.compile(r"^(saat kaç|saat ne|saati söyle)( oldu)?$"), _time),
@@ -716,10 +780,17 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("oylar", _OYLAR, _oylar),
     ("youtube", _YOUTUBE, _youtube),
     *[(f"muzik_{k}", p, _music(k)) for k, p in _MUSIC.items()],
+    ("ajan_dur", re.compile(r"^(dur|durdur|dur dur|yeter|bırak|görevi (durdur|bırak|iptal et))$"), _ajan_dur),
+    ("ajan_durum", re.compile(r"^(görev|ajan|bilgisayar görevi) (ne durumda|durumu|bitti mi)$|^ne yapıyorsun$"),
+     _ajan_durum),
+    ("ajan", _AJAN, _ajan),
+    ("uygulama_ac", _APP_AC, _app_ac),
+    ("uygulama_kapat", _APP_KAPAT, _app_kapat),
 ]
 
 
 def route(text: str) -> RouterReply | None:
+    _original["text"] = re.sub(r"^\s*(hey )?jarvis[,:]?\s*", "", text, flags=re.I).strip()
     t = normalize(text)
     # Hitap kelimesi komutun parçası değil: "jarvis saat kaç", "orada mısın jarvis"
     t = re.sub(r"^(hey )?jarvis\s*|\s*jarvis$", "", t).strip()

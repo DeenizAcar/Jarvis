@@ -28,7 +28,7 @@ NEVER_CLOSE = {"explorer.exe", "python.exe", "pythonw.exe", "jarvis-service.exe"
                "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe", "textinputhost.exe"}
 _SUFFIXES = ("nı", "ni", "nu", "nü", "yı", "yi", "yu", "yü", "ı", "i", "u", "ü")  # "-(y/n)ı" belirtme eki
 
-_cache: dict = {"at": 0.0, "apps": {}}
+_cache: dict = {"at": 0.0, "apps": {}, "names": {}}
 
 
 def norm(s: str) -> str:
@@ -53,9 +53,15 @@ def start_apps() -> dict[str, str]:
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         log.warning("Başlat uygulamaları okunamadı: %s", e)
         return _cache["apps"]
-    apps = {norm(r["Name"]): r["AppID"] for r in (rows if isinstance(rows, list) else [rows]) if r.get("Name")}
-    _cache.update(at=time.monotonic(), apps=apps)
+    rows = [r for r in (rows if isinstance(rows, list) else [rows]) if r.get("Name")]
+    apps = {norm(r["Name"]): r["AppID"] for r in rows}
+    _cache.update(at=time.monotonic(), apps=apps, names={norm(r["Name"]): r["Name"] for r in rows})
     return apps
+
+
+def display(n: str) -> str:
+    """Normalize ad → Başlat menüsündeki asıl yazılışı ("not defteri" → "Not Defteri")."""
+    return _cache["names"].get(n, n)
 
 
 def _candidates(spoken: str) -> list[str]:
@@ -98,7 +104,7 @@ def open_app(spoken: str) -> str | None:
         log.warning("%s açılamadı: %s", name, e)
         return None
     log.info("Uygulama açıldı: %s", name)
-    return name
+    return display(name)
 
 
 def _windows() -> list[tuple[int, str, str]]:
@@ -144,6 +150,6 @@ def close_app(spoken: str) -> tuple[str, int] | None:
         return None
     for hwnd in wins:
         ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
-    shown = hit[0] if hit else norm(spoken)
+    shown = display(hit[0]) if hit else norm(spoken)
     log.info("Kapatılan pencere: %d (%s)", len(wins), shown)
     return shown, len(wins)

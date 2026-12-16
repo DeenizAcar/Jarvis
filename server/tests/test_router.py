@@ -31,6 +31,16 @@ spotify.volume = lambda percent=None, delta=0: calls.append(("vol", percent, del
 spotify.shuffle = lambda on: calls.append(("shuffle", on)) or R(True, "kar")
 spotify.now_playing = lambda: calls.append(("now",)) or R(True, "np")
 spotify.transfer = lambda w: calls.append(("transfer", w)) or R(True, "akt")
+# Bilgisayar ajanı (kuyruk 6b): gerçek uygulama açılmaz, ekran Gemini'ye gitmez
+from jarvis.agent import apps, core as agent  # noqa: E402
+_KNOWN = {"not defteri": "not defteri", "chrome": "google chrome", "hesap makinesi": "hesap makinesi"}
+apps.resolve = lambda s: next(((v, "id") for c in apps._candidates(s) if (v := _KNOWN.get(c))), None)
+apps.open_app = lambda s: (r := apps.resolve(s)) and (calls.append(("app", r[0])) or r[0])
+apps.close_app = lambda s: (r := apps.resolve(s)) and (calls.append(("close", r[0])) or (r[0], 1))
+_running = {"on": False}
+agent.start = lambda task: calls.append(("agent", task)) or "Başlıyorum."
+agent.running = lambda: _running["on"]
+agent.stop = lambda: _running["on"] and (calls.append(("agent_stop",)) or True)
 
 CASES = [
     # (metin, beklenen niyet (None = Claude), beklenen çağrı ya da None)
@@ -116,7 +126,20 @@ CASES = [
     ("güzin film modunu aç", "mod", ("mode", "guzin_film")),
     ("güzin acil modu", "guzin_acil", None),
     ("iyi geceler", "iyi_geceler", ("mode", "iyi_geceler")),
+    # bilgisayar ajanı: tek adımlı aç/kapat doğrudan, çok adımlı → ajan (orijinal metin, URL bozulmadan)
+    ("Not Defteri'ni aç", "uygulama", ("app", "not defteri")),
+    ("hesap makinesini başlat", "uygulama", ("app", "hesap makinesi")),
+    ("not defterini kapat", "uygulama", ("close", "not defteri")),
+    ("Chrome'u aç, github.com'a git", "ajan", ("agent", "Chrome'u aç, github.com'a git")),
+    ("Jarvis, bilgisayarda masaüstündeki notlar klasörünü aç", "ajan",
+     ("agent", "bilgisayarda masaüstündeki notlar klasörünü aç")),
+    ("kapıyı aç", None, None),            # uygulama değil → Claude
+    ("pencereyi kapat", None, None),
+    ("ışığı aç ve perdeyi kapat", None, None),  # "X aç ve Y": X uygulama değil → Claude
+    ("dur", None, None),                  # çalışan görev yokken
     # eskiler bozulmadı mı
+    ("bilgisayarı kapat", "pc_guc_onay", None),
+    ("hayır", "pc_guc", None),
     ("saat kaç", "saat", None),
     ("ödevlerimi aç", "odev_ac", None),
     ("selam", "selam", None),

@@ -57,6 +57,12 @@ class MainActivity : ComponentActivity() {
                 vm.cancelPublish(intent.getStringExtra("publish_id"))
                 intent.removeExtra("action") // ekran döndürülünce tekrar iptal etmesin
             }
+            "agent_confirm" -> {
+                val nid = intent.getIntExtra("notif_id", -1)
+                if (nid >= 0) androidx.core.app.NotificationManagerCompat.from(this).cancel(nid)
+                vm.agentConfirm(intent.getStringExtra("confirm_id"), intent.getBooleanExtra("answer", false))
+                intent.removeExtra("action")
+            }
         }
     }
 }

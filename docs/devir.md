@@ -24,7 +24,7 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 - Deniz "devret" / "devir yaz" derse: durumu güncelle, commit + push, "diğer hesapta 'devir' de" diye bitir.
 
 ## Şu anki durum
-_Son güncelleme: 16 Ara 2026 ~18:30, Opus 5.5 (hesap 1)._
+_Son güncelleme: 16 Ara 2026 ~19:20, Opus 5.5 (hesap 1)._
 
 - **Yapılan iş:** kuyruk 6b **bilgisayar ajanı** (kararlar docs/yol-haritasi.md 6b). Deniz PC başında, soru sorulabilir.
 - **Yazıldı (commit'lenmedi olabilir, `git status`'a bak):** `server/jarvis/agent/` → `winio.py` (GDI ekran yakalama +
@@ -36,8 +36,10 @@ _Son güncelleme: 16 Ara 2026 ~18:30, Opus 5.5 (hesap 1)._
 - **Bulgu:** Gemini koordinat konumlaması zayıf (görev çubuğunda Chrome yerine Store'u gösterdi, tüm modeller). Tıklama
   UIA öğe numarasıyla; koordinat yedek. `gemini-3.1-flash-lite` hızlı (~1,5 sn), `3.5-flash` 35 sn, `2.5-flash` yeni
   kullanıcıya kapalı (404).
-- **Sıradaki adım:** yönlendirici (uygulama aç/kapat doğrudan; "bilgisayarda …" ve "X'i aç ve …" → ajan; "dur";
-  evet/hayır → bekleyen onay), `/api/agent/confirm`, Android 0.5.3 (agent_confirm bildirimi Evet/Hayır), testler
-  (`tests/test_agent.py`), servis yeniden başlat, canlı deneme (Not Defteri; Chrome → github.com).
+- **Yapıldı (commit'li):** yönlendirici (`intents.py`: "X'i aç/kapat" doğrudan, "bilgisayarda …" / "X'i aç, Y" → ajan,
+  "dur", evet/hayır/iptal bekleyen ajan onayına), `/api/agent/confirm`, Android 0.5.3 (agent_confirm Evet/Hayır, APK
+  derlendi), `tests/test_agent.py` + test_router satırları (hepsi geçiyor), servis yeniden başlatıldı.
+- **Sıradaki adım:** canlı deneme (yerel token'la `/api/chat`: "Not Defteri'ni aç", "Not Defteri'ni kapat",
+  "Chrome'u aç, github.com'a git"), sorunları düzelt; sonra CLAUDE.md'ye "Bilgisayar ajanı" bölümü + test-listesi.
 - **Bekleyen onay:** yok.
 - **Dikkat:** canlı denemede fare/klavye gerçekten hareket eder; Deniz'e haber vererek yap.

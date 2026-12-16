@@ -50,7 +50,8 @@ object Notifications {
         val notifId = (System.currentTimeMillis() % 100_000).toInt()
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         // "publish_cancel" (V5): bildirime dokunmak sadece uygulamayı açar; iptal yalnız "İptal" düğmesiyle
-        if (action != null && action != "publish_cancel") intent.putExtra("action", action) // ör. "obs_login"
+        // "agent_confirm" (bilgisayar ajanı): cevap yalnız Evet/Hayır düğmesiyle; dokunmak sadece uygulamayı açar
+        if (action != null && action != "publish_cancel" && action != "agent_confirm") intent.putExtra("action", action)
         extras.forEach { (k, v) -> intent.putExtra(k, v) }  // ör. "message_id": sabah özeti
         val open = PendingIntent.getActivity(
             context,
@@ -76,6 +77,22 @@ object Notifications {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             builder.addAction(0, "İptal", pi)
+        }
+        if (action == "agent_confirm") {
+            for ((label, yes) in listOf("Evet, yap" to true, "Hayır" to false)) {
+                val answer = Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra("action", "agent_confirm")
+                    .putExtra("confirm_id", extras["confirm_id"])
+                    .putExtra("answer", yes)
+                    .putExtra("notif_id", notifId)
+                val pi = PendingIntent.getActivity(
+                    context, notifId + if (yes) 2 else 3, answer,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                builder.addAction(0, label, pi)
+            }
+            builder.setPriority(NotificationCompat.PRIORITY_HIGH)
         }
         NotificationManagerCompat.from(context).notify(notifId, builder.build())
     }

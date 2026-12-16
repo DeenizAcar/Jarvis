@@ -374,6 +374,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Bilgisayar ajanının riskli adım onayı (bildirimdeki Evet/Hayır). */
+    fun agentConfirm(id: String?, answer: Boolean) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            val msg = runCatching { api.agentConfirm(id, answer).message }
+                .getOrElse { "Cevap PC'ye ulaşmadı: ${it.message}. \"Evet\" ya da \"hayır\" demeyi dene." }
+            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     fun requestObsLogin() {
         requestedTab = 1
         openObsLogin()
