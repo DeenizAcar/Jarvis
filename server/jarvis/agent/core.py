@@ -266,8 +266,22 @@ def _point(act: dict, elems: list[dict], mon) -> tuple[int, int, dict | None] | 
     return None
 
 
-def risk_of(act: dict, target: dict | None, snap: dict) -> str | None:
-    """Sorulması gereken bir adımsa nedeni, değilse None."""
+# İkinci denetim (Skydive raporu C4): yazılacak metindeki adres/e-posta/uzun numara görevde (ya da Deniz'in
+# eklediklerinde) geçmiyorsa ekrandaki bir yazıdan (enjeksiyon) gelmiş olabilir → sorulur.
+_FOREIGN = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|https?://\S+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/\S*)?|\+?\d[\d \-]{5,}\d", re.I)
+
+
+def _foreign_token(text: str, task: str) -> str | None:
+    have = re.sub(r"[\s\-]", "", task.lower())
+    for m in _FOREIGN.finditer(text or ""):
+        tok = m.group(0)
+        if re.sub(r"[\s\-]", "", tok.lower()).rstrip("/") not in have:
+            return tok
+    return None
+
+
+def risk_of(act: dict, target: dict | None, snap: dict, task: str | None = None) -> str | None:
+    """Sorulması gereken bir adımsa nedeni, değilse None. task: Deniz'in görevi + eklediği notlar (C4 denetimi)."""
     a = act.get("action")
     if act.get("risk") == "confirm":
         return act.get("risk_reason") or act.get("thought") or "riskli adım"
@@ -280,6 +294,10 @@ def risk_of(act: dict, target: dict | None, snap: dict) -> str | None:
     title = ((snap.get("window") or {}).get("title") or "") + " " + ((snap.get("window") or {}).get("process") or "")
     if a == "key" and keys in ("enter", "return") and MESSAGING.search(title):
         return "mesaj/e-posta penceresinde Enter (gönderebilir)"
+    if a == "type" and task is not None:
+        tok = _foreign_token(act.get("text") or "", task)
+        if tok:
+            return f"görevde geçmeyen \"{tok[:40]}\" yazmak (ekrandaki bir yazıdan gelmiş olabilir)"
     if a == "type" and re.search(r"[\r\n]", act.get("text") or ""):
         # type_text satır sonunda Enter'a basar: sohbet/e-postada onaysız gönderim olurdu
         return "satır sonu içeren metin yazmak (Enter'a basar, gönderebilir)"
@@ -405,7 +423,8 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
                 target = pt[2]
             if a == "type" and focus.get("password"):
                 return False, "Şifre alanına yazmam; giriş bilgisini sen gir, sonra tekrar söyle."
-            reason = risk_of(act, target, snap)
+            reason = risk_of(act, target, snap,
+                             run.task + " " + " ".join(h for h in run.history if h.startswith("(Deniz ekledi")))
             if reason:
                 if not _confirm(run, overlay, reason, cfg.confirm_timeout):
                     if run.stop.is_set():

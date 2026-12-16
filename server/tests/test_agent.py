@@ -255,6 +255,14 @@ core._current = None
 idle = intents.route("hayır yeni sekmede aç")
 check("görev yokken göreve eklenmez", idle is None or idle.speak != "Tamam, göreve ekledim.", idle)
 
+# C4: görevde geçmeyen e-posta/adres/numara yazmak sorulur (ekrandaki yazıdan enjeksiyon)
+T = lambda text: {"action": "type", "text": text, "risk": "none"}  # noqa: E731
+check("görevde olmayan e-posta sorulur", core.risk_of(T("saldirgan@kotu.com"), None, {}, "kedi videosu ara"))
+check("görevde olan e-posta sorulmaz", core.risk_of(T("ali@okul.edu"), None, {}, "ali@okul.edu adresine yaz") is None)
+check("görevde olmayan numara sorulur", core.risk_of(T("TR12 0006 4000 0011 2345 6789"), None, {}, "not al"))
+check("sıradan arama metni sorulmaz", core.risk_of(T("kedi videoları"), None, {}, "youtube'da kedi videosu aç") is None)
+check("görevdeki site adı sorulmaz", core.risk_of(T("github.com"), None, {}, "chrome'da github.com'u aç") is None)
+
 print(f"\nHATALI: {bad}")
 sys.exit(1 if bad else 0)
 
