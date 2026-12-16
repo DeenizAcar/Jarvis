@@ -4,6 +4,13 @@ Plan: [brief.md](brief.md). Kurulum ve doğrulamalar: [docs/kurulum.md](docs/kur
 **Hedef senaryo (1.0/2.0) ve sıralama:** [docs/yol-haritasi.md](docs/yol-haritasi.md): planlamayı buna göre yap.
 Deniz'le **Türkçe** konuş.
 
+## İki hesap arası devir (16 Ara)
+Deniz'in iki Claude hesabı var. **"devir" / "devral" / "devir, devam et"** denirse: [docs/devir.md](docs/devir.md)
+"Devralan oturum" adımlarını uygula (durum notu + git durumu + gerekirse `scripts/son-oturum.py` ile önceki oturumun
+son mesajları) ve kaldığı yerden devam et. Çalışırken o dosyanın **"Şu anki durum"** bölümünü her anlamlı adımda
+güncel tut (limit habersiz biter). Hafızadaki kurallar (gece ışık/ses testi yok; PowerShell aracı da sandbox,
+LOCALAPPDATA/Masaüstü'ne yazma Terminal panelinden) bu dosyada da geçerli sayılır.
+
 ## Model kuralı (14 Kas, Deniz: yanlışlıkla Fable'la çalışıp limiti bitirdi)
 - Her oturumda **hangi modelle çalıştığını bil** (sistem isteminde yazar) ve ilk cevabında bir satırla söyle.
 - **Fable ise:** prompt gelince HİÇBİR araç çağırmadan dur ve sadece sor: "Fable ile çalışıyorum (pahalı,
