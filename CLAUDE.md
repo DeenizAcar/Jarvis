@@ -181,6 +181,8 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   ön ısıtılır (`app._brain_prewarm`). Ölçüm: Sonnet tek seferlik 3,1–5,6 sn → kalıcı 2,0–3,0 sn.
   Test: `tests/test_brain_live.py` (sahte claude: `tests/fake_claude_stream.py`). Görev Yöneticisi'nde başka
   stream-json claude süreçleri de görünür: onlar Claude Code masaüstü oturumları.
+- **Oturum sınırı (16 Ara):** 30 dk sessizlik ya da 20 tur → yeni Claude oturumu (`app._brain_session`, KV
+  `brain_session_meta`); geçmiş büyüyüp yavaşlamasın. Test: `tests/test_brain_session.py`.
 - `claude.exe` doğrudan çağrılır (`.cmd` yok), komut stdin'den gider. `--bare` **kullanılmaz**
   (abonelik girişini okumaz). Yerleşik araçlar kapalı (`--tools ""`), `--strict-mcp-config`.
 - Çalışma klasörü repo **dışında** (`%LOCALAPPDATA%\Jarvis\brain_workspace`): Claude üst

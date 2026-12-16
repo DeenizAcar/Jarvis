@@ -39,7 +39,7 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
      "yarım saat"/"1,5 saat"/"bir buçuk saat"→dakika); hava/ses/müzik/okul/zamanlayıcı kalıpları; ❌'ler: "Spotify'ı aç"
      uygulamayı açsın, "sesi yüzde N" sistem sesi (müzik/spotify denmedikçe), "YouTube'u kapat/durdur/açmasana" ve
      "YouTube'da ne izleyebilirim" arama yapmasın, ", sonra" birleşik komut parçalara bölünsün.
-  4. ⏳ (SIRADAKİ) Orta hatalar: 7 sabah özeti soğuk açılışta, 12 sessize al/çıkar ayrımı, 13 boş Learn sayfası = hata, 16-18 Android
+  4. ✅ 7, 12, 13, 21 (commit'li). ⏳ (SIRADAKİ) 16-18 Android
      (401 eşleşme silme, JSON çökmesi, Tailscale kopuk mesajı; APK derle), 21 Claude oturumu sınırla. Düşükler.
   5. Ajan (skydive A1-A6, B1-B6, C1, C3, C4): adım süre ölçümü, değişim algılama, kısa çıktı, UIA hızlandırma,
      fareyle devretme, görev sırasında sesle düzeltme, öğret/çiz modu, görünür fare, ilerleme anlatımı, geri sayım, eylem dizisi, makrolar.

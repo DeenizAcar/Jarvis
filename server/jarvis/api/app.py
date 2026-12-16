@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import os
 import logging
 import socket
@@ -56,12 +57,41 @@ def _brain_prewarm() -> None:
         logging.getLogger("jarvis.chat").warning("Claude süreci önceden açılamadı: %s", e)
 
 
-def _brain_session() -> str | None:
-    """Sürdürülecek Claude oturumu: talimat (SYSTEM_PROMPT) değiştiyse yok."""
+# Oturum sınırı (16 Ara test raporu, hata 21): --resume hep aynı oturumu sürdürünce geçmiş büyüyor, cevap
+# yavaşlıyor ve kota daha çok gidiyordu. 30 dk sessizlikten ya da 20 turdan sonra yeni oturum.
+BRAIN_IDLE_MIN = 30
+BRAIN_MAX_TURNS = 20
+
+
+def _brain_prompt_id() -> str:
     from jarvis.brain.claude_bridge import SYSTEM_PROMPT
 
-    prompt_id = hashlib.sha1(SYSTEM_PROMPT.encode()).hexdigest()[:10]
-    return kv_get(BRAIN_SESSION_KEY) if kv_get("brain_prompt_id") == prompt_id else None
+    return hashlib.sha1(SYSTEM_PROMPT.encode()).hexdigest()[:10]
+
+
+def _brain_session(now: float | None = None) -> str | None:
+    """Sürdürülecek Claude oturumu: talimat değiştiyse, uzun süre konuşulmadıysa ya da çok uzadıysa yok."""
+    if kv_get("brain_prompt_id") != _brain_prompt_id():
+        return None
+    try:
+        meta = json.loads(kv_get("brain_session_meta") or "{}")
+    except ValueError:
+        meta = {}
+    now = time.time() if now is None else now
+    if now - meta.get("at", 0) > BRAIN_IDLE_MIN * 60 or meta.get("turns", 0) >= BRAIN_MAX_TURNS:
+        return None
+    return kv_get(BRAIN_SESSION_KEY)
+
+
+def _brain_session_used(sid: str, prev: str | None) -> None:
+    try:
+        meta = json.loads(kv_get("brain_session_meta") or "{}")
+    except ValueError:
+        meta = {}
+    turns = meta.get("turns", 0) + 1 if sid == prev else 1
+    kv_set(BRAIN_SESSION_KEY, sid)
+    kv_set("brain_prompt_id", _brain_prompt_id())
+    kv_set("brain_session_meta", json.dumps({"at": time.time(), "turns": turns}))
 
 
 app = FastAPI(title="Jarvis", version=__version__, docs_url=None, redoc_url=None, openapi_url=None,
@@ -270,18 +300,14 @@ async def _answer(text: str, device: Device) -> ChatOut:
         return ChatOut(id=msg.id, ok=True, speak=r.speak, display=r.display, source="router",
                        intent=r.intent, created_at=msg.created_at)
 
-    from jarvis.brain.claude_bridge import SYSTEM_PROMPT
-
-    # Talimat değiştiyse eski oturum sürdürülmez (Claude eski talimatla ve eski cevaplarıyla devam ediyordu)
-    prompt_id = hashlib.sha1(SYSTEM_PROMPT.encode()).hexdigest()[:10]
+    # Talimat değiştiyse, 30 dk konuşulmadıysa ya da 20 tur olduysa eski oturum sürdürülmez
     async with _brain_lock:
-        sid = kv_get(BRAIN_SESSION_KEY) if kv_get("brain_prompt_id") == prompt_id else None
+        sid = _brain_session()
         t1 = time.perf_counter()
         reply = await bridge().ask(text, sid)
         _timing.info("Claude: %d ms (%s)", (time.perf_counter() - t1) * 1000, "ok" if reply.ok else reply.error)
         if reply.ok and reply.session_id:
-            kv_set(BRAIN_SESSION_KEY, reply.session_id)
-            kv_set("brain_prompt_id", prompt_id)
+            _brain_session_used(reply.session_id, sid)
     log = logging.getLogger("jarvis.chat")
     if reply.ok and reply.run:
         # Claude isteği Jarvis'in kendi komutuna çevirdi: yönlendirici yapar (log'dan yeni kalıp adayı çıkar)
