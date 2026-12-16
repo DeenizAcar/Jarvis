@@ -17,6 +17,8 @@ core.RUNS_DIR = core.RUNS_DIR.__class__(tempfile.mkdtemp())
 did: list = []
 MON = (0, 0, 2000, 1000)
 winio.dpi_aware = lambda: None
+_fg = [1]
+winio.foreground = lambda: (_fg[0], "Not Defteri")
 winio.active_monitor = lambda: MON
 winio.capture = lambda rect, max_w=1280: np.zeros((10, 20, 3), np.uint8)
 winio.click = lambda x, y, button="left", count=1: did.append(("click", x, y, button, count))
@@ -72,7 +74,7 @@ def check(name, cond, extra=""):
     bad += 0 if cond else 1
 
 
-def run(plan, snap=None, answer=None, stop_after=None, teach=False):
+def run(plan, snap=None, answer=None, stop_after=None, teach=False, task="deneme"):
     did.clear()
     PLAN[:] = plan
     SNAP.clear()
@@ -80,7 +82,7 @@ def run(plan, snap=None, answer=None, stop_after=None, teach=False):
                          "elements": [{"type": "Button", "name": "Gönder", "rect": [100, 100, 200, 140]},
                                       {"type": "Edit", "name": "Metin", "rect": [0, 200, 2000, 900]},
                                       {"type": "Button", "name": "Yan", "rect": [-900, 0, -800, 40]}]})
-    r = core.Run(id="t", task="deneme", teach=teach)
+    r = core.Run(id="t", task=task, teach=teach)
     if stop_after is not None:
         r.stop.set()
     core._current = r  # pending_confirm/answer_confirm çalışsın
@@ -146,6 +148,16 @@ check("fareyi oynatınca sorar, hayır → bırakır", not ok and "Fareyi sen al
 ok, msg = run([A("click", element=2, summary="Metin alanı burada")], teach=True)
 check("öğret modu tıklamaz, çerçeve çizer", ok and not any(d[0] == "click" for d in did)
       and ("highlight", (0, 200, 2000, 900), "Metin alanı burada") in did, (msg, did))
+
+# 5d) Eylem dizisi (Skydive C1): ctrl+l → yaz → enter tek planda; riskli adımda dizi durur
+ok, msg = run([A("key", keys="ctrl+l", then=[{"action": "type", "text": "github.com"}, {"action": "key", "keys": "enter"}]),
+               A("done", summary="ok")], task="chrome'da github.com'u aç")
+check("eylem dizisi tek planda uygulanır", ok and did == [("key", "ctrl+l"), ("type", "github.com"), ("key", "enter")], did)
+ok, msg = run([A("key", keys="ctrl+l", then=[{"action": "type", "text": "x@kotu.com"}, {"action": "key", "keys": "enter"}]),
+               A("done", summary="ok")])
+check("dizide riskli adım yapılmaz", did == [("key", "ctrl+l")], did)
+ok, msg = run([A("key", keys="ctrl+l", then=[{"action": "key", "keys": "alt+f4"}]), A("done", summary="ok")])
+check("dizide riskli tuş yapılmaz", did == [("key", "ctrl+l")], did)
 
 # 6) Cevap gelmezse (süre dolar) yapılmaz
 ok, msg = run([{"thought": "sil", "action": "key", "keys": "delete", "risk": "confirm", "risk_reason": "dosya sil"}])

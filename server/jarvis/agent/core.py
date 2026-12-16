@@ -48,6 +48,8 @@ Kurallar:
 - Yazmadan/tuşa basmadan önce "Öndeki pencere" satırına bak: yanlış pencere öndeyse önce doğru pencereye tıkla.
 - Aynı eylem iki kez işe yaramadıysa başka yol dene; ilerleme yoksa "fail".
 - "thought" en çok 10 kelime; uzun açıklama yazma (her kelime gecikme).
+- Sonuç belliyse aynı penceredeki ardışık KLAVYE adımlarını "then" listesine koy (en çok 4; ör. eylem key ctrl+l,
+  then: [type "github.com", key enter]). Tıklama, uygulama açma "then"e girmez. Emin değilsen "then" boş kalsın.
 """
 
 SCHEMA = {
@@ -65,6 +67,10 @@ SCHEMA = {
         "risk": {"type": "string", "enum": ["none", "confirm"]},
         "risk_reason": {"type": "string"},
         "summary": {"type": "string"},
+        # Eylem dizisi (Skydive raporu C1): aynı pencerede ardından yapılacak en çok 4 KLAVYE adımı
+        "then": {"type": "array", "items": {"type": "object", "properties": {
+            "action": {"type": "string", "enum": ["type", "key", "wait"]},
+            "text": {"type": "string"}, "keys": {"type": "string"}}, "required": ["action"]}},
     },
     "required": ["thought", "action", "risk"],
 }
@@ -378,6 +384,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             tm: dict[str, int] = {}  # adım süreleri, ms (Skydive raporu A1: hangi kalem büyük?)
             t = time.perf_counter()
             mon = winio.active_monitor()
+            fg0 = winio.foreground()[0]  # dizinin her adımından önce aynı pencere mi diye bakılır (C1)
             shot = winio.png(winio.capture(mon, cfg.max_width))
             tm["shot"] = int((time.perf_counter() - t) * 1000)
             t = time.perf_counter()
@@ -442,6 +449,8 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             tm["act"] = int((time.perf_counter() - t) * 1000)
             fails = 0 if note.startswith("ok") else fails + 1
             run.history.append(f"{run.step}. {a} {_brief(act, target)} → {note}")
+            if note.startswith("ok") and act.get("then"):
+                _sequence(run, act["then"], snap, fg0, mon, focus)
             if fails >= 3:
                 return False, f"Üst üste başarısız oldum ({note}), bıraktım."
             # Sabit uyku yerine ekran oturana kadar (A2); step_delay = tavanın ölçeği (0 → beklemez, testler)
@@ -490,6 +499,32 @@ def _show(run: Run, overlay, act: dict, elems: list[dict], mon) -> tuple[bool, s
     overlay.highlight(tuple(el["rect"]), text[:60], 10)
     _log(run, event="show", element=el.get("name"), rect=el["rect"])
     return True, f"{text} (ekranda işaretledim)."
+
+
+def _sequence(run: Run, steps: list, snap: dict, fg0: int, mon, focus: dict) -> None:
+    """Modelin "then" listesindeki klavye adımları (C1). Pencere değişirse, adım riskliyse ya da başarısızsa durur;
+    kalan iş sonraki adımda yeniden planlanır (riskli adım orada sorulur)."""
+    from jarvis.agent import winio
+
+    task = run.task + " " + " ".join(h for h in run.history if h.startswith("(Deniz ekledi"))
+    for i, sub in enumerate(steps[:4], start=2):
+        if run.stop.is_set():
+            raise Stopped
+        sa = sub.get("action")
+        if sa not in ("type", "key", "wait"):
+            break
+        if winio.foreground()[0] != fg0:
+            run.history.append(f"{run.step}.{i} dizi durdu: öndeki pencere değişti")
+            break
+        if (sa == "type" and focus.get("password")) or risk_of(sub, None, snap, task):
+            run.history.append(f"{run.step}.{i} dizi durdu: {sa} adımı onay istiyor, ayrıca planla")
+            break
+        note = _do(sub, None, mon, run)
+        run.history.append(f"{run.step}.{i} {sa} {_brief(sub, None)} → {note}")
+        _log(run, event="seq", action=sub, note=note)
+        if not note.startswith("ok"):
+            break
+        time.sleep(0.12)
 
 
 def _notes(run: Run) -> str:
