@@ -280,6 +280,9 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Elle: `-m jarvis.modules.publish kuru <klasör> [hesap] | durum | iptal | prova-tiktok <hesap> <klasör> (Paylaş'a basmaz) |
   paylas <hesap> <klasör> --platform youtube|tiktok --gercek`. Klasör adı Türkçe karakterli → Terminal panelinde değil Bash'te ya da betikle.
   Test: `uv run python tests/test_publish.py`.
+- **Testlerde gerçek yan etki yok** (`jarvis/testguard.py`, `@real_effect`): `JARVIS_NO_SCHEDULER=1` iken tarayıcı/uygulama
+  açma, pencere kapatma, medya tuşu, ışık, güç, Spotify/Control Center, PC'de seslendirme çalışmaz. 16 Ara: test_router'daki
+  "ödevlerimi aç" her test çalışmasında Deniz'in Chrome'unda Learn sekmeleri açıyordu. Yeni yan etkili fonksiyona da ekle.
 - **Testler gerçek config'i okursa tehlikeli:** 14 Kas'ta `test_router` onayı yerel `enabled = true` yüzünden GERÇEK bir üretim
   başlattı. Artık `JARVIS_NO_SCHEDULER=1` iken `load_config` üretimi ve paylaşımı her zaman kapatır; yeni testte de bunu koru.
 

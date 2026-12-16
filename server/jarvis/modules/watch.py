@@ -11,6 +11,7 @@ Telefon (`push/MessageWatcher.kt`, bildirim erişimi) WhatsApp'ta izlenen birind
 
 from __future__ import annotations
 
+from jarvis.testguard import real_effect
 import ctypes
 import io
 import logging
@@ -82,6 +83,7 @@ def session_unlocked() -> bool:
         wts.WTSFreeMemory(buf)
 
 
+@real_effect(True)
 def speak_on_pc(text: str) -> bool:
     """Metni PC hoparlöründen söyler (HUD açık olmasa da). Engellemez."""
     def run():

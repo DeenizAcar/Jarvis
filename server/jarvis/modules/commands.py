@@ -6,6 +6,7 @@ zamanlayıcı/hatırlatma, hava durumu. Yönlendirici (`router/intents.py`) bura
 
 from __future__ import annotations
 
+from jarvis.testguard import real_effect
 import json
 import logging
 import os
@@ -78,6 +79,7 @@ SETTINGS = {
 }
 
 
+@real_effect(True)
 def open_shell(target: str) -> bool:
     try:
         os.startfile(target)  # noqa: S606 (sabit listeden)
@@ -141,6 +143,7 @@ def find_game(spoken: str) -> tuple[str, str] | None:
     return None
 
 
+@real_effect(True)
 def launch_game(appid: str) -> bool:
     return open_shell(f"steam://rungameid/{appid}")
 
@@ -175,6 +178,7 @@ def light(percent: int | None = None, delta: int = 0) -> tuple[bool, int | None]
 
 
 # --- Ekran görüntüsü / masaüstü --------------------------------------------------------------------------
+@real_effect(None)
 def screenshot() -> Path | None:
     """Öndeki pencerenin monitörünün tam çözünürlüklü görüntüsü → Resimler\\Ekran Görüntüleri\\Jarvis-*.png."""
     from jarvis.agent import winio
@@ -201,6 +205,7 @@ def screenshot() -> Path | None:
     return out
 
 
+@real_effect(None)
 def show_desktop() -> None:
     from jarvis.agent import winio
 
@@ -304,6 +309,7 @@ def find_window(spoken: str) -> tuple[str, int] | None:
     return None
 
 
+@real_effect(None)
 def bring_existing(spoken: str) -> str | None:
     """Uygulama zaten açıksa penceresini öne getirir (yeni pencere açmadan); adı ya da None."""
     from jarvis.agent import winio
@@ -328,6 +334,7 @@ def monitor_key(word: str) -> str | None:
     return "yan" if word in ("yan", "ikinci", "2", "öbür", "diğer", "sağdaki", "soldaki") else "ana"
 
 
+@real_effect(None)
 def place(spoken: str, monitor: str) -> str | None:
     """Uygulamayı/siteyi o monitörde gösterir: açıksa penceresi taşınır, değilse açılıp taşınır. Ad ya da None."""
     from jarvis.agent import apps, winio

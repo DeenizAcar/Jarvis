@@ -6,6 +6,7 @@ Kapama: adı başlığında ya da exe'sinde geçen pencerelere WM_CLOSE (nazik; 
 
 from __future__ import annotations
 
+from jarvis.testguard import real_effect
 import json
 import logging
 import os
@@ -93,6 +94,7 @@ def resolve(spoken: str) -> tuple[str, str] | None:
     return None
 
 
+@real_effect(None)
 def open_app(spoken: str, focus: bool = True) -> str | None:
     """Açılan uygulamanın adı; bulunamazsa None. focus: penceresi gelince öne getir (servis arka planda
     çalıştığı için Windows yeni pencereyi kendiliğinden öne almıyor)."""
@@ -159,6 +161,7 @@ def _windows() -> list[tuple[int, str, str]]:
     return found
 
 
+@real_effect(None)
 def close_app(spoken: str) -> tuple[str, int] | None:
     """Adı pencere başlığının sonunda ("… - Not Defteri") ya da exe adında geçen pencereleri kapatır.
     (Görünen ad, kapatılan pencere sayısı); eşleşen pencere yoksa None."""

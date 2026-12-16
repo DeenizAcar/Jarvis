@@ -7,6 +7,7 @@ Betik fareyi ~1 sn kullanır; aynı anda iki kez çalışmasın diye kilitlidir.
 
 from __future__ import annotations
 
+from jarvis.testguard import real_effect
 import logging
 import subprocess
 import threading
@@ -20,6 +21,7 @@ _lock = threading.Lock()
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
+@real_effect("ERR test modu")
 def _run(arg: str) -> str:
     with _lock:
         try:

@@ -9,6 +9,7 @@ Güç işlemleri cevap seslendirilebilsin diye birkaç saniye gecikmeyle yapıl�
 
 from __future__ import annotations
 
+from jarvis.testguard import real_effect
 import ctypes
 import json
 import logging
@@ -93,6 +94,7 @@ def _shutdown(flag: str, seconds: int) -> bool:
     return r.returncode == 0
 
 
+@real_effect(True)
 def power(action: str) -> bool:
     """İşlemi başlatır. kilitle/uyut: `power_delay_seconds` sonra; kapat/yeniden başlat:
     `shutdown_delay_seconds` sonra (Windows'un kendi sayacı, "iptal" ile durdurulur)."""
@@ -160,6 +162,7 @@ def wol_info() -> dict | None:
 _VK = {"play_pause": 0xB3, "next": 0xB0, "previous": 0xB1, "volume_up": 0xAF, "volume_down": 0xAE, "mute": 0xAD}
 
 
+@real_effect(None)
 def media_key(name: str, times: int = 1) -> None:
     vk = _VK[name]
     for _ in range(times):
@@ -327,6 +330,7 @@ APPS: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 
+@real_effect(True)
 def open_url(url: str, monitor: str | None = None) -> bool:
     """Adresi varsayılan tarayıcıda açar (sadece http/https)."""
     if not url.startswith(("https://", "http://")):
@@ -364,6 +368,7 @@ def _default_browser() -> str | None:
     return exe if os.path.basename(exe).lower() in BROWSER_EXES and os.path.isfile(exe) else None
 
 
+@real_effect(True)
 def open_app(name: str, monitor: str | None = None) -> bool:
     app = APPS.get(name)
     if not app:
@@ -402,6 +407,7 @@ NEVER_CLOSE = {"explorer.exe", "msedge.exe", "python.exe", "pythonw.exe", "jarvi
                "applicationframehost.exe", "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe"}
 
 
+@real_effect(0)
 def close_apps(exes: list[str]) -> int:
     """Listedeki uygulamaların pencerelerine WM_CLOSE gönderir. Kapatılan pencere sayısı."""
     want = tuple(e.lower() for e in exes if e.lower() not in NEVER_CLOSE)
@@ -486,6 +492,7 @@ def _run_step(step: dict) -> bool:
     return False
 
 
+@real_effect([])
 def run_mode(name: str) -> list[dict]:
     """Modun adımlarını sırayla çalıştırır; başarısız adımları döndürür (log'a da yazar)."""
     mode = modes().get(name)

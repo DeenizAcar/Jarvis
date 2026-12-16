@@ -9,6 +9,7 @@ Ses: Windows ses tuşları (her basış %2).
 
 from __future__ import annotations
 
+from jarvis.testguard import real_effect
 import difflib
 import logging
 import os
@@ -42,6 +43,7 @@ def configured() -> bool:
     return True
 
 
+@real_effect([])
 def _run(*args: str, timeout: int = 40) -> list[str]:
     with _lock:
         try:

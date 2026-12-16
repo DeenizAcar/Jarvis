@@ -21,6 +21,8 @@ youtube.connected = lambda: []  # gerçek keyring'e bakma
 topics.todays = lambda today=None: ["Süt neden kesilir?", "Deniz neden tuzludur?"]
 topics.desktop = lambda: __import__("pathlib").Path(tempfile.mkdtemp())  # gerçek masaüstüne yazma
 pc.cancel_shutdown = lambda: calls.append(("cancel",)) or True
+from jarvis.modules import school  # noqa: E402
+school.open_on_pc = lambda urls, limit=6: calls.append(("open_homework", len(urls))) or len(urls)
 R = spotify.Result
 spotify.configured = lambda: True
 spotify.play = lambda q, where=None, playlist_only=False: calls.append(("play", q, where, playlist_only)) or R(True, f"çal:{q}")

@@ -184,6 +184,8 @@ def open_on_pc(urls: list[str], limit: int = 6) -> int:
     """Linkleri PC'nin varsayılan tarayıcısında açar (servis kullanıcının oturumunda çalışıyor)."""
     import os
 
+    if os.environ.get("JARVIS_NO_SCHEDULER"):  # testler gerçek tarayıcı açmasın (16 Ara: testler Learn sekmesi biriktirdi)
+        return len([u for u in urls[:limit] if u and u.startswith(learn_mod.BASE + "/")])
     n = 0
     for url in urls[:limit]:
         if url and url.startswith(learn_mod.BASE + "/"):  # sadece IEULearn linkleri
