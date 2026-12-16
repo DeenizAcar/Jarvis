@@ -24,7 +24,13 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 - Deniz "devret" / "devir yaz" derse: durumu güncelle, commit + push, "diğer hesapta 'devir' de" diye bitir.
 
 ## Şu anki durum
-_Son güncelleme: 16 Ara 2026 ~19:15, Opus 5.5 (devralan oturum)._
+_Son güncelleme: 16 Ara 2026 akşam, Opus 5.5._
+
+- **Test raporu bitti (16 Ara akşam, commit'li):** [docs/test-raporu.md](test-raporu.md). 4 alt ajan (Haiku/Sonnet/Sonnet/Opus)
+  + ana oturum doğrulaması. Kod DEĞİŞMEDİ. En kritik (hepsi doğrulandı): "evet" eski güç onayını çalıştırıyor (arada başka komut
+  olsa da), "ekranı kapat" → PC kapatma onayı, ajan `type`+`\n` ile onaysız gönderim / `win+r` / "Evet" düğmesi, "ceviz" = Jarvis,
+  `intents._original` global yarışı. **Sıradaki:** Deniz hangi düzeltmeyi seçerse (öneri: rapor §4 adım 1 güvenlik düzeltmeleri).
+  Bekleyen Deniz kararları rapor §6'da (beyin modeli Opus mu, SmartThings API, yeni paketler…).
 
 - **Son oturumda eklenenler (commit'li, push'lu):** pencere yerleştirme modelsiz ("X'i yan monitöre taşı", "1. monitöre X,
   yan monitöre Y aç", "önüme getir", "monitörünü değiştir", Cloud=Claude); açık uygulamada yeni pencere yerine öne getirme;
