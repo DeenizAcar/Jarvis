@@ -3,7 +3,8 @@
 #   smartthings-isik.ps1 <0-100> -> "OK <okunan yuzde>"
 # Hata: "ERR <neden>", cikis kodu 1.
 # Uygulamadaki "Isiklar" ozet penceresinin parlaklik cubugu (DimmerSlider) UIA'da deger kabul etmiyor;
-# cubukta orana gore tiklanir, okunan yuzdeye gore en fazla 3 kez duzeltilir. Fare ~1 sn kullanilir.
+# artirmada once tutamac suruklenir, sonra cubukta orana gore tiklanir, okunan yuzdeye gore en fazla
+# 4 kez duzeltilir. Fare ~1-2 sn kullanilir.
 # Konumdaki TUM isiklari etkiler (Deniz'de tek isik var: "Deniz Oda"). Oturum kilitliyken calismaz.
 # Dosya bilerek ASCII.
 param([Parameter(Mandatory = $true)][string]$Hedef)
@@ -86,7 +87,25 @@ try {
   $r = $slider.Current.BoundingRectangle
   $frac = [Math]::Min(0.99, [Math]::Max(0.01, $target / 100.0))
   $level = -1
+  # Artirmada cubuga tiklama her zaman tutmuyor (16 Ara: 10 -> 50 dort tiklamada kalmadi). Once tutamaci
+  # (mevcut seviyenin konumu) basili tutup hedefe adim adim surukle; sonra asagidaki tiklama dongusu duzeltir.
+  $cur = Read-Level
+  if ($cur -ge 0 -and $target -gt $cur + 4) {
+    $y = [int]($r.Y + $r.Height / 2)
+    $x0 = [int]($r.X + $r.Width * [Math]::Min(0.99, [Math]::Max(0.01, $cur / 100.0)))
+    $x1 = [int]($r.X + $r.Width * $frac)
+    [void][StInput]::SetCursorPos($x0, $y); Start-Sleep -Milliseconds 120
+    [StInput]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 120
+    for ($s = 1; $s -le 12; $s++) {
+      [void][StInput]::SetCursorPos([int]($x0 + ($x1 - $x0) * $s / 12), $y); Start-Sleep -Milliseconds 25
+    }
+    Start-Sleep -Milliseconds 80
+    [StInput]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 1200
+    $level = Read-Level
+  }
   for ($try = 0; $try -lt 4; $try++) {
+    if ($level -ge 0 -and [Math]::Abs($level - $target) -le 4) { break }
     $x = [int]($r.X + $r.Width * $frac); $y = [int]($r.Y + $r.Height / 2)
     [void][StInput]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 120
     [StInput]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60

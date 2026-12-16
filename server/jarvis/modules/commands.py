@@ -164,17 +164,19 @@ def system_volume(percent: int | None = None, delta: int = 0, mute: bool = False
 
 
 # --- Işık ------------------------------------------------------------------------------------------------
-def light(percent: int | None = None, delta: int = 0) -> tuple[bool, int | None]:
-    """(başarılı, yeni seviye). percent=None ve delta≠0: mevcut seviyeye göre."""
+def light(percent: int | None = None, delta: int = 0) -> tuple[bool, int | None, int | None]:
+    """(hedefe ulaştı mı, hedef, okunan gerçek seviye ya da None). percent=None ve delta≠0: mevcut seviyeye göre."""
     from jarvis.modules import smartthings
 
     if percent is None:
         cur = smartthings.level()
         if cur is None:
-            return False, None
+            return False, None, None
         percent = cur + delta
     percent = max(0, min(100, percent))
-    return smartthings.set_level(percent), percent
+    smartthings.last_level = None
+    ok = smartthings.set_level(percent)
+    return ok, percent, smartthings.last_level
 
 
 # --- Ekran görüntüsü / masaüstü --------------------------------------------------------------------------

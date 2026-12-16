@@ -36,8 +36,24 @@ def level() -> int | None:
     return int(out.split()[1]) if out.startswith("LEVEL ") else None
 
 
+last_level: int | None = None  # son set_level'den sonra okunan gerçek seviye (okunamadıysa None)
+
+
 def set_level(percent: int) -> bool:
-    out = _run(str(max(0, min(100, percent))))
+    """Betik çalıştı VE okunan seviye hedefe yakınsa True. 16 Ara: betik "OK 10" dediğinde (hedef 50)
+    Jarvis "Işık yüzde 50" diyordu; gerçek seviye `last_level`'da."""
+    global last_level
+    percent = max(0, min(100, percent))
+    out = _run(str(percent))
+    last_level = None
     ok = out.startswith("OK ")
+    if ok:
+        try:
+            read = int(out.split()[1])
+        except (IndexError, ValueError):
+            read = -1
+        if read >= 0:
+            last_level = read
+            ok = abs(read - percent) <= 4
     (log.info if ok else log.warning)("Işık %%%d: %s", percent, out)
     return ok

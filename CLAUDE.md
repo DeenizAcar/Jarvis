@@ -206,7 +206,8 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   kutusuna ValuePattern ile yazılır. Görülen adlar KV `spotify_known`. Sadece PC'de çalar.
 - **Işık:** `scripts/smartthings-isik.ps1` (SmartThings uygulaması, "Işıklar" özet penceresi, DimmerSlider'a
   orana göre tıklama + okunan değerle düzeltme; ışık kapalıysa önce ActionButton Invoke). Azaltma ve kapalıdan
-  açma çalışıyor; **artırma (%50 → %100) tıklamayla tutmuyor** → sürükleme gerekebilir, gündüz Deniz'le dene.
+  açma çalışıyor; artırmada tıklama her zaman tutmuyordu → 16 Ara: önce tutamaç sürüklenir, sonra tıklamayla düzeltilir.
+  Okunan seviye hedeften >4 farklıysa `set_level` False, Jarvis gerçek seviyeyi söyler (`smartthings.last_level`).
 - **Güzin acil** (`modules/watch.py`, Android `push/MessageWatcher.kt` NotificationListenerService): sadece
   gönderen adı gelir; PC kilitli değilse PC hoparlöründen (`winsound`, TTS mp3 → wav), değilse telefon
   Android TTS. 2 dk sonra WhatsApp Web (`/api/watch/seen` iptal eder).

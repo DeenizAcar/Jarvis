@@ -247,5 +247,17 @@ ok = topics._already_done("soğan neden göz yakar", [], ["soğan doğrarken ned
     not topics._already_done("köpekler neden havlar", [], ["soğan doğrarken neden ağlarız"])
 bad += not ok
 print("OK  " if ok else "FAIL", "yapılmış konu alanı elenir")
+
+# Işık tutmadıysa (16 Ara: betik "OK 10", hedef 50) "yüzde 50" demez, gerçek seviyeyi söyler
+_set = smartthings.set_level
+def _stuck(p):
+    smartthings.last_level = 10
+    return False
+smartthings.set_level = _stuck
+r = intents.route("ışık seviyesini %50 yap")
+smartthings.set_level = _set
+ok = r is not None and "yapamadım" in r.speak and "yüzde 10" in r.speak
+bad += not ok
+print("OK  " if ok else "FAIL", "ışık tutmadı → gerçek seviye", r.speak if r else None)
 print("\nHATALI:", bad)
 sys.exit(1 if bad else 0)

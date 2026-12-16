@@ -766,16 +766,19 @@ def _isik(t: str) -> RouterReply:
         return _say("isik", "Işık kapalı." if lv == 0 else f"Işık yüzde {lv}.")
     op = m.group("op") or ""
     if m.group("n"):
-        ok, lv = commands.light(int(m.group("n")))
+        ok, lv, real = commands.light(int(m.group("n")))
     elif op in ("aç", "yak", "tam aç", "sonuna kadar aç"):
-        ok, lv = commands.light(100)
+        ok, lv, real = commands.light(100)
     elif op in ("kapat", "söndür"):
-        ok, lv = commands.light(0)
+        ok, lv, real = commands.light(0)
     elif op == "loş yap":
-        ok, lv = commands.light(20)
+        ok, lv, real = commands.light(20)
     else:
         up = op in ("artır", "yükselt", "biraz aç", "aç biraz")
-        ok, lv = commands.light(delta=25 if up else -25)
+        ok, lv, real = commands.light(delta=25 if up else -25)
+    if not ok and real is not None and lv is not None:  # betik çalıştı ama seviye tutmadı: gerçeği söyle
+        now = "kapalı" if real == 0 else f"yüzde {real}"
+        return _say("isik", f"Işığı yüzde {lv} yapamadım, şu an {now}. Bir daha söylersen tekrar denerim.")
     if not ok:
         return _say("isik", "Işığı ayarlayamadım; SmartThings açılamadı ya da bilgisayar kilitli.")
     return _say("isik", "Işığı kapattım." if lv == 0 else "Işığı açtım." if lv == 100 else f"Işık yüzde {lv}.")
