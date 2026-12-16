@@ -1355,6 +1355,12 @@ def _route_one(text: str, phone: bool = False) -> RouterReply | None:
             reply = _match(v)
             if reply is not None:
                 break
+    if reply is None and len(t.split()) >= 2:
+        # Ajan görev üzerindeyken kalıba uymayan cümle bir düzeltmedir: göreve eklenir (Skydive raporu B2)
+        from jarvis.agent import core as agent
+
+        if agent.running() and agent.add_note(_original["text"] or text):
+            return _say("ajan", "Tamam, göreve ekledim.")
     return reply
 
 

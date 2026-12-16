@@ -102,6 +102,7 @@ class Run:
     confirm: dict | None = None  # {"id", "text", "event", "answer"}
     from_phone: bool = False     # görev telefondan verildi: sonuç telefona bildirilir
     history: list[str] = field(default_factory=list)
+    inbox: list[str] = field(default_factory=list)  # görev sürerken Deniz'in sesle eklediği düzeltmeler (B2)
 
 
 _lock = threading.Lock()
@@ -138,6 +139,16 @@ def start(task: str, from_phone: bool = False) -> str:
         _current = run
     threading.Thread(target=_main, args=(run,), name="agent", daemon=True).start()
     return "Başlıyorum. Ekran görüntüleri Gemini'ye gidiyor; durdurmak için Esc'e iki kez bas ya da \"dur\" de."
+
+
+def add_note(text: str) -> bool:
+    """Çalışan göreve Deniz'in düzeltmesini ekler ("hayır, yeni sekmede aç"); sıradaki adımın istemine girer."""
+    r = running()
+    if not r:
+        return False
+    r.inbox.append(text.strip())
+    _log(r, event="note", text=text.strip())
+    return True
 
 
 def stop() -> bool:
@@ -353,6 +364,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
                       f"{' [ŞİFRE ALANI]' if focus.get('password') else ''}\n\n"
                       f"Tıklanabilir öğeler (numara. tür \"ad\" (x,y 0-1000)):\n{etext or '(okunamadı)'}\n\n"
                       f"Şimdiye kadar yapılanlar:\n" + ("\n".join(run.history[-12:]) or "(henüz yok)")
+                      + _notes(run)
                       + f"\n\nAdım {run.step}/{cfg.max_steps}. Sıradaki TEK eylem?")
             if run.stop.is_set():
                 raise Stopped
@@ -410,6 +422,17 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
         return False, f"{cfg.max_steps} adımda bitiremedim, bıraktım."
     finally:
         ui.close()
+
+
+def _notes(run: Run) -> str:
+    """Deniz'in görev sırasında eklediği cümleler (bir kez verilir, sonra geçmişte kalır)."""
+    if not run.inbox:
+        return ""
+    notes, run.inbox[:] = list(run.inbox), []
+    for n in notes:
+        run.history.append(f"(Deniz ekledi: {n})")
+    return "\n\nDENİZ GÖREV SIRASINDA ŞUNU EKLEDİ (görevi buna göre düzelt, öncelikli):\n" + "\n".join(
+        f"- {n}" for n in notes)
 
 
 def _brief(act: dict, target: dict | None) -> str:

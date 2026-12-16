@@ -230,6 +230,23 @@ for from_phone, away, want in [(False, False, False), (True, False, True), (Fals
     got = ("fcm",) in did
     check(f"bildirim telefondan={from_phone} uzakta={away}", got == want, did)
 
+# B2: görev sürerken kalıba uymayan cümle göreve eklenir, sıradaki istemde bir kez görünür
+from jarvis.router import intents  # noqa: E402
+
+core._current = core.Run(id="n", task="youtube'da kedi videosu aç")
+r = intents.route("hayır yeni sekmede aç")
+r2 = intents.route("saat kaç")              # yerel komut göreve girmez
+r3 = intents.route("dur")                   # durdurma ayrı kalır
+note = core._notes(core.Run(id="x", task="t", inbox=["hayır yeni sekmede aç"]))
+check("görev sürerken düzeltme göreve eklenir", r and r.speak == "Tamam, göreve ekledim."
+      and core._current.inbox == ["hayır yeni sekmede aç"], (r and r.speak, core._current.inbox))
+check("yerel komut ve 'dur' göreve girmez", r2 and r2.intent == "saat" and r3 and r3.intent == "ajan"
+      and len(core._current.inbox) == 1, (r2 and r2.intent, r3 and r3.speak))
+check("düzeltme istemde görünür", "DENİZ GÖREV SIRASINDA" in note and "yeni sekmede" in note, note)
+core._current = None
+idle = intents.route("hayır yeni sekmede aç")
+check("görev yokken göreve eklenmez", idle is None or idle.speak != "Tamam, göreve ekledim.", idle)
+
 print(f"\nHATALI: {bad}")
 sys.exit(1 if bad else 0)
 
