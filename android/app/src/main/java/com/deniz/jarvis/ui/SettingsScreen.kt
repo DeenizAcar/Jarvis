@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +46,22 @@ fun SettingsScreen(vm: MainViewModel) {
         Section("Eşleştirme") {
             if (vm.paired) {
                 Text("✓ Bu telefon PC ile eşleşti. Token Android Keystore ile şifreli saklanıyor.")
-                OutlinedButton(onClick = { vm.unpair() }) { Text("Eşleştirmeyi kaldır") }
+                var askUnpair by rememberSaveable { mutableStateOf(false) }
+                OutlinedButton(onClick = { askUnpair = true }) { Text("Eşleştirmeyi kaldır") }
+                if (askUnpair) {
+                    AlertDialog(
+                        onDismissRequest = { askUnpair = false },
+                        title = { Text("Eşleştirme kaldırılsın mı?") },
+                        text = {
+                            Text("Bu telefonun PC'ye giriş anahtarı silinecek ve sohbet listesi temizlenecek. " +
+                                "Yeniden eşleşmek için PC'de jarvis-pair kodu gerekir.")
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { askUnpair = false; vm.unpair() }) { Text("Sil") }
+                        },
+                        dismissButton = { TextButton(onClick = { askUnpair = false }) { Text("Vazgeç") } },
+                    )
+                }
             } else {
                 Text("PC'de şu komutu çalıştır ve çıkan 6 haneli kodu gir:")
                 Text("cd C:\\GitHub\\Jarvis\\server\nuv run jarvis-pair", fontFamily = FontFamily.Monospace)

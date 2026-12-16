@@ -53,6 +53,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var online by mutableStateOf<Boolean?>(null)
         private set
+    /** Telefonda bir VPN (Tailscale) açık mı; kapalıyken "PC uyuyor" demek yanlış (16 Ara test raporu, hata 18). */
+    var vpnUp by mutableStateOf(true)
+        private set
+
+    private fun vpnActive(): Boolean = runCatching {
+        val cm = getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java)
+        cm.allNetworks.any {
+            cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true
+        }
+    }.getOrDefault(true)
     var paired by mutableStateOf(settings.token != null)
         private set
     var pairStatus by mutableStateOf<String?>(null)
@@ -67,6 +77,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             while (isActive) {
                 val was = online
                 online = api.health()
+                vpnUp = vpnActive()
                 if (online == true && was != true) {
                     wakeStatus = null
                     learnWol()
@@ -117,9 +128,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun showError(e: ApiException) {
         items += ChatItem(nextKey++, false, e.message ?: "Hata", "error", failed = true)
+        // 401 eşleşmeyi SİLMEZ (16 Ara test raporu, hata 16): tek bir ret ya da Keystore'un bir kez açamaması
+        // yüzünden token gidiyordu ve yeniden eşleşmek PC'de terminal istiyordu. Silmek Deniz'in kararı (Ayarlar).
         if (e.status == 401) {
-            unpair()
-            pairStatus = "PC bu telefonu tanımadı, tekrar eşleştir."
+            pairStatus = "PC bu telefonu tanımadı. Sorun sürerse Ayarlar'dan eşleştirmeyi kaldırıp yeniden eşleştir."
         }
     }
 

@@ -279,14 +279,23 @@ class JarvisApi(private val settings: Settings) {
     ): T {
         val bytes = send(path, body, auth)
         @Suppress("UNCHECKED_CAST")
-        return if (serializer == null) Unit as T else json.decodeFromString(serializer, bytes.decodeToString())
+        return if (serializer == null) Unit as T else decode(serializer, bytes)
+    }
+
+    /** Beklenmeyen cevap (sürüm farkı, yarım gövde) uygulamayı çökertmez (16 Ara test raporu, hata 17). */
+    private fun <T> decode(serializer: KSerializer<T>, bytes: ByteArray): T = try {
+        json.decodeFromString(serializer, bytes.decodeToString())
+    } catch (e: kotlinx.serialization.SerializationException) {
+        throw ApiException("PC'den beklenmeyen bir cevap geldi. Uygulama ya da servis güncel olmayabilir.")
+    } catch (e: IllegalArgumentException) {
+        throw ApiException("PC'den beklenmeyen bir cevap geldi. Uygulama ya da servis güncel olmayabilir.")
     }
 
     // ── Ses (Aşama 3) ──
     /** Kaydedilen sesi gönderir; PC yazıya çevirip komutu çalıştırır. */
     suspend fun voice(audio: java.io.File): ChatResponse {
         val body = withContext(Dispatchers.IO) { audio.readBytes() }.toRequestBody("audio/mp4".toMediaType())
-        return json.decodeFromString(ChatResponse.serializer(), raw("/api/voice", body, true).first.decodeToString())
+        return decode(ChatResponse.serializer(), raw("/api/voice", body, true).first)
     }
 
     /** Bir cevabın sesli hali (mp3). */

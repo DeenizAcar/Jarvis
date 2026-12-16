@@ -137,6 +137,17 @@ private fun UpdateBanner(vm: MainViewModel) {
 /** PC'ye ulaşılamıyorsa (uyuyor/kapalı) üstte "PC'yi uyandır" şeridi (Wake-on-LAN, ev ağında). */
 @Composable
 private fun WakeBanner(vm: MainViewModel) {
+    if (vm.online == false && !vm.vpnUp) {
+        // Tailscale kapalıyken PC'ye hiç ulaşılamaz; "uyuyor" demek yanıltıyordu (16 Ara test raporu, hata 18)
+        Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "Tailscale bağlı değil: telefonda Tailscale'i aç (PC'ye sadece onunla ulaşılır).",
+                Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        return
+    }
     if (vm.online != false || !vm.canWake) return
     Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
