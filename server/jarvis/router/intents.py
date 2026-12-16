@@ -445,7 +445,8 @@ def _paylasim_tekrar(_: str) -> RouterReply:
 
 # "YouTube için başlık öner", "YouTube videom kaç izlendi" gibi cümleler arama değildir.
 _YT_DEGIL = re.compile(r"\b(için|öner\w*|yaz\w*|nasıl|neden|niye|kaç|videom\w*|videolarım\w*|kanalım\w*|"
-                       r"istatistik\w*|yorum\w*|başlık\w*|açıklama\w*|yükle\w*|izlen\w*|abone\w*|hakkında)\b")
+                       r"istatistik\w*|yorum\w*|başlık\w*|açıklama\w*|yükle\w*|izlen\w*|abone\w*|hakkında|"
+                       r"kapat\w*|durdur\w*|açma\w*|ne|neler|izleyebilir\w*)\b")
 _YOUTUBE = re.compile(r"^youtube(da|dan|de|a|u|yu)?( (?P<q>.+?))??( (ara|arat|aç|bul|izle|oynat))?$"
                       r"|^(?P<q2>.+) youtubeda (ara|arat|aç|bul|izle)$")
 
@@ -574,16 +575,21 @@ def _music(kind: str) -> Callable[[str], RouterReply | None]:
 _MUSIC: dict[str, re.Pattern] = {
     "liste": re.compile(rf"^(spotifyda |spotifydan )?(?P<q>.+?) (çalma )?liste(mi|sini|si|m|yi){_NEREDE} (çal|aç|başlat)$"),
     "durdur": re.compile(r"^(müziği|şarkıyı|spotifyı|çalmayı) (durdur|duraklat|kapat|kes)$|^duraklat$"),
-    "devam": re.compile(r"^(müziği|şarkıyı|spotifyı) (aç|başlat|devam ettir|oynat)$|^müziğe devam( et)?$"
+    "devam": re.compile(r"^(müziği|şarkıyı) (aç|başlat|devam ettir|oynat|çal)$|^spotifyı (devam ettir|oynat)$"
+                        r"|^müziğe devam( et)?$"
                         r"|^(müzik|şarkı|bir şeyler) (aç|çal)$"),
     "sonraki": re.compile(r"^(sonraki|sıradaki) (şarkı|parça)(ya geç|yı aç)?$|^(şarkıyı|parçayı|bunu) (geç|değiştir|atla)$"),
     "onceki": re.compile(r"^(bir )?önceki (şarkı|parça)(ya (dön|geç)|yı aç)?$"),
-    "ses": re.compile(r"^(müziğin |spotifyın )?sesi(ni)? (yüzde )?(?P<n>\d{1,3})( yap| olsun)?$"
-                      r"|^(müziğin |spotifyın )?sesi(ni)? (?P<dir>aç|yükselt|artır|kıs|azalt|düşür)$"),
+    # Sadece "müziğin/spotify'ın sesi": çıplak "sesi …" sistem sesi (16 Ara test raporu, hata 10)
+    "ses": re.compile(r"^(müziğin|spotifyın|müzik) sesi(ni)? (yüzde )?(?P<n>\d{1,3})( yap| olsun)?$"
+                      r"|^(müziğin|spotifyın|müzik) sesi(ni)? (?P<dir>aç|yükselt|artır|kıs|azalt|düşür)$"),
     "karistir": re.compile(r"^karıştır(mayı)?( (?P<s>aç|kapat))?$|^karışık çal$"),
-    "ne": re.compile(r"^(şu an |şimdi )?(ne|hangi şarkı|hangi parça) çalıyor$|^(bu|çalan) şarkı(nın adı)? ne$"),
+    "ne": re.compile(r"^(şu an |şimdi )?(ne|hangi şarkı|hangi parça) çalıyor$|^(bu|çalan) şarkı(nın adı)? ne$"
+                     r"|^spotifyda (çalan( şarkı)? ne|ne çalıyor)$"),
     "aktar": re.compile(r"^(müziği|şarkıyı|spotifyı) (?P<to>pcye|bilgisayara|telefona|telefonuma) (al|aktar|geçir|ver)$"),
-    "cal": re.compile(rf"^(spotifyda |spotifydan )?(?P<q>.+?){_NEREDE} çal$"),
+    # "kapıyı çal", "telefonumu çal" müzik değil (16 Ara test raporu, hata 11)
+    "cal": re.compile(rf"^(?!(kapıyı|kapı|zili|telefonumu|telefonu|telefon|piyano|gitar)\b)"
+                      rf"(spotifyda |spotifydan )?(?P<q>.+?){_NEREDE} çal$"),
 }
 
 _ACIL = re.compile(r"^güzin acil( modu(nu)?)?( (?P<s>aç|başlat|açık|kapat|kapalı|durdur))?$")
@@ -829,7 +835,7 @@ def _isik(t: str) -> RouterReply:
 _SES = re.compile(r"^(bilgisayarın |pcnin )?sesi(ni)? (?P<amt>biraz |az |çok |sonuna kadar |tamamen |tam )?"
                   r"(?P<op>aç|yükselt|artır|kıs|azalt|düşür|kapat)$"
                   r"|^(?P<mute>sessize al|sesi sustur|sessizden çıkar|sesi geri aç)$"
-                  r"|^(bilgisayarın |pcnin )sesi(ni)? (yüzde )?(?P<n>\d{1,3})( yap| olsun)?$")
+                  r"|^(bilgisayarın |pcnin )?sesi(ni)? (yüzde )?(?P<n>\d{1,3})( yap| olsun)?$")
 
 
 def _ses(t: str) -> RouterReply:
@@ -916,7 +922,7 @@ def _oyna(t: str) -> RouterReply | None:
     return _say("oyun", f"{game[0]} açılıyor." if ok else f"{game[0]} açılamadı.")
 
 
-_OYUNLAR = re.compile(r"^(hangi oyunlar(ım)? var|oyunlarım( neler)?|yüklü oyunlar(ım)?( neler)?|steamde (ne|hangi oyunlar) var)$")
+_OYUNLAR = re.compile(r"^(hangi oyunlar(ım)? var|oyunlarım( neler)?|yüklü oyunlar(ım)?( neler)?|steamde (ne|hangi oyunlar) var|steamdeki oyunlar(ım)?( neler)?)$")
 
 
 def _oyunlar(_: str) -> RouterReply:
@@ -929,28 +935,39 @@ def _oyunlar(_: str) -> RouterReply:
 
 
 _ARA = re.compile(r"^(googleda|internette|webde|googlea) (?P<q>.+?) (ara|arat|bak)$"
-                  r"|^(?P<q2>.+?) (googleda|internette|googlea) (ara|arat|bak)$|^google (?P<q3>.+)$")
+                  r"|^(?P<q2>.+?) (googleda|internette|googlea) (ara|arat|bak)$|^google (?P<q3>.+)$"
+                  r"|^(googleda|internette) (ara|arat) (?P<q4>.+)$|^googleda (?P<q5>.+)$")
 
 
 def _ara(t: str) -> RouterReply | None:
     from jarvis.modules import commands
 
     m = _ARA.match(t)
-    q = (m.group("q") or m.group("q2") or m.group("q3") or "").strip()
+    q = next((m.group(g) for g in ("q", "q2", "q3", "q4", "q5") if m.group(g)), "").strip()
     if not q or q in ("aç", "chromeu aç"):
         return None
     ok = commands.google_search(q)
     return _say("ara", f"Google'da {q} aramasını açtım." if ok else "Tarayıcıyı açamadım.")
 
 
-_AYAR = re.compile(r"^((?P<x>.{2,30}?) )?ayarlar(ı|ını|ına|a)( aç| git| gir)?$")
+_AYAR = re.compile(r"^((?P<x>.{2,30}?) )?ayarlar(ı|ını|ına|a)( aç| git| gir)?$"
+                   r"|^(?P<sw>bluetooth|wifi|wi fi|kablosuz)(u|yu|ı|yi)? (aç|kapat)$")
 
 
 def _ayar(t: str) -> RouterReply | None:
     from jarvis.agent import apps
     from jarvis.modules import commands
 
-    x = _AYAR.match(t).group("x")
+    m = _AYAR.match(t)
+    if m.group("sw"):
+        from jarvis.modules import commands
+
+        key = "bluetooth" if m.group("sw") == "bluetooth" else "wifi"
+        if key in commands.SETTINGS:
+            commands.open_shell(commands.SETTINGS[key])
+            return _say("ayar", f"{'Bluetooth' if key == 'bluetooth' else 'Wi-Fi'} anahtarını ben çeviremiyorum; ayarını açtım.")
+        return None
+    x = m.group("x")
     if not x or x in ("windows", "bilgisayar", "bilgisayarın", "pc", "sistem"):
         commands.open_shell("ms-settings:")
         return _say("ayar", "Ayarları açtım.")
@@ -981,10 +998,10 @@ def _unit(i: int = 0) -> str:
     return rf"(?P<u{i or ''}>saniye|dakika|dk|saat)"
 
 
-_ZAMAN = re.compile(rf"^{_n()} {_unit()}( sonra)? (beni |bana )?(uyar|hatırlat|haber ver|söyle)( bana)?$"
+_ZAMAN = re.compile(rf"^{_n()} {_unit()}( sonra)? (beni |bana )?(uyar|hatırlat|haber ver|söyle|uyandır)( bana| beni)?$"
                     rf"|^{_n(2)} {_unit(2)} sonra (bana )?(?P<what>.+?) (hatırlat|söyle)$"
                     rf"|^{_n(3)} {_unit(3)}(lık|lik)? (zamanlayıcı|sayaç|alarm|geri sayım)( kur| başlat| ayarla)?$"
-                    rf"|^(zamanlayıcı|sayaç|alarm) (kur |başlat )?{_n(4)} {_unit(4)}$")
+                    rf"|^(zamanlayıcı|sayaç|alarm|geri sayım) (kur |başlat )?{_n(4)} {_unit(4)}$")
 _SAAT_HATIRLAT = re.compile(r"^saat (?P<h>\d{1,2})( (?P<m>\d{2}))?(de|da|te|ta)? (bana |beni )?((?P<what>.+?) )?"
                             r"(hatırlat|uyar|haber ver)$")
 
@@ -1047,9 +1064,10 @@ def _zaman_iptal(_: str) -> RouterReply:
     return _say("zamanlayici", f"{n} zamanlayıcıyı iptal ettim." if n else "Kurulu zamanlayıcı yoktu.")
 
 
-_HAVA = re.compile(r"^((bugün|yarın|bu akşam|dışarıda) )?hava( durumu)?( nasıl( olacak)?| ne durumda| kaç derece)?$"
-                   r"|^(bugün |yarın )?(yağmur yağacak mı|kar yağacak mı|şemsiye (almalı mıyım|lazım mı|alayım mı)|"
-                   r"(hava )?soğuk mu|sıcak mı)$|^(dışarısı|dışarıda) (kaç derece|soğuk mu|sıcak mı)$|^kaç derece$")
+_HAVA = re.compile(r"^((bugün|yarın|bu akşam|dışarıda) )?hava( durumu)?( nasıl( olacak)?( mı)?| ne durumda| kaç derece)?$"
+                   r"|^(bugün |yarın |bu akşam )?(yağmur yağacak mı|kar yağacak mı|yağmur yağar mı|kar yağar mı|"
+                   r"şemsiye (almalı mıyım|lazım mı|alayım mı)|(hava )?soğuk mu|sıcak mı)$"
+                   r"|^((bugün|yarın|bu akşam) )?(dışarısı|dışarıda|dışarı) (kaç derece|soğuk mu|sıcak mı)$|^kaç derece$")
 
 
 def _hava(t: str) -> RouterReply:
@@ -1156,7 +1174,7 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("ping", re.compile(r"^(orada mısın|burada mısın|uyanık mısın|ping|test)$"), _ping),
     ("yardim", re.compile(r"^(yardım|neler yapabilirsin|ne yapabilirsin|komutlar)$"), _help),
     ("odev_ac", re.compile(r"^(ödev(ler)?imi|ödevleri|ödev sayfalarını)( (pcde|pc de|bilgisayarda))? aç$"), _odev_ac),
-    ("odev", re.compile(r"\b(ödevim var mı|ödevlerim|ödev var mı|teslim tarihleri|testlerim|ödev durumum|"
+    ("odev", re.compile(r"\b(ödevim var mı|ödevlerim|ödev var mı|kaç (testim|ödevim) var|teslim tarihleri|testlerim|ödev durumum|"
                         r"hangi ödevler(im)? var|ödevler ne durumda|bekleyen (ödev|iş)ler(im)?|yaklaşan teslimler)\b"),
      _odev),
     ("devamsizlik", re.compile(r"\b(devamsızlığım|devamsızlıklarım|devamsızlık durumum|devamsızlık hakkım|"
@@ -1204,7 +1222,7 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("saat_hatirlat", _SAAT_HATIRLAT, _saat_hatirlat),
     ("zaman_durum", re.compile(r"^(zamanlayıcı|sayaç|hatırlatma)(lar)?( ne durumda| kaç dakika kaldı)?$"
                                r"|^(ne kadar|kaç dakika) kaldı$"), _zaman_durum),
-    ("zaman_iptal", re.compile(r"^(zamanlayıcı|zamanlayıcıları|sayacı|alarmı|hatırlatmayı|hatırlatmaları) "
+    ("zaman_iptal", re.compile(r"^(zamanlayıcı|zamanlayıcıyı|zamanlayıcıları|sayacı|alarmı|hatırlatmayı|hatırlatmaları) "
                                r"(iptal et|kapat|sil|durdur)$"), _zaman_iptal),
     ("ekran_goruntusu", re.compile(r"^(ekran görüntüsü|ekran resmi|screenshot|ekranın (görüntüsünü|fotoğrafını|resmini))"
                                    r"( al| çek)?$"), _ekran_goruntusu),
@@ -1224,7 +1242,70 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
 ]
 
 
+# ── Söyleyiş varyantları (16 Ara, test raporu: 30 söyleyiş yerelde yapılabilecekken Claude'a gidiyordu) ──
+# Cümle olduğu gibi hiçbir kalıba uymazsa sadeleştirilmiş biçimleri denenir; çalışan cümleler etkilenmez.
+_ONES = {"bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9}
+_TENS = {"on": 10, "yirmi": 20, "otuz": 30, "kırk": 40, "elli": 50, "altmış": 60, "yetmiş": 70, "seksen": 80,
+         "doksan": 90}
+_NUMWORD = re.compile(r"\b(?:(?P<t>on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz(?!de\b))"
+                      r"(?: (?P<o>iki|üç|dört|beş|altı|yedi|sekiz|dokuz|bir)\b)?|(?P<o2>iki|üç|dört|beş|altı|yedi|sekiz|dokuz))"
+                      r"(?P<suf>a|e|ya|ye|da|de|ta|te)?\b")
+_POLITE = [
+    (r"\b(lütfen|acaba|bi zahmet|rica etsem)\b", ""),
+    (r"\b(bi tık|bir tık|azıcık|biraz daha|bir az)\b", "biraz"),
+    (r"\b(yarım saat)\b", "30 dakika"), (r"\b(çeyrek saat)\b", "15 dakika"),
+    (r"\bbir buçuk saat\b", "90 dakika"), (r"\b(\d+) 5 saat\b", lambda m: f"{int(m.group(1)) * 60 + 30} dakika"),
+    (r"\b(\d+) buçuk saat\b", lambda m: f"{int(m.group(1)) * 60 + 30} dakika"),
+    (r"^ses (aç|kapat|kıs|yükselt|artır|azalt|düşür)$", r"sesi \1"),
+    (r"\bses seviyesini\b", "sesi"), (r"\bmüzik sesini\b", "müziğin sesini"),
+    (r"\b(\w+?)(abilir|ebilir) misin$", r"\1"), (r"\beder misin$", "et"),
+]
+_ASK = re.compile(r"^(?P<pre>.*\b)(?P<v>\w+?)(?P<suf>ar|er|ır|ir|ur|ür|r) (mısın|misin|musun|müsün)$")
+
+
+def _words_to_digits(t: str) -> str:
+    def sub(m: re.Match) -> str:
+        if m.group("o2"):
+            n = _ONES[m.group("o2")]
+        else:
+            n = 100 if m.group("t") == "yüz" else _TENS[m.group("t")]
+            n += _ONES.get(m.group("o") or "", 0)
+        return f"{n}{m.group('suf') or ''}"
+    t = _NUMWORD.sub(sub, t)
+    return re.sub(r"\bbir (saniye|dakika|saat)\b", r"1 \1", t)
+
+
+def _variants(t: str) -> list[str]:
+    """Kibar biçim, yazıyla sayı, süre ifadeleri sadeleştirilmiş biçimler (asıl cümleden farklı olanlar)."""
+    base = t
+    for pat, rep_ in _POLITE:
+        base = re.sub(pat, rep_, base)
+    base = re.sub(r"\s+", " ", _words_to_digits(base)).strip()
+    out = [base]
+    m = _ASK.match(base)
+    if m:  # "açar mısın" → "aç"; "kilitler misin" → "kilitle"
+        pre, v, suf = m.group("pre"), m.group("v"), m.group("suf")
+        out = [pre + v, pre + v + suf[:-1]] if len(suf) == 2 else [pre + v]
+    return [v.strip() for v in dict.fromkeys(out) if v.strip() and v.strip() != t]
+
+
+# Birleşik komut: "ışığı aç, sonra müziği çal" → parçalar ayrı ayrı (hepsi yerelde eşleşirse)
+_THEN = re.compile(r"\s*(?:,|\bve\b)\s*(?:sonra|ardından)(?: da| de)?\s+|\s*,?\s*\bsonra da\s+", re.I)
+
+
 def route(text: str, phone: bool = False) -> RouterReply | None:
+    parts = [p for p in _THEN.split(text) if p.strip()]
+    if len(parts) > 1:
+        replies = [_route_one(p, phone) for p in parts]
+        if all(replies):
+            r0 = replies[0]
+            urls = [u for r in replies for u in (r.urls or [])] or None
+            return RouterReply(r0.intent, " ".join(r.speak for r in replies), "\n".join(r.display for r in replies),
+                               next((r.action for r in replies if r.action), None), urls)
+    return _route_one(text, phone)
+
+
+def _route_one(text: str, phone: bool = False) -> RouterReply | None:
     _ctx.set({"phone": phone, "text": re.sub(r"^\s*(hey )?jarvis[,:]?\s*", "", text, flags=re.I).strip()})
     t = normalize(text)
     # Hitap kelimesi komutun parçası değil: "jarvis saat kaç", "orada mısın jarvis"
@@ -1236,6 +1317,16 @@ def route(text: str, phone: bool = False) -> RouterReply | None:
         from jarvis.router import pending
 
         pending.clear()  # "bilgisayarı kapat" → "saat kaç" → "evet" artık kapatmaz
+    reply = _match(t)
+    if reply is None:
+        for v in _variants(t):
+            reply = _match(v)
+            if reply is not None:
+                break
+    return reply
+
+
+def _match(t: str) -> RouterReply | None:
     for _name, pattern, handler in INTENTS:
         if pattern.search(t):
             reply = handler(t)

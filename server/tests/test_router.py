@@ -36,7 +36,7 @@ spotify.now_playing = lambda: calls.append(("now",)) or R(True, "np")
 spotify.transfer = lambda w: calls.append(("transfer", w)) or R(True, "akt")
 # Bilgisayar ajanı (kuyruk 6b): gerçek uygulama açılmaz, ekran Gemini'ye gitmez
 from jarvis.agent import apps, core as agent  # noqa: E402
-_KNOWN = {"not defteri": "not defteri", "chrome": "google chrome", "hesap makinesi": "hesap makinesi"}
+_KNOWN = {"not defteri": "not defteri", "chrome": "google chrome", "hesap makinesi": "hesap makinesi", "spotify": "spotify"}
 apps.resolve = lambda s: next(((v, "id") for c in apps._candidates(s) if (v := _KNOWN.get(c))), None)
 apps.open_app = lambda s: (r := apps.resolve(s)) and (calls.append(("app", r[0])) or r[0])
 apps.close_app = lambda s: (r := apps.resolve(s)) and (calls.append(("close", r[0])) or (r[0], 1))
@@ -159,7 +159,41 @@ CASES = [
     ("sonraki şarkı", "muzik", ("skip", False)),
     ("şarkıyı geç", "muzik", ("skip", False)),
     ("önceki şarkıya dön", "muzik", ("skip", True)),
-    ("sesi yüzde 40 yap", "muzik", ("vol", 40, 0)),
+    ("sesi yüzde 40 yap", "ses", ("key", "volume_up", 20)),   # 16 Ara: çıplak "sesi" = sistem sesi
+    ("müziğin sesini yüzde 40 yap", "muzik", ("vol", 40, 0)),
+    # 16 Ara: test raporunda kaçırılan söyleyişler (varyant: kibar biçim, yazıyla sayı, süre)
+    ("ışığı açar mısın", "isik", ("light", 100)),
+    ("ışığı yüzde otuz yap", "isik", ("light", 30)),
+    ("ışığı otuza getir", "isik", ("light", 30)),
+    ("ışığı artırabilir misin", "isik", None),
+    ("ışığı biraz daha aç", "isik", None),
+    ("sesi yüzde otuz yap", "ses", ("key", "volume_up", 15)),
+    ("ses seviyesini yüzde 50 yap", "ses", ("key", "volume_up", 25)),
+    ("ses kapat", "ses", None),
+    ("sesi bi tık kıs", "ses", None),
+    ("müzik sesini kıs", "muzik", None),
+    ("Spotify'da çalan ne", "muzik", ("now",)),
+    ("yarım saat sonra uyandır beni", "zamanlayici", None),
+    ("1,5 saat sonra beni uyar", "zamanlayici", None),
+    ("bir buçuk saat sonra haber ver", "zamanlayici", None),
+    ("yirmi beş dakikalık sayaç kur", "zamanlayici", None),
+    ("geri sayım başlat 3 dakika", "zamanlayici", None),
+    ("zamanlayıcıyı iptal et", "zamanlayici", None),
+    ("bu akşam şemsiye almalı mıyım", "hava", None),
+    ("yarın kar yağar mı", "hava", ("weather", 1)),
+    ("bugün dışarı sıcak mı", "hava", None),
+    ("Steam'deki oyunlar neler", "oyun", None),
+    ("Google'da ara: en iyi pizza", "ara", None),
+    ("kaç testim var", "odev", None),
+    ("bluetooth'u aç", "ayar", ("shell", "ms-settings:bluetooth")),
+    ("Spotify'ı aç", "uygulama", ("app", "spotify")),
+    ("YouTube'u kapat", None, None),
+    ("YouTube'da ne izleyebilirim", None, None),
+    ("ışığı aç, sonra müziği çal", "isik", ("light", 100)),
+    ("ışığı kapat ve sonra müziği durdur", "isik", ("pause",)),
+    ("ışığı aç, sonra müziği çal", "isik", ("resume",)),
+    ("kapıyı çal", None, None),
+    ("telefonumu çal", None, None),
     ("sesi kıs", "ses", ("key", "volume_down", 5)),
     ("müziğin sesini aç", "muzik", ("vol", None, 10)),
     ("karıştırmayı kapat", "muzik", ("shuffle", False)),

@@ -32,13 +32,14 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
   isteyenleri YAPMA, "karar bekleyenler" listesinde bırak.
 - **İŞ KUYRUĞU (sırayla; bitince ✅):**
   1. ✅ Güvenlik hata 1-6. 2. ✅ Ölçüm + dolgu sesi + HUD 14/15/19 + TTS kilidi. ✅ Sonnet. ✅ Kalıcı claude süreci.
-  3. ⏳ Kaçırılan söyleyişler (ŞU AN): probe betiği `%TEMP%\claude\s\272110717953\scratchpad\probe\router_probe.py`
+  3. ✅ Kaçırılan söyleyişler (400 cümlede 354 → 373 doğru; kalan 4: tarihli/tekrarlı hatırlatma özelliği yok, 'ekranda ne var'
+     bilerek ajan değil): probe betiği `%TEMP%\claude\s\272110717953\scratchpad\probe\router_probe.py`
      (kopya; çalıştır: server'da `uv run python -I <yol>`, sonra o klasörde `.venv\Scripts\python -I final_siniflandir.py`).
      Plan: route() eşleşmezse varyant dene (kibar biçim "açar mısın"→"aç", "bi tık"→"biraz", yazıyla sayı→rakam,
      "yarım saat"/"1,5 saat"/"bir buçuk saat"→dakika); hava/ses/müzik/okul/zamanlayıcı kalıpları; ❌'ler: "Spotify'ı aç"
      uygulamayı açsın, "sesi yüzde N" sistem sesi (müzik/spotify denmedikçe), "YouTube'u kapat/durdur/açmasana" ve
      "YouTube'da ne izleyebilirim" arama yapmasın, ", sonra" birleşik komut parçalara bölünsün.
-  4. Orta hatalar: 7 sabah özeti soğuk açılışta, 12 sessize al/çıkar ayrımı, 13 boş Learn sayfası = hata, 16-18 Android
+  4. ⏳ (SIRADAKİ) Orta hatalar: 7 sabah özeti soğuk açılışta, 12 sessize al/çıkar ayrımı, 13 boş Learn sayfası = hata, 16-18 Android
      (401 eşleşme silme, JSON çökmesi, Tailscale kopuk mesajı; APK derle), 21 Claude oturumu sınırla. Düşükler.
   5. Ajan (skydive A1-A6, B1-B6, C1, C3, C4): adım süre ölçümü, değişim algılama, kısa çıktı, UIA hızlandırma,
      fareyle devretme, görev sırasında sesle düzeltme, öğret/çiz modu, görünür fare, ilerleme anlatımı, geri sayım, eylem dizisi, makrolar.

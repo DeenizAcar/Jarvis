@@ -126,6 +126,10 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Niyet yönlendirici (`jarvis/router/intents.py`): kalıpları dar tut; Türkçe için `tr_lower`
   (I→ı, İ→i). **Bekleyen soru** (`router/pending.py`, 16 Ara): güç onayı ve Claude'un ekran görevi tek, 60 sn'lik soru;
   cevap ("evet"/"iptal") dışında HER cümle onu düşürür (eskiden "kapat" → "saat kaç" → "evet" PC'yi kapatıyordu).
+  **Varyantlar (16 Ara):** cümle hiçbir kalıba uymazsa `_variants` sadeleştirir (kibar biçim "açar mısın"→"aç", "bi tık"→"biraz",
+  yazıyla sayı→rakam, "yarım saat"/"1,5 saat"→dakika) ve yeniden dener; ", sonra" birleşik komut parçalara bölünür
+  (hepsi eşleşirse). Çıplak "sesi …" = sistem sesi; Spotify için "müziğin sesi". "Spotify'ı aç" uygulamayı açar.
+  400 cümlelik deneme betiği: `docs/devir.md` iş kuyruğu 3. madde.
   `_original` istek başına `ContextVar`. "ekranı kapat" = monitörü kapat (`pc.monitor_off`), PC'yi değil.
   Henüz yapılmamış modüller "Aşama X'te geliyor" der, Claude'a gitmez. Claude'a giden
   soruları görmek için `message` tablosunda `source='claude'` satırlarının önceki kullanıcı mesajına bak.
