@@ -27,6 +27,11 @@ CASES = [
     ("evet", True, (True, "evet")),
     ("evet", False, (False, "")),
     ("şey", True, (False, "")),
+    # 16 Ara test raporu (hata 5): "r"siz biçimler hitap değil
+    ("ceviz kırmak lazım", False, (False, "")),
+    ("gaviz", False, (False, "")),
+    ("bu çavız ne", False, (False, "")),
+    ("Cervis saat kaç", False, (True, "saat kaç")),
 ]
 bad = 0
 for text, follow, want in CASES:

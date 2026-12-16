@@ -73,7 +73,17 @@ RISKY = re.compile(r"\b(gönder\w*|send|sil|silin|delete|kaldır\w*|remove|çöp
                    r"purchase|sipariş\w*|order|checkout|onayla\w*|confirm|yayınla\w*|publish|paylaş\w*|share|post|"
                    r"submit|teslim\w*|upload|yükle|abone\w*|subscribe|unsubscribe|çıkış yap|sign out|log ?out|"
                    r"hesabı|transfer|kalıcı)\b", re.I)
-RISKY_KEYS = {"delete", "del", "shift+delete", "shift+del", "ctrl+enter", "ctrl+return", "alt+s"}
+RISKY_KEYS = {"delete", "del", "shift+delete", "shift+del", "ctrl+enter", "ctrl+return", "alt+s",
+              # 16 Ara test raporu (hata 3): komut çalıştırma, pencere/sekme kapatma
+              "win+r", "alt+f4", "ctrl+w", "ctrl+shift+w", "ctrl+f4", "ctrl+shift+delete", "win+x", "ctrl+shift+esc"}
+# Onay diyaloğu düğmeleri: silme/kapatma diyaloğunun "Evet"i RISKY'ye takılmıyordu.
+CONFIRM_BUTTONS = re.compile(r"^\s*(evet|tamam|ok|okay|yes|allow|izin ver|kabul( et)?|accept|agree|onay)\s*$", re.I)
+# Mesaj/e-posta uygulamaları: Enter (ya da yazılan metindeki satır sonu) gönderir.
+MESSAGING = re.compile(r"(gmail|outlook|mail|posta|whatsapp|mesaj|message|discord|telegram|teams|slack|instagram|"
+                       r"messenger|signal|twitter|x\.com)", re.I)
+# Ajanın onaysız açabileceği alan adları (alt alan adları dahil); dışındakiler sorulur.
+SAFE_DOMAINS = ("google.com", "youtube.com", "wikipedia.org", "github.com", "ieu.edu.tr", "spotify.com",
+                "stackoverflow.com", "microsoft.com", "bing.com", "duckduckgo.com")
 
 
 class Stopped(Exception):
@@ -246,15 +256,43 @@ def risk_of(act: dict, target: dict | None, snap: dict) -> str | None:
     a = act.get("action")
     if act.get("risk") == "confirm":
         return act.get("risk_reason") or act.get("thought") or "riskli adım"
-    if a in ("click", "double_click") and target and RISKY.search(target.get("name") or ""):
-        return f"\"{target.get('name')}\" düğmesine basmak"
-    if a == "key" and (act.get("keys") or "").lower().replace(" ", "") in RISKY_KEYS:
+    name = (target or {}).get("name") or ""
+    if a in ("click", "double_click") and target and (RISKY.search(name) or CONFIRM_BUTTONS.match(name)):
+        return f"\"{name}\" düğmesine basmak"
+    keys = (act.get("keys") or "").lower().replace(" ", "").replace("windows+", "win+").replace("super+", "win+")
+    if a == "key" and keys in RISKY_KEYS:
         return f"{act.get('keys')} tuşu"
-    if a == "key" and (act.get("keys") or "").lower() in ("enter", "return"):
-        title = ((snap.get("window") or {}).get("title") or "")
-        if re.search(r"(gmail|outlook|mail|posta|whatsapp|mesaj|message)", title, re.I):
-            return "mesaj/e-posta penceresinde Enter (gönderebilir)"
+    title = ((snap.get("window") or {}).get("title") or "") + " " + ((snap.get("window") or {}).get("process") or "")
+    if a == "key" and keys in ("enter", "return") and MESSAGING.search(title):
+        return "mesaj/e-posta penceresinde Enter (gönderebilir)"
+    if a == "type" and re.search(r"[\r\n]", act.get("text") or ""):
+        # type_text satır sonunda Enter'a basar: sohbet/e-postada onaysız gönderim olurdu
+        return "satır sonu içeren metin yazmak (Enter'a basar, gönderebilir)"
+    if a == "open_url":
+        host = _host(act.get("text") or "")
+        if not host or not any(host == d or host.endswith("." + d) for d in _safe_domains()):
+            return f"{host or 'bilinmeyen'} adresini açmak"
     return None
+
+
+def _safe_domains() -> set[str]:
+    """SAFE_DOMAINS + Jarvis'in "X'i aç" sitelerinin alan adları (www. olmadan)."""
+    from jarvis.modules import commands
+
+    hosts = {_host(u) for u in commands.SITES.values()}
+    return set(SAFE_DOMAINS) | {h.removeprefix("www.") for h in hosts if h}
+
+
+def _host(url: str) -> str:
+    from urllib.parse import urlsplit
+
+    url = url.strip()
+    if url and "://" not in url:
+        url = "https://" + url
+    try:
+        return (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return ""
 
 
 def _confirm(run: Run, overlay, text: str, timeout: float) -> bool:

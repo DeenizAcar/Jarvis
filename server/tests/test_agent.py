@@ -148,6 +148,24 @@ check("e-postada Enter riskli", core.risk_of({"action": "key", "keys": "enter"},
 check("Not Defteri'nde Enter riskli değil", core.risk_of({"action": "key", "keys": "enter"}, None,
                                                         {"window": {"title": "Not Defteri"}}) is None)
 
+# 11b) 16 Ara test raporu (hata 3): risk kapısındaki delikler
+R = core.risk_of
+note = {"window": {"title": "Not Defteri", "process": "notepad.exe"}}
+check("satır sonlu metin riskli", R({"action": "type", "text": "selam\nnasılsın"}, None, note) is not None)
+check("düz metin riskli değil", R({"action": "type", "text": "selam nasılsın"}, None, note) is None)
+for k in ("win+r", "Win + R", "windows+r", "alt+f4", "ctrl+w"):
+    check(f"{k} riskli", R({"action": "key", "keys": k}, None, note) is not None)
+check("ctrl+l riskli değil", R({"action": "key", "keys": "ctrl+l"}, None, note) is None)
+for b in ("Evet", "Tamam", "OK", "Yes", "İzin ver"):
+    check(f"\"{b}\" düğmesi riskli", R({"action": "click"}, {"name": b}, note) is not None)
+check("\"Dosya\" düğmesi riskli değil", R({"action": "click"}, {"name": "Dosya"}, note) is None)
+check("Discord'da Enter riskli", R({"action": "key", "keys": "enter"}, None,
+                                   {"window": {"title": "#genel", "process": "Discord.exe"}}) is not None)
+check("youtube.com onaysız", R({"action": "open_url", "text": "https://www.youtube.com/watch?v=1"}, None, note) is None)
+check("learn onaysız", R({"action": "open_url", "text": "learn.ieu.edu.tr/student"}, None, note) is None)
+check("bilinmeyen site sorulur", R({"action": "open_url", "text": "evil-example.ru/x"}, None, note) is not None)
+check("benzer ad kandırmaz", R({"action": "open_url", "text": "https://google.com.evil.ru"}, None, note) is not None)
+
 # 12) Kota dolunca: tüm modeller 429 → QuotaError mesajı
 import urllib.error  # noqa: E402
 

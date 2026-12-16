@@ -21,6 +21,7 @@ youtube.connected = lambda: []  # gerçek keyring'e bakma
 topics.todays = lambda today=None: ["Süt neden kesilir?", "Deniz neden tuzludur?"]
 topics.desktop = lambda: __import__("pathlib").Path(tempfile.mkdtemp())  # gerçek masaüstüne yazma
 pc.cancel_shutdown = lambda: calls.append(("cancel",)) or True
+pc.monitor_off = lambda: calls.append(("monitor_off",)) or True
 from jarvis.modules import school  # noqa: E402
 school.open_on_pc = lambda urls, limit=6: calls.append(("open_homework", len(urls))) or len(urls)
 R = spotify.Result
@@ -209,6 +210,19 @@ CASES = [
     ("pencereyi kapat", None, None),
     ("ışığı aç ve perdeyi kapat", None, None),  # "X aç ve Y": X uygulama değil → Claude
     ("dur", None, None),                  # çalışan görev yokken
+    # 16 Ara test raporu güvenlik düzeltmeleri (olumsuz vakalar)
+    ("bilgisayarı kapat", "pc_guc_onay", None),
+    ("saat kaç", "saat", None),
+    ("evet", None, None),            # araya başka komut girdi: eski güç onayı düştü, PC kapanmaz
+    ("bilgisayarı kapat", "pc_guc_onay", None),
+    ("iptal", "pc_guc", None),
+    ("evet", None, None),
+    ("ekranı kapat", "ekran_kapat", ("monitor_off",)),
+    ("monitörleri kapat", "ekran_kapat", ("monitor_off",)),
+    ("ekranı kilitle", "pc_guc", ("power", "kilitle")),
+    ("ekranda ne yazıyor", None, None),
+    ("bilgisayarda ne var", None, None),
+    ("bilgisayarda hangi programlar açık?", None, None),
     # eskiler bozulmadı mı
     ("bilgisayarı kapat", "pc_guc_onay", None),
     ("hayır", "pc_guc", None),
@@ -247,6 +261,24 @@ ok = topics._already_done("soğan neden göz yakar", [], ["soğan doğrarken ned
     not topics._already_done("köpekler neden havlar", [], ["soğan doğrarken neden ağlarız"])
 bad += not ok
 print("OK  " if ok else "FAIL", "yapılmış konu alanı elenir")
+
+# Claude'un önerdiği ekran görevi: "evet" başlatır, araya giren cümle düşürür
+from jarvis.router import pending  # noqa: E402
+for between, want in [(None, True), ("saat kaç", False)]:
+    calls.clear()
+    pending.ask("agent_task", task="not defterini aç", phone=False)
+    if between:
+        intents.route(between)
+    r = intents.route("evet")
+    ok = (("agent", "not defterini aç") in calls) == want
+    bad += not ok
+    print("OK  " if ok else "FAIL", "ajan görevi onayı", "araya:" + str(between), calls)
+# "chrome aç please" ajanı başlatmaz
+calls.clear()
+r = intents.route("chrome aç please")
+ok = not any(c[0] == "agent" for c in calls)
+bad += not ok
+print("OK  " if ok else "FAIL", "chrome aç please ajan değil", r.intent if r else None, calls)
 
 # Işık tutmadıysa (16 Ara: betik "OK 10", hedef 50) "yüzde 50" demez, gerçek seviyeyi söyler
 _set = smartthings.set_level

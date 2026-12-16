@@ -41,6 +41,17 @@ def _later(seconds: float, fn, *args) -> None:
     t.start()
 
 
+@real_effect(True)
+def monitor_off() -> bool:
+    """Ekranları kapatır (PC çalışmaya devam eder; fare/klavye açar). 16 Ara: "ekranı kapat" PC'yi kapatma soruyordu."""
+    def _off() -> None:
+        # SendMessage yayın penceresi takılabilir: PostMessage + kısa gecikme (cevap önce okunsun)
+        ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2)  # HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, kapalı
+
+    _later(4, _off)
+    return True
+
+
 def lock() -> bool:
     return bool(ctypes.windll.user32.LockWorkStation())
 
@@ -123,17 +134,21 @@ def cancel_shutdown() -> bool:
 
 
 def set_pending(action: str) -> None:
-    kv_set(PENDING_KEY, json.dumps({"action": action, "expires": (datetime.now() + PENDING_TTL).isoformat()}))
+    """Güç onayı Jarvis'in tek bekleyen sorusu olarak (`router.pending`): başka bir cümle gelince düşer."""
+    from jarvis.router import pending
+
+    pending.ask("power", PENDING_TTL, action=action)
 
 
 def take_pending() -> str | None:
-    """Onay bekleyen işlemi (süresi dolmadıysa) alır ve temizler."""
-    raw = kv_get(PENDING_KEY)
-    if not raw:
+    """Onay bekleyen güç işlemini (süresi dolmadıysa) alır ve temizler. Bekleyen soru güç değilse dokunmaz."""
+    from jarvis.router import pending
+
+    p = pending.peek()
+    if not p or p["kind"] != "power":
         return None
-    kv_set(PENDING_KEY, None)
-    p = json.loads(raw)
-    return p["action"] if datetime.fromisoformat(p["expires"]) > datetime.now() else None
+    pending.take()
+    return p["data"]["action"]
 
 
 # ── Wake-on-LAN bilgisi (telefon paketi kendisi yollar) ──────────────────────

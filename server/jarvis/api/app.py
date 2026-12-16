@@ -269,7 +269,15 @@ async def _answer(text: str, device: Device) -> ChatOut:
         from jarvis.agent import core as agent
 
         log.info("Claude → bilgisayar görevi: %s", reply.computer_task)
-        said = await asyncio.to_thread(agent.start, reply.computer_task, phone)
+        if phone:  # telefondan yazılan istek bilinçli: doğrudan başla
+            said = await asyncio.to_thread(agent.start, reply.computer_task, phone)
+        else:
+            # PC'de (sürekli dinleme, yanlış duyuş olabilir) fare/klavyeyi almadan önce sor (16 Ara, hata 6).
+            # "evet" intents._onay → agent.start; başka bir cümle soruyu düşürür.
+            from jarvis.router import pending
+
+            pending.ask("agent_task", task=reply.computer_task, phone=phone)
+            said = f"Bunu ekranda yapayım mı: {reply.computer_task}? Evet dersen başlarım."
         msg = _save(Message(device_id=device.id, role="jarvis", text=said, speak=said, source="claude", intent="ajan"))
         return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", intent="ajan",
                        created_at=msg.created_at)

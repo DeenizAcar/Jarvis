@@ -10,6 +10,7 @@ yanlışlıkla burada yakalanmamalı.
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Callable
@@ -324,11 +325,23 @@ def _iyi_geceler(_: str) -> RouterReply:
 _GUC_SORU = {"kilitle": "Bilgisayarı kilitleyeyim mi?", "uyut": "Bilgisayarı uyutayım mı?",
              "kapat": "Bilgisayarı kapatayım mı?", "yeniden_baslat": "Bilgisayarı yeniden başlatayım mı?"}
 # Whisper "PC'yi"yi "pisiyi", "seri", "pc yi" diye; "kilitle"yi "kilitli" diye duyabiliyor (13 Kas log'u).
-_PC_ADI = r"(pc ?yi|pc|pisi ?yi|pisi|seri|bilgisayar(ı|ımı|i)?|laptop(u|umu)?|ekranı)"
+# "ekranı" PC adı DEĞİL (16 Ara, hata 2: "ekranı kapat" bilgisayarı kapatma onayı soruyordu); sadece kilitlemede geçer.
+_PC_ADI = r"(pc ?yi|pc|pisi ?yi|pisi|seri|bilgisayar(ı|ımı|i)?|laptop(u|umu)?)"
 _PC_GUC = re.compile(
-    rf"^({_PC_ADI} )?(?P<a>kilitle|kilitli|kilitler misin|kilitle(yebilir misin)?)$"
+    rf"^({_PC_ADI} |ekranı )?(?P<a>kilitle|kilitli|kilitler misin|kilitle(yebilir misin)?)$"
     rf"|^({_PC_ADI} )?(?P<b>uyut|uyutur musun|uyku moduna al|uykuya al|uyusun)$"
     rf"|^{_PC_ADI} (?P<c>kapat|kapatır mısın|kapansın|yeniden başlat|yeniden başlatır mısın|aç)$")
+
+
+_EKRAN_KAPAT = re.compile(r"^(ekranı|ekranları|ekranlarımı|ekranımı|monitörü|monitörleri|monitörlerimi|monitörümü) "
+                          r"(kapat|kapatır mısın|söndür|karart)$")
+
+
+def _ekran_kapat(_: str) -> RouterReply:
+    from jarvis.modules import pc
+
+    pc.monitor_off()
+    return _say("ekran_kapat", "Ekranları kapatıyorum; fareyi oynatınca açılır.")
 
 
 def _do_power(action: str) -> RouterReply:
@@ -364,15 +377,25 @@ def _pc_guc(t: str) -> RouterReply:
     return _do_power(action)
 
 
+_ONAY = re.compile(r"^(evet|evet eminim|eminim|onayla|onaylıyorum|evet (kapat|uyut|kilitle|yap|başlat))$")
+_IPTAL = re.compile(r"^(hayır|iptal|iptal et|vazgeç|vazgeçtim|boş ?ver|kapatma|kapatmayı iptal et)$")
+_ANSWER = re.compile(f"{_ONAY.pattern}|{_IPTAL.pattern}")
+
+
 def _onay(_: str) -> RouterReply | None:
     from jarvis.agent import core as agent
     from jarvis.modules import pc
 
+    from jarvis.router import pending
+
     if agent.pending_confirm():  # bilgisayar ajanı riskli adım için onay bekliyor
         return _say("ajan", agent.answer_confirm(None, True))
-
-    action = pc.take_pending()
-    return _do_power(action) if action else None  # bekleyen iş yoksa "evet" Claude'a gider
+    p = pending.take()  # tek bekleyen soru; başka cümle gelince route() onu düşürür
+    if p and p["kind"] == "power":
+        return _do_power(p["data"]["action"])
+    if p and p["kind"] == "agent_task":
+        return _say("ajan", agent.start(p["data"]["task"], from_phone=p["data"].get("phone", False)))
+    return None  # bekleyen soru yoksa "evet" Claude'a gider
 
 
 def _iptal(_: str) -> RouterReply | None:
@@ -385,8 +408,11 @@ def _iptal(_: str) -> RouterReply | None:
         agent.stop()
         return _say("ajan", "Görevi durdurdum.")
 
-    if pc.take_pending():
-        return _say("pc_guc", "Tamam, vazgeçtim.")
+    from jarvis.router import pending
+
+    p = pending.take()
+    if p:
+        return _say("ajan" if p["kind"] == "agent_task" else "pc_guc", "Tamam, vazgeçtim.")
     if pc.cancel_shutdown():
         return _say("pc_guc", "Kapatmayı iptal ettim.")
     from jarvis.modules import publish  # bekleyen paylaşım varsa çıplak "iptal" de onu durdurur
@@ -694,16 +720,32 @@ def _mod(t: str) -> RouterReply | None:
 # metne uygulanır (küçük harf, kesme işareti ve noktalama yok). İşleyici None dönerse
 # sıradaki kalıplara (en sonda Claude'a) geçilir.
 # --- Bilgisayar ajanı (kuyruk 6b) ---
-_original = {"text": "", "phone": False}  # route() doldurur: ajana noktalama/URL bozulmadan gitsin; telefondan mı
+class _Original:
+    """route() doldurur: ajana noktalama/URL bozulmadan gitsin; telefondan mı. İstek başına (ContextVar):
+    istekler asyncio.to_thread ile paralel koşuyor, modül genelindeki sözlük yarışıyordu (16 Ara, hata 4)."""
+
+    def __getitem__(self, k: str):
+        return _ctx.get()[k]
+
+
+_ctx: ContextVar[dict] = ContextVar("route_ctx", default={"text": "", "phone": False})
+_original = _Original()
 _AJAN = re.compile(r"^(bilgisayarda|ekranda|pcde|pc de) (?P<task>.{6,})$"
                    r"|^(?P<app>.{2,40}?) (aç|başlat) (ve )?(?P<rest>.{4,})$")
 _APP_KAPAT = re.compile(r"^(?P<app>.{2,40}?) kapat$")
+_SORU = re.compile(r"(^| )(ne|neler|nedir|nasıl|kaç|hangi|hangisi|nerede|neresi|kim|niye|neden)( |$)"
+                   r"|(^| )(mı|mi|mu|mü|mısın|misin|musun|müsün)$|\?$")
 
 
 def _ajan(t: str) -> RouterReply | None:
     from jarvis.agent import core as agent
 
     m = _AJAN.match(t)
+    # Soru ajan görevi değil (16 Ara, hata 6): "ekranda ne yazıyor", "bilgisayarda ne var" fareyi ele alıyordu
+    if _SORU.search(m.group("task") or m.group("rest") or ""):
+        return None
+    if m.group("rest") and len(m.group("rest").split()) < 2:  # "chrome aç please": tek kelimelik ek görev değil
+        return None
     if m.group("app"):
         from jarvis.agent import apps
 
@@ -1128,9 +1170,10 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
                          r"( ?(nasılsın|naber|ne haber|iyi misin))?$"), _selam),
     ("tesekkur", re.compile(r"^(çok )?(teşekkürler|teşekkür ederim|sağ ol|sağol|eyvallah)( jarvis)?$"), _tesekkur),
     ("iyi_geceler", re.compile(r"^iyi geceler$"), _iyi_geceler),
+    ("ekran_kapat", _EKRAN_KAPAT, _ekran_kapat),
     ("pc_guc", _PC_GUC, _pc_guc),
-    ("onay", re.compile(r"^(evet|evet eminim|eminim|onayla|onaylıyorum|evet (kapat|uyut|kilitle|yap|başlat))$"), _onay),
-    ("iptal", re.compile(r"^(hayır|iptal|iptal et|vazgeç|vazgeçtim|boş ?ver|kapatma|kapatmayı iptal et)$"), _iptal),
+    ("onay", _ONAY, _onay),
+    ("iptal", _IPTAL, _iptal),
     ("guzin_acil", _ACIL, _acil),
     ("konu", _KONU, _konu),
     ("konu_sec", _KONU_SEC, _konu_sec),
@@ -1182,14 +1225,17 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
 
 
 def route(text: str, phone: bool = False) -> RouterReply | None:
-    _original["phone"] = phone
-    _original["text"] = re.sub(r"^\s*(hey )?jarvis[,:]?\s*", "", text, flags=re.I).strip()
+    _ctx.set({"phone": phone, "text": re.sub(r"^\s*(hey )?jarvis[,:]?\s*", "", text, flags=re.I).strip()})
     t = normalize(text)
     # Hitap kelimesi komutun parçası değil: "jarvis saat kaç", "orada mısın jarvis"
     t = re.sub(r"^(hey )?jarvis\s*|\s*jarvis$", "", t).strip()
     t = re.sub(r"\s+jarvis\s+", " ", t)  # "günaydın jarvis özetleri ver"
     if not t:
         return _say("ping", "Buradayım Deniz.") if normalize(text) else _say("bos", "Bir şey yazmadın.")
+    if not _ANSWER.match(t):
+        from jarvis.router import pending
+
+        pending.clear()  # "bilgisayarı kapat" → "saat kaç" → "evet" artık kapatmaz
     for _name, pattern, handler in INTENTS:
         if pattern.search(t):
             reply = handler(t)

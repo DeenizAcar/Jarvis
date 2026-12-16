@@ -15,7 +15,8 @@ import re
 from jarvis.router.intents import normalize
 
 # Hitap biçimleri (normalize edilmiş, ek almamış): jarvis, jarvıs, carvis, cervis, çarvis, jervis, garvis, jarviz…
-_NAME = r"(?:[jcçg][aeı]r?v[iı][sz]|ciarvis|jarvas|jarves)"
+# "r" zorunlu: isteğe bağlıyken "ceviz", "gaviz", "çavız" de hitap sayılıyordu (16 Ara test raporu, hata 5).
+_NAME = r"(?:[jcçg][aeı]rv[iı][sz]|ciarvis|jarvas|jarves)"
 _START = re.compile(rf"^(?:(?:hey|hay|ey|hi|selam|tamam)\s+)?{_NAME}(?:\s+|$)(?P<rest>.*)$")
 _SHORT = {"evet", "hayır", "dur", "durdur", "iptal", "tamam", "yeter", "vazgeç", "teşekkürler", "sağ ol"}
 _END = re.compile(rf"^(?P<rest>.*?)\s+(?:hey\s+)?{_NAME}$")

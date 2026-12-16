@@ -124,7 +124,10 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Kimlik: telefon `uv run jarvis-pair` koduyla eşleşir, `Authorization: Bearer` token'ı alır
   (PC sadece SHA-256 özetini tutar). Açık uç noktalar: `/`, `/health`, `/apk`, `/api/pair`.
 - Niyet yönlendirici (`jarvis/router/intents.py`): kalıpları dar tut; Türkçe için `tr_lower`
-  (I→ı, İ→i). Henüz yapılmamış modüller "Aşama X'te geliyor" der, Claude'a gitmez. Claude'a giden
+  (I→ı, İ→i). **Bekleyen soru** (`router/pending.py`, 16 Ara): güç onayı ve Claude'un ekran görevi tek, 60 sn'lik soru;
+  cevap ("evet"/"iptal") dışında HER cümle onu düşürür (eskiden "kapat" → "saat kaç" → "evet" PC'yi kapatıyordu).
+  `_original` istek başına `ContextVar`. "ekranı kapat" = monitörü kapat (`pc.monitor_off`), PC'yi değil.
+  Henüz yapılmamış modüller "Aşama X'te geliyor" der, Claude'a gitmez. Claude'a giden
   soruları görmek için `message` tablosunda `source='claude'` satırlarının önceki kullanıcı mesajına bak.
   "Ödevlerim ne durumda" PC HUD'undan sorulursa ödev sayfaları tarayıcıda açılır (`RouterReply.urls`).
 - **Claude selamı** (`brain/warmup.py`): `[brain] warmup_time` (07:30) haiku'ya "selam" → 5 saatlik
@@ -332,7 +335,11 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   tek PowerShell; şifre alanı değeri okunmaz) → Gemini REST (`[agent] models`, varsayılan `gemini-3.1-flash-lite`,
   ücretsiz AI Studio anahtarı: keyring `gemini_api_key` → `GEMINI_API_KEY` → HKCU\Environment) → tek eylem JSON.
   **Gemini'nin koordinatları yanlış** (görev çubuğunda Store'u gösterdi): tıklama UIA öğe numarasıyla, koordinat yedek.
-- **Güvenlik:** şifre alanına yazmaz; CAPTCHA'da "ask"; riskli adım (model "confirm" der ya da hedef adı/tuş
+- **Güvenlik (16 Ara test raporu sonrası genişledi):** satır sonlu `type` (Enter'a basar), `win+r`/`alt+f4`/`ctrl+w`,
+  "Evet/Tamam/OK/Yes" düğmeleri, sohbet uygulamalarında Enter ve `SAFE_DOMAINS` + `commands.SITES` dışı `open_url` sorulur.
+  Soru cümlesi ("ekranda ne yazıyor") ve tek kelimelik ek ("chrome aç please") ajanı başlatmaz. Claude'un `computer_task`'ı
+  PC'de önce "yapayım mı?" sorar (telefondan yazılansa doğrudan başlar).
+  Ayrıca: şifre alanına yazmaz; CAPTCHA'da "ask"; riskli adım (model "confirm" der ya da hedef adı/tuş
   `RISKY`/`RISKY_KEYS`'e uyar, e-posta/mesaj penceresinde Enter) → PC şeridi + telefon (`agent_confirm`, APK 0.5.3+
   Evet/Hayır, `/api/agent/confirm`) + sesli "evet/hayır"; 120 sn cevap yoksa yapılmaz.
   **Sonuç bildirimi** telefona sadece görev telefondan verildiyse ya da Deniz PC başında değilse (`pc.user_away`: kilitli

@@ -24,6 +24,11 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 - Deniz "devret" / "devir yaz" derse: durumu güncelle, commit + push, "diğer hesapta 'devir' de" diye bitir.
 
 ## Şu anki durum
+
+- **Güvenlik düzeltmeleri (16 Ara gece, test raporu §4 adım 1, commit'li):** hata 1 (eski "evet" → tek bekleyen soru,
+  `router/pending.py`), 2 ("ekranı kapat" = monitör), 3 (ajan risk kapısı), 4 (`_original` ContextVar), 5 ("ceviz"),
+  6 (ajan başlatma daraltıldı, Claude görevi PC'de onaylı). Olumsuz testler eklendi, hepsi geçiyor. Yapılmadı: Android 401
+  eşleşme silme (APK gerektirir). **Sıradaki:** rapor §4 adım 2 (ölçüm + dolgu sesi + HUD sağırlaşma) ya da Deniz'in seçimi.
 _Son güncelleme: 16 Ara 2026 akşam, Opus 5.5._
 
 - **Test raporu bitti (16 Ara akşam, commit'li):** [docs/test-raporu.md](test-raporu.md). 4 alt ajan (Haiku/Sonnet/Sonnet/Opus)
