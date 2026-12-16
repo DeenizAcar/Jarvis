@@ -361,6 +361,13 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   **Sonuç bildirimi** telefona sadece görev telefondan verildiyse ya da Deniz PC başında değilse (`pc.user_away`: kilitli
   ya da 2 dk klavye/fare yok) gider; hatırlatmalar da öyle (16 Ara: PC başındayken "görev bitti" gereksizdi). Esc×2 (fiziksel, `stopkeys.py`)
   ya da "dur"/"iptal" durdurur. Kota dolarsa (429) durur, ücretli yola geçmez. Günlük `%LOCALAPPDATA%\Jarvis\agent_runs`.
+- **Skydive iyileştirmeleri (16 Ara):** adım süreleri günlükte (`event=timing`, ms: shot/uia/model/act/wait); sabit uyku yerine
+  `winio.settle` (96 px gri kare farkı, ilk iki kareden gürültü eşiği; HUD animasyonu yüzünden); UIA hızlı yol tek `FindAll` +
+  `CacheRequest` (`uia-durum.ps1`, "slow" öneki eski gezinti); imleç kayar (`winio.glide`), Deniz fareyi oynatırsa (`user_moved`)
+  sıradaki adımdan önce sorar; görev sürerken kalıba uymayan 2+ kelime `run.inbox` → istemde "DENİZ … EKLEDİ"; Deniz başında
+  değilse eylem türü değişince kısa anlatım; öğret modu ("X nerede … göster" → tıklamaz, `overlay.highlight` çerçeve);
+  C4: görevde geçmeyen e-posta/adres/uzun numara yazmak sorulur; C1: şemada `then` (en çok 4 klavye adımı, pencere hwnd'si
+  değişirse/riskliyse durur). Bekleyen Deniz kararları: A4 JPEG (Pillow), B6 geri sayım, hassas pencerelerde Gemini, D1.
 - **Şerit** (`overlay.py`) AYRI SÜREÇ: tkinter servis içinde iş parçacığında çalışınca süreç kapanırken
   `Tcl_AsyncDelete` ile çöküyor. Odak çalmaz (yeni süreç ön planı alır → açılınca önceki pencereye geri verir,
   `SW_SHOWNOACTIVATE`), ekran görüntüsüne girmez (`WDA_EXCLUDEFROMCAPTURE`; bu yüzden ekran görüntüsünde göremezsin).
