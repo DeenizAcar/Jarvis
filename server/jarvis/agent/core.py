@@ -103,6 +103,8 @@ class Run:
     from_phone: bool = False     # görev telefondan verildi: sonuç telefona bildirilir
     history: list[str] = field(default_factory=list)
     inbox: list[str] = field(default_factory=list)  # görev sürerken Deniz'in sesle eklediği düzeltmeler (B2)
+    narrate: bool = False        # Deniz PC başında değil: ilerleme PC hoparlöründen anlatılır (B5)
+    last_kind: str = ""
 
 
 _lock = threading.Lock()
@@ -341,6 +343,12 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
     cfg = load_config().agent
     winio.dpi_aware()
     winio.last_pos = None  # görev başı: Deniz'in imleci serbest
+    try:  # ajanın kendi tuş/fare olayları boşta süresini sıfırlar: kararı görev başında ver
+        from jarvis.modules import pc as _pc
+
+        run.narrate = run.from_phone or _pc.user_away()
+    except Exception:  # noqa: BLE001
+        run.narrate = run.from_phone
     ui = uia.Uia()
     fails = 0
     try:
@@ -405,6 +413,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
                     if run.stop.is_set():
                         raise Stopped
                     return False, "Fareyi sen aldın, görevi bıraktım."
+            _narrate(run, act)
             t = time.perf_counter()
             note = _do(act, pt, mon, run)
             tm["act"] = int((time.perf_counter() - t) * 1000)
@@ -422,6 +431,25 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
         return False, f"{cfg.max_steps} adımda bitiremedim, bıraktım."
     finally:
         ui.close()
+
+
+# İlerleme anlatımı (Skydive raporu B5): eylem türü değişince kısa, önbelleğe giren sabit cümle
+_NARRATION = {"open_app": "Uygulamayı açıyorum.", "open_url": "Sayfayı açıyorum.", "type": "Yazıyorum.",
+              "scroll": "Sayfada ilerliyorum."}
+
+
+def _narrate(run: Run, act: dict) -> None:
+    a = act.get("action", "")
+    if not run.narrate or a == run.last_kind or a not in _NARRATION:
+        run.last_kind = a or run.last_kind
+        return
+    run.last_kind = a
+    try:
+        from jarvis.modules import watch
+
+        watch.speak_on_pc(_NARRATION[a])
+    except Exception as e:  # noqa: BLE001
+        log.info("Anlatım çalınamadı: %s", e)
 
 
 def _notes(run: Run) -> str:
