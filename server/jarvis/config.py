@@ -53,6 +53,9 @@ class NotifyConfig:
 class SchoolConfig:
     # OBS/IEULearn kontrol saatleri (gece yok, brief §5.1: 2-3 saatte bir)
     check_hours: str = "8,11,14,17,20,23"
+    # IEULearn (yeni ödev/test/not) active_hours içinde N dakikada bir; 0 = check_hours'a uy.
+    # 16 Ara, Deniz: ödev bildirimi 3 saate kadar geç geliyordu (check_hours sadece OBS'de kaldı).
+    learn_minutes: int = 15
     # Hatırlatma ve OBS "canlı tut" isteklerinin çalıştığı saatler
     active_hours: str = "8-23"
     keepalive_minutes: int = 10

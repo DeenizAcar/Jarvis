@@ -47,9 +47,12 @@ def boom():
     raise school.learn_mod.LearnError("bağlantı yok")
 
 
-for _ in range(5):
+for _ in range(7):
     school.checked("learn", boom)
-check("3 hatadan sonra tek bildirim", sent == ["IEULearn kontrol edilemiyor"])
+check("learn: 15 dk'da bir kontrol, 7 hata henüz bildirimsiz", sent == [])
+for _ in range(3):
+    school.checked("learn", boom)
+check("learn: 8 hatadan sonra tek bildirim", sent == ["IEULearn kontrol edilemiyor"])
 school.checked("learn", lambda: None)
 check("düzelince 'yine çalışıyor'", sent[-1] == "IEULearn yine çalışıyor")
 check("sayaç sıfırlandı", '"count": 0' in (kv_get("check_fail_learn") or ""))
@@ -57,6 +60,11 @@ sent.clear()
 school.checked("learn", boom)
 school.checked("learn", lambda: None)
 check("tek hata bildirimsiz düzelir", sent == [])
+for _ in range(3):
+    school.checked("obs", lambda: (_ for _ in ()).throw(school.ObsError("yok")))
+check("obs: 3 hatada bildirim (eşik değişmedi)", len(sent) == 1)
+school.checked("obs", lambda: None)
+sent.clear()
 
 # ── Güzin acil ──
 from jarvis.modules import pc, watch  # noqa: E402

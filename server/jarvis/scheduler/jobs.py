@@ -15,7 +15,12 @@ def start_scheduler() -> BackgroundScheduler:
     cfg = load_config().school
     s = BackgroundScheduler(timezone="Europe/Istanbul")
     # Okul (brief §5.1-5.2): gece yok
-    s.add_job(lambda: school.checked("learn", school.check_learn), "cron", hour=cfg.check_hours, minute=7, id="learn")
+    if cfg.learn_minutes:  # ödevler çabuk haber verilsin (OBS'den sık; OBS güvenlik kodlu, seyrek kalır)
+        s.add_job(lambda: school.checked("learn", school.check_learn), "cron", hour=cfg.active_hours,
+                  minute=f"3-59/{cfg.learn_minutes}", id="learn", misfire_grace_time=600, coalesce=True)
+    else:
+        s.add_job(lambda: school.checked("learn", school.check_learn), "cron", hour=cfg.check_hours, minute=7,
+                  id="learn")
     s.add_job(lambda: school.checked("obs", school.check_obs), "cron", hour=cfg.check_hours, minute=12, id="obs")
     # Veritabanı yedeği: günde bir (o günün yedeği yoksa); açılıştan 2 dk sonra ve 6 saatte bir bakılır
     from jarvis.storage import backup

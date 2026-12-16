@@ -369,6 +369,8 @@ def _safe(fn) -> None:
 
 
 FAIL_LIMIT = 3  # üst üste bu kadar başarısız kontrol → tek bildirim
+# Sık kontrol edilenlerde kısa kesinti uyarı vermesin (learn 15 dk'da bir → ~2 saat)
+FAIL_LIMITS = {"learn": 8}
 _SITE = {"learn": "IEULearn", "obs": "OBS", "youtube": "YouTube", "tiktok": "TikTok"}
 
 
@@ -388,7 +390,7 @@ def checked(name: str, fn) -> None:
         (log.warning if isinstance(e, (ObsError, learn_mod.LearnError, YouTubeError, TikTokError))
          else log.exception)(
             "%s kontrolü başarısız (%d. kez): %s", name, state["count"], e)
-        if state["count"] >= FAIL_LIMIT and not state["notified"]:
+        if state["count"] >= FAIL_LIMITS.get(name, FAIL_LIMIT) and not state["notified"]:
             try:
                 from jarvis.notify.fcm import send
                 send(f"{_SITE[name]} kontrol edilemiyor",
