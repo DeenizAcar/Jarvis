@@ -315,7 +315,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   penceresi aç" açıkça yenisini açar.
 - **Monitöre yerleştirme** (`commands.place`, intent `yerlesim`): "Spotify'ı yan monitöre taşı", "1. monitöre Chrome'u,
   yan monitöre Spotify'ı aç", "yan ekranda YouTube aç". Açık pencere taşınır, yoksa açılıp taşınır; site yeni pencerede.
-  ana/ön/birinci/1/önümdeki = birincil, yan/ikinci/2 = diğeri, sol/sağ konuma göre, diğer/öbür = pencerenin olmadığı.
+  ana/ön/birinci/1/önümdeki ve çıplak "önüme"/"karşıma" = birincil, yan/ikinci/2 = diğeri, sol/sağ konuma göre, diğer/öbür = pencerenin olmadığı.
   Cümle fiillerden cümleciklere bölünür ("Claude'u yan monitöre taşı, ön monitörüme de Chrome aç"); "X'i önüme getir"
   = ana monitör + öne; "X'in monitörünü değiştir". Whisper "Claude" → "Cloud" (apps.ALIASES). HUD penceresi ("Jarvis") asla taşınmaz
   (ajan bu işte HUD'u taşımıştı).

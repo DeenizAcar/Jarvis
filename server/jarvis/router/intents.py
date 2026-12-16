@@ -1016,11 +1016,14 @@ def _hava(t: str) -> RouterReply:
         return _say("hava", "Hava durumuna şu an ulaşamadım.")
 
 
-_MON = (r"(ana|yan|ön|birinci|ikinci|1|2|sol|sağ|sağdaki|soldaki|önümdeki|öndeki|öbür|diğer|öteki) "
-        r"(monitör|ekran)(ım|üm|ın|ün)?(e|a|de|da|ye|ya)")
+# Hedef: "yan monitöre", "ön ekranıma" ya da çıplak "önüme"/"karşıma" (= ana monitör; 16 Ara: "önüme Chrome
+# diğer monitöre Cloud aç" ayrışmıyordu). Tek yakalama grubu: bölünce [metin, hedef, metin, hedef, ...].
+_BARE_MON = ("önüme", "karşıma")
+_MON = (r"(?:(?:ana|yan|ön|birinci|ikinci|1|2|sol|sağ|sağdaki|soldaki|önümdeki|öndeki|öbür|diğer|öteki) "
+        r"(?:monitör|ekran)(?:ım|üm|ın|ün)?(?:e|a|de|da|ye|ya)|" + "|".join(_BARE_MON) + ")")
 _VERB = r"(aç|taşı|al|at|koy|yerleştir|gönder|geçir|getir)"
 _YERLESIM = re.compile(rf"\b{_MON}\b.* {_VERB}$")
-_MON_SPLIT = re.compile(rf"\b{_MON}\b")
+_MON_SPLIT = re.compile(rf"\b({_MON})\b")
 _CLAUSE = re.compile(rf"(.+?) {_VERB}(?= |$)")
 _BAGLAC = re.compile(r"^(ve|da|de|sonra|bir de|ayrıca) |( ve| da| de)$")
 
@@ -1028,8 +1031,9 @@ _BAGLAC = re.compile(r"^(ve|da|de|sonra|bir de|ayrıca) |( ve| da| de)$")
 def _pairs(clause: str) -> list[tuple[str, str]] | None:
     """Bir cümlecik ("spotifyı yan monitöre", "ön monitörüme de chrome", "1 monitöre chromeu yan monitöre
     spotifyı") → [(monitör sözcüğü, uygulama)]."""
-    parts = _MON_SPLIT.split(clause)   # [önce, mon, monitör, iyelik, ek, sonra, mon, ...]
-    mons, texts = parts[1::5], [parts[0]] + parts[5::5]
+    parts = _MON_SPLIT.split(clause)   # [önce, hedef, sonra, hedef, ...]
+    mons = ["ana" if p in _BARE_MON else p.split()[0] for p in parts[1::2]]
+    texts = parts[0::2]
     clean = [_BAGLAC.sub("", x.strip()).strip() for x in texts]
     clean = [_BAGLAC.sub("", x).strip() for x in clean]
     if len(mons) == 1:
@@ -1047,6 +1051,9 @@ def _yerlesim(t: str) -> RouterReply | None:
     from jarvis.modules import commands
 
     pairs: list[tuple[str, str]] = []
+    targets = _MON_SPLIT.findall(t)
+    if len(targets) == 1 and targets[0] in _BARE_MON and _ONE_GETIR.match(t):
+        return None  # "Chrome'u önüme getir" → one_getir (tek monitörde de öne getirir)
     for m in _CLAUSE.finditer(t):
         clause = m.group(1).strip()
         if not _MON_SPLIT.search(clause):

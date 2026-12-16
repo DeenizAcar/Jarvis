@@ -107,6 +107,11 @@ CASES = [
     ("Chrome'u önüme getirir.", "yerlesim", ("place", "chromeu", "ana")),
     ("Chrome'un monitörünü değiştir.", "yerlesim", ("place", "chrome", "diğer")),
     ("Chrome'u diğer monitöre taşı", "yerlesim", ("place", "chromeu", "diğer")),
+    ("Jarvis önüme Chrome diğer monitöre Cloud aç", "yerlesim", ("place", "chrome", "ana")),
+    ("Jarvis önüme Chrome diğer monitöre Cloud aç", "yerlesim", ("place", "cloud", "diğer")),
+    ("önüme Spotify aç", "yerlesim", ("place", "spotify", "ana")),
+    ("Chrome'u karşıma, Spotify'ı yan monitöre al", "yerlesim", ("place", "spotifyı", "yan")),
+    ("Chrome'u önüme al", "yerlesim", ("place", "chromeu", "ana")),
     ("Chrome'u aç", "uygulama", None),     # açık: öne getirir, yeni pencere açmaz
     ("yeni chrome penceresi aç", "uygulama", ("app", "google chrome")),
     ("hava neden mavi", None, None),
