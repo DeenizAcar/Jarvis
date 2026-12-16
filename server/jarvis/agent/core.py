@@ -112,6 +112,8 @@ class Run:
     narrate: bool = False        # Deniz PC başında değil: ilerleme PC hoparlöründen anlatılır (B5)
     teach: bool = False          # öğret modu (B3): tıklamaz/yazmaz, hedefi ekranda çizerek gösterir
     last_kind: str = ""
+    trace: list[dict] = field(default_factory=list)  # yapılan adımlar, makro olarak saklanmak üzere (C3)
+    trace_ok: bool = True                            # koordinatla tıklandıysa makro saklanmaz
 
 
 _lock = threading.Lock()
@@ -206,6 +208,8 @@ def _main(run: Run) -> None:
     _log(run, event="start", task=run.task)
     try:
         ok, summary = _loop(run, overlay)
+        if ok and not run.teach:
+            macro_save(run)
     except Stopped:
         ok, summary = False, "Durdurdun, bıraktım."
     except Exception as e:  # noqa: BLE001
@@ -377,7 +381,12 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
     ui = uia.Uia()
     fails = 0
     try:
-        for run.step in range(1, cfg.max_steps + 1):
+        macro = None if run.teach else macro_get(run.task)
+        if macro:
+            done = _replay(run, overlay, ui, macro, cfg)
+            if done:
+                return True, "Bunu daha önce yapmıştım, aynı adımlarla yaptım."
+        for run.step in range(len(run.history) + 1, cfg.max_steps + 1):
             if run.stop.is_set():
                 raise Stopped
             overlay.status(f"Adım {run.step}: ekrana bakıyorum…  ({run.task})")
@@ -447,6 +456,13 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             t = time.perf_counter()
             note = _do(act, pt, mon, run)
             tm["act"] = int((time.perf_counter() - t) * 1000)
+            if note.startswith("ok"):
+                if pt and not target:
+                    run.trace_ok = False  # koordinatla tıklama: makroda tekrarlanamaz
+                run.trace.append({k: v for k, v in {
+                    "action": a, "name": (target or {}).get("name"), "type": (target or {}).get("type"),
+                    "text": act.get("text"), "keys": act.get("keys"), "scroll": act.get("scroll"),
+                    "then": act.get("then")}.items() if v not in (None, "", [])})
             fails = 0 if note.startswith("ok") else fails + 1
             run.history.append(f"{run.step}. {a} {_brief(act, target)} → {note}")
             if note.startswith("ok") and act.get("then"):
@@ -525,6 +541,94 @@ def _sequence(run: Run, steps: list, snap: dict, fg0: int, mon, focus: dict) -> 
         if not note.startswith("ok"):
             break
         time.sleep(0.12)
+
+
+# ── Öğrenilmiş makrolar (Skydive raporu C3) ──────────────────────────────────────────────────────────────
+MACRO_KEY = "agent_macros"
+
+
+def _task_key(task: str) -> str:
+    return re.sub(r"[^\w ]", "", task.lower().replace("I", "ı")).strip()
+
+
+def _macros() -> dict:
+    from jarvis.storage.db import kv_get
+
+    try:
+        return json.loads(kv_get(MACRO_KEY) or "{}")
+    except ValueError:
+        return {}
+
+
+def macro_get(task: str) -> list[dict] | None:
+    m = _macros().get(_task_key(task))
+    return m["steps"] if m else None
+
+
+def macro_save(run: Run) -> None:
+    """Başarılı görevin adımları (UIA öğe adı + eylem, koordinatsız). En çok 30 görev, en eskisi düşer."""
+    from jarvis.storage.db import kv_set
+
+    if not run.trace_ok or not run.trace or len(run.trace) > 12:
+        return
+    ms = _macros()
+    ms[_task_key(run.task)] = {"steps": run.trace, "at": datetime.now().isoformat(timespec="seconds")}
+    if len(ms) > 30:
+        for k in sorted(ms, key=lambda k: ms[k]["at"])[: len(ms) - 30]:
+            del ms[k]
+    kv_set(MACRO_KEY, json.dumps(ms, ensure_ascii=False))
+
+
+def macro_forget(task: str) -> None:
+    from jarvis.storage.db import kv_set
+
+    ms = _macros()
+    if ms.pop(_task_key(task), None) is not None:
+        kv_set(MACRO_KEY, json.dumps(ms, ensure_ascii=False))
+
+
+def _replay(run: Run, overlay, ui, steps: list[dict], cfg) -> bool:
+    """Makroyu modelsiz oynatır. Öğe bulunamazsa/adım riskliyse/başarısızsa durur (False) ve model kaldığı
+    yerden devam eder; yapılanlar geçmişte kalır. Risk kapısı ve devretme denetimi aynen geçerli."""
+    from jarvis.agent import winio
+
+    task = run.task
+    for i, st in enumerate(steps, start=1):
+        if run.stop.is_set():
+            raise Stopped
+        run.step = i
+        overlay.status(f"Adım {i}: daha önce öğrendiğim yoldan…  ({run.task})")
+        mon = winio.active_monitor()
+        fg0 = winio.foreground()[0]
+        snap = ui.snapshot()
+        _etext, elems = _elements_text(snap, mon)
+        act = {k: v for k, v in st.items() if k in ("action", "text", "keys", "scroll")}
+        act["risk"] = "none"
+        pt, target = None, None
+        if st.get("name"):
+            idx = next((n for n, e in enumerate(elems, 1)
+                        if e.get("name") == st["name"] and e.get("type") == st.get("type")), None)
+            if idx is None:
+                run.history.append(f"(makro {i}. adımda saptı: \"{st['name']}\" ekranda yok; modele döndüm)")
+                _log(run, event="macro_miss", step=i, name=st["name"])
+                return False
+            act["element"] = idx
+            pt = _point(act, elems, mon)
+            target = pt[2] if pt else None
+        if risk_of(act, target, snap, task) or winio.user_moved():
+            run.history.append(f"(makro {i}. adımda durdu: onay gerekiyor; modele döndüm)")
+            return False
+        note = _do(act, pt, mon, run)
+        run.history.append(f"{i}. {act['action']} {_brief(act, target)} → {note} (makro)")
+        _log(run, event="macro_step", step=i, action=act, note=note)
+        if not note.startswith("ok"):
+            return False
+        run.trace.append(st)
+        if st.get("then"):
+            _sequence(run, st["then"], snap, fg0, mon, snap.get("focus") or {})
+        if cfg.step_delay > 0:
+            winio.settle(mon, cap=cfg.step_delay * 3, stop=run.stop.is_set)
+    return True
 
 
 def _notes(run: Run) -> str:

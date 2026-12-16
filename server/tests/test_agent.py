@@ -159,6 +159,29 @@ check("dizide riskli adım yapılmaz", did == [("key", "ctrl+l")], did)
 ok, msg = run([A("key", keys="ctrl+l", then=[{"action": "key", "keys": "alt+f4"}]), A("done", summary="ok")])
 check("dizide riskli tuş yapılmaz", did == [("key", "ctrl+l")], did)
 
+# 5e) Öğrenilmiş makro (Skydive C3): başarılı görev saklanır, aynısı modelsiz oynatılır; ekran saparsa modele döner
+def run_main(plan, task):
+    did.clear()
+    PLAN[:] = plan
+    r = core.Run(id="m", task=task)
+    core._current = r
+    ok, msg = core._loop(r, FakeOverlay())
+    if ok:
+        core.macro_save(r)
+    core._current = None
+    return ok, msg
+
+
+run_main([A("click", element=2), A("type", text="merhaba"), A("done", summary="ok")], "not defterine merhaba yaz")
+ok, msg = run_main([], "Not defterine merhaba yaz")   # model hiç çağrılmaz (PLAN boş → çağrılsa hata)
+check("makro modelsiz oynatılır", ok and "daha önce" in msg
+      and did == [("click", 1000, 550, "left", 1), ("type", "merhaba")], (msg, did))
+SNAP["elements"] = [e for e in SNAP["elements"] if e["name"] != "Metin"]
+ok, msg = run_main([A("done", summary="model devraldı")], "not defterine merhaba yaz")
+check("makro saparsa modele döner", ok and msg == "model devraldı" and not did, (msg, did))
+core.macro_forget("not defterine merhaba yaz")
+check("makro unutulur", core.macro_get("not defterine merhaba yaz") is None)
+
 # 6) Cevap gelmezse (süre dolar) yapılmaz
 ok, msg = run([{"thought": "sil", "action": "key", "keys": "delete", "risk": "confirm", "risk_reason": "dosya sil"}])
 check("onay süresi dolunca yapılmaz", not ok and not any(d[0] == "key" for d in did) and "Onay gelmedi" in msg, msg)
