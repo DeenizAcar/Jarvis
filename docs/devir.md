@@ -24,7 +24,15 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 - Deniz "devret" / "devir yaz" derse: durumu güncelle, commit + push, "diğer hesapta 'devir' de" diye bitir.
 
 ## Şu anki durum
-_Son güncelleme: 16 Ara 2026 ~20:00, Opus 5.5 (hesap 1)._
+_Son güncelleme: 16 Ara 2026 ~19:15, Opus 5.5 (devralan oturum)._
+
+- **Son oturumda eklenenler (commit'li, push'lu):** pencere yerleştirme modelsiz ("X'i yan monitöre taşı", "1. monitöre X,
+  yan monitöre Y aç", "önüme getir", "monitörünü değiştir", Cloud=Claude); açık uygulamada yeni pencere yerine öne getirme;
+  testlerde gerçek yan etki yok (`testguard.real_effect`; Learn sekmelerini testler açıyordu); "görev bitti" ve hatırlatma
+  bildirimi telefona sadece görev telefondan verildiyse ya da Deniz PC başında değilse. Deniz 19:08'de "çalışıyor ama yavaş"
+  dedi: yavaşlık kalıba uymayan söyleyişlerin Claude → ajan yolundan; o söyleyişler yönlendiriciye eklendi.
+- **Deniz testlere devam ediyor:** hâlâ yavaş ya da tutmayan cümle yazarsa onu `router/intents.py` hızlı komutlarına ekle.
+  Pencere taşıma gerçek ekranda Claude tarafından denenmedi.
 
 - **Bitti + commit'li:** kuyruk 6b bilgisayar ajanı ilk sürüm (CLAUDE.md "Bilgisayar ajanı"), canlı denemeler geçti
   (test-listesi §10). Learn kontrolü 15 dk'da bir (Deniz'in isteği). Video işi rafta. İki hesap devir sistemi kuruldu.
