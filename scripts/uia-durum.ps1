@@ -16,6 +16,40 @@ function Get-Rect($el) {
     return @([int]$r.Left, [int]$r.Top, [int]$r.Right, [int]$r.Bottom)
 }
 
+$Cond = $null
+function Get-Fast($win) {
+    if ($script:Cond -eq $null) {
+        $types = @()
+        foreach ($t in $Wanted) {
+            $types += New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $t)
+        }
+        $or = New-Object System.Windows.Automation.OrCondition(,[System.Windows.Automation.Condition[]]$types)
+        $vis = New-Object System.Windows.Automation.PropertyCondition($AE::IsOffscreenProperty, $false)
+        $script:Cond = New-Object System.Windows.Automation.AndCondition($or, $vis)
+    }
+    $cr = New-Object System.Windows.Automation.CacheRequest
+    $cr.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::None
+    foreach ($pr in @($AE::NameProperty, $AE::ControlTypeProperty, $AE::BoundingRectangleProperty, $AE::IsPasswordProperty)) {
+        $cr.Add($pr)
+    }
+    $cr.Push()
+    try { $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $script:Cond) } finally { $cr.Pop() }
+    $res = New-Object System.Collections.ArrayList
+    foreach ($e in $all) {
+        $cc = $e.Cached
+        $r = $cc.BoundingRectangle
+        if ($r.IsEmpty -or $r.Width -lt 2 -or $r.Height -lt 2) { continue }
+        $name = [string]$cc.Name
+        if ($name.Length -eq 0 -and $cc.ControlType -ne $CT::Edit) { continue }
+        if ($name.Length -gt 80) { $name = $name.Substring(0, 80) }
+        [void]$res.Add(@{ type = ($cc.ControlType.ProgrammaticName -replace 'ControlType\.', '');
+                          name = $name; password = [bool]$cc.IsPassword;
+                          rect = @([int]$r.Left, [int]$r.Top, [int]$r.Right, [int]$r.Bottom) })
+        if ($res.Count -ge 120) { break }
+    }
+    return $res
+}
+
 function Get-Snap([int]$Budget) {
     $out = @{ window = $null; focus = $null; elements = @() }
     $f = $AE::FocusedElement
@@ -33,6 +67,14 @@ function Get-Snap([int]$Budget) {
     $procName = ''
     try { $procName = (Get-Process -Id $w.Current.ProcessId).ProcessName } catch {}
     $out.window = @{ title = [string]$w.Current.Name; process = $procName; rect = (Get-Rect $w) }
+    # Hizli yol (Skydive raporu A5): tek FindAll + CacheRequest, ozellikler tek seferde gelir.
+    # Hata verirse ya da bos donerse asagidaki yavas gezintiye duser.
+    if (-not $script:Slow) {
+        try {
+            $fast = Get-Fast $w
+            if ($fast.Count -gt 0) { $out.elements = $fast; return $out }
+        } catch {}
+    }
     # Genislik oncelikli gezinti, sure ve sayi sinirli
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $queue = New-Object System.Collections.Queue
@@ -67,6 +109,8 @@ function Get-Snap([int]$Budget) {
 while ($true) {
     $line = [Console]::In.ReadLine()
     if ($line -eq $null -or $line -eq 'quit') { break }
+    $script:Slow = $line.StartsWith('slow')
+    if ($script:Slow) { $line = $line.Substring(4).Trim(); if ($line -eq '') { $line = 'snap' } }
     $budget = 2500
     $parts = $line.Split(' ')
     if ($parts.Count -gt 1) { $budget = [int]$parts[1] }
