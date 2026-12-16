@@ -302,6 +302,12 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   masaüstünü göster, zamanlayıcı/hatırlatma (bellekte; servis yeniden başlarsa kaybolur; PC'de sesli + telefona
   "sistem" bildirimi), hava (Open-Meteo, anahtarsız; `[pc] weather_*`, varsayılan İzmir).
 - "X aç" sırası: alan adı → klasör → site (aynı adlı kurulu uygulama yoksa) → uygulama → Steam oyunu → Claude.
+  Uygulama zaten açıksa YENİ PENCERE AÇILMAZ, mevcut pencere öne gelir (`commands.bring_existing`); "yeni chrome
+  penceresi aç" açıkça yenisini açar.
+- **Monitöre yerleştirme** (`commands.place`, intent `yerlesim`): "Spotify'ı yan monitöre taşı", "1. monitöre Chrome'u,
+  yan monitöre Spotify'ı aç", "yan ekranda YouTube aç". Açık pencere taşınır, yoksa açılıp taşınır; site yeni pencerede.
+  ana/birinci/1/önümdeki = birincil, yan/ikinci/2 = diğeri, sol/sağ konuma göre. HUD penceresi ("Jarvis") asla taşınmaz
+  (ajan bu işte HUD'u taşımıştı).
 - **Claude yedeği:** şemada `run` (isteği Jarvis komutuna çevirir, yönlendirici yapar; log "Claude → komut") ve
   `computer_task` (bilgisayar ajanına görev). Talimat (SYSTEM_PROMPT) değişince saklı oturum sürdürülmez
   (KV `brain_prompt_id`); sürdürülen eski oturum yeni talimatı yok sayıyordu.

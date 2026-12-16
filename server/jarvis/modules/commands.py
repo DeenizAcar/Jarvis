@@ -29,7 +29,7 @@ SITES: dict[str, str] = {
     "drive": "https://drive.google.com", "google drive": "https://drive.google.com",
     "google": "https://www.google.com", "haritalar": "https://maps.google.com", "harita": "https://maps.google.com",
     "çeviri": "https://translate.google.com", "google çeviri": "https://translate.google.com",
-    "twitch": "https://www.twitch.tv", "reddit": "https://www.reddit.com", "linkedin": "https://www.linkedin.com",
+    "youtube": "https://www.youtube.com", "twitch": "https://www.twitch.tv", "reddit": "https://www.reddit.com", "linkedin": "https://www.linkedin.com",
     "learn": "https://learn.ieu.edu.tr", "ieulearn": "https://learn.ieu.edu.tr", "ieu learn": "https://learn.ieu.edu.tr",
     "obs": "https://obs.izmirekonomi.edu.tr/oibs/std/", "google takvim": "https://calendar.google.com",
     "prime video": "https://www.primevideo.com", "disney": "https://www.disneyplus.com",
@@ -282,3 +282,77 @@ def weather(day: int = 0) -> str:
         now = round(d["current"]["temperature_2m"])
         return f"{c.weather_city}'de şu an {now} derece, bugün {desc}; en yüksek {hi}, en düşük {lo}{rain_s}."
     return f"Yarın {c.weather_city}'de {desc}; en yüksek {hi}, en düşük {lo} derece{rain_s}."
+
+
+# --- Pencereler: açıksa öne getir, monitöre yerleştir (16 Ara, Deniz: "yan monitöre Spotify'ı aç") ---------------
+HUD_TITLE = "Jarvis"  # HUD penceresi (Edge --app) hiçbir zaman taşınmaz/öne getirilmez
+
+
+def find_window(spoken: str) -> tuple[str, int] | None:
+    """Söylenen uygulamanın açık ana penceresi: (görünen ad, hwnd)."""
+    from jarvis.agent import apps
+    from jarvis.modules import pc
+
+    hit = apps.resolve(spoken)
+    names = {hit[0]} if hit else set()
+    names |= {apps.ALIASES.get(c, c) for c in apps._candidates(spoken)}
+    for hwnd, title, exe in apps._windows():
+        if title == HUD_TITLE or exe in apps.NEVER_CLOSE or not pc._is_main_window(hwnd):
+            continue
+        if any(apps._matches(n, title, exe) for n in names):
+            return (apps.display(hit[0]) if hit else spoken), hwnd
+    return None
+
+
+def bring_existing(spoken: str) -> str | None:
+    """Uygulama zaten açıksa penceresini öne getirir (yeni pencere açmadan); adı ya da None."""
+    from jarvis.agent import winio
+
+    w = find_window(spoken)
+    if not w:
+        return None
+    winio.bring_to_front(w[1])
+    return w[0]
+
+
+def monitor_key(word: str) -> str | None:
+    """Söylenen monitör → "ana" (birincil) | "yan"; tek monitör varsa None."""
+    from jarvis.modules import pc
+
+    mons = pc.monitors()
+    if len(mons) < 2:
+        return None
+    if word in ("sol", "sağ"):
+        side = min(mons, key=lambda m: m["work"][0]) if word == "sol" else max(mons, key=lambda m: m["work"][0])
+        return "ana" if side["primary"] else "yan"
+    return "yan" if word in ("yan", "ikinci", "2", "öbür", "diğer", "sağdaki", "soldaki") else "ana"
+
+
+def place(spoken: str, monitor: str) -> str | None:
+    """Uygulamayı/siteyi o monitörde gösterir: açıksa penceresi taşınır, değilse açılıp taşınır. Ad ya da None."""
+    from jarvis.agent import apps, winio
+    from jarvis.modules import pc
+
+    mon = pc.pick_monitor(monitor)
+    for c in apps._candidates(spoken):
+        if c in SITES and not find_window(spoken):
+            return c.capitalize() if pc.open_url(SITES[c], monitor) else None
+    w = find_window(spoken)
+    if not w:
+        before = {h for h, _t, _e in apps._windows()}
+        name = apps.open_app(spoken, focus=False)
+        if not name:
+            return None
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline and not (w := find_window(spoken)):
+            time.sleep(0.4)
+        if not w:  # adı başlıkta geçmeyen pencere: yeni açılan ilk ana pencere
+            new = [h for h, _t, e in apps._windows() if h not in before and e not in apps.NEVER_CLOSE]
+            w = (name, new[0]) if new else None
+        if not w:
+            return name
+        time.sleep(0.5)  # pencere kendi boyutunu ayarlasın
+    if mon:
+        pc.move_to_monitor(w[1], mon)
+    winio.bring_to_front(w[1])
+    return w[0]

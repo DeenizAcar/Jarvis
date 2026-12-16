@@ -55,6 +55,10 @@ commands.screenshot = lambda: calls.append(("shot",)) or __import__("pathlib").P
 commands.show_desktop = lambda: calls.append(("desktop",))
 commands.add_timer = lambda sec, text: calls.append(("timer", sec, text)) or __import__("datetime").datetime.now()
 commands.weather = lambda day=0: calls.append(("weather", day)) or "Hava güzel."
+commands.monitor_key = lambda w: "ana" if w in ("ana", "birinci", "1", "önümdeki", "öndeki") else "yan"
+commands.place = lambda a, m: calls.append(("place", a, m)) or a.capitalize()
+_open = {"google chrome"}
+commands.bring_existing = lambda s: next((apps.display(r[0]) for r in [apps.resolve(s)] if r and r[0] in _open), None)
 
 CASES = [
     # (metin, beklenen niyet (None = Claude), beklenen çağrı ya da None)
@@ -90,6 +94,12 @@ CASES = [
     ("hava nasıl", "hava", ("weather", 0)),
     ("yarın hava nasıl", "hava", ("weather", 1)),
     ("yarın yağmur yağacak mı", "hava", ("weather", 1)),
+    ("Jarvis Spotify'ı yan monitöre taşı", "yerlesim", ("place", "spotifyı", "yan")),
+    ("1. monitöre Chrome'u yan monitöre Spotify'ı aç", "yerlesim", ("place", "spotifyı", "yan")),
+    ("1. monitöre Chrome'u, yan monitöre Spotify'ı aç", "yerlesim", ("place", "chromeu", "ana")),
+    ("yan ekranda youtube aç", "yerlesim", ("place", "youtube", "yan")),
+    ("Chrome'u aç", "uygulama", None),     # açık: öne getirir, yeni pencere açmaz
+    ("yeni chrome penceresi aç", "uygulama", ("app", "google chrome")),
     ("hava neden mavi", None, None),
     ("ışık neden bu kadar hızlı", None, None),
     ("Bilgisayarı kilitle", "pc_guc", ("power", "kilitle")),

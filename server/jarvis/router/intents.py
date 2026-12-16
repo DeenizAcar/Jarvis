@@ -842,6 +842,9 @@ def _git(t: str) -> RouterReply | None:
         return None
     game = commands.find_game(x)
     if app and not (game and apps.norm(app[0]) not in cands):
+        name = commands.bring_existing(x)  # açıksa öne getir, yeni pencere açma
+        if name:
+            return _say("uygulama", f"{name} zaten açıktı, öne getirdim.")
         name = apps.open_app(x)
         if name:
             return _say("uygulama", f"Açtım: {name}.")
@@ -1012,6 +1015,51 @@ def _hava(t: str) -> RouterReply:
         return _say("hava", "Hava durumuna şu an ulaşamadım.")
 
 
+_MON = r"(ana|yan|birinci|ikinci|1|2|sol|sağ|sağdaki|soldaki|önümdeki|öndeki|öbür|diğer) (monitör|ekran)(e|a|de|da|ye|ya)"
+_YERLESIM = re.compile(rf"\b{_MON}\b.* (aç|taşı|al|at|koy|yerleştir|gönder|geçir|getir)$")
+_MON_SPLIT = re.compile(rf"\b{_MON}\b")
+
+
+def _yerlesim(t: str) -> RouterReply | None:
+    """"1. monitöre Chrome'u, yan monitöre Spotify'ı aç", "Spotify'ı yan monitöre taşı"."""
+    from jarvis.modules import commands
+
+    body = re.sub(r"\s+(aç|taşı|al|at|koy|yerleştir|gönder|geçir|getir)$", "", t)
+    parts = _MON_SPLIT.split(body)  # [önce, mon, monitör, ek, sonra, mon, ...]
+    mons, texts = parts[1::4], [parts[0]] + parts[4::4]
+    clean = [re.sub(r"^(ve |da |de )|( ve| da| de|,)$", "", x.strip()).strip() for x in texts]
+    if clean[0] and not clean[-1]:       # "Spotify'ı yan monitöre": uygulama işaretten önce
+        pairs = list(zip(mons, clean[:-1]))
+    elif not clean[0]:                    # "yan monitöre Spotify'ı": uygulama işaretten sonra
+        pairs = list(zip(mons, clean[1:]))
+    else:
+        return None
+    if not pairs or any(not a or len(a.split()) > 4 for _m, a in pairs):
+        return None
+    done, missing = [], []
+    for mword, app in pairs:
+        key = commands.monitor_key(mword)
+        if key is None:
+            return _say("yerlesim", "Tek monitör görüyorum, taşıyacak yer yok.")
+        name = commands.place(app, key)
+        (done.append(f"{name} {'ana' if key == 'ana' else 'yan'} monitörde") if name else missing.append(app))
+    msg = (", ".join(done) + ".") if done else ""
+    if missing:
+        msg += f" {', '.join(missing)} bulamadım."
+    return _say("yerlesim", msg.strip())
+
+
+_YENI_PENCERE = re.compile(r"^yeni (?P<x>.{2,30}?) (penceresi|sekmesi) (aç|başlat)$|^(?P<y>.{2,30}?) yeni pencere(de)? aç$")
+
+
+def _yeni_pencere(t: str) -> RouterReply | None:
+    from jarvis.agent import apps
+
+    m = _YENI_PENCERE.match(t)
+    name = apps.open_app(m.group("x") or m.group("y"))
+    return _say("uygulama", f"Yeni pencere açtım: {name}.") if name else None
+
+
 INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("yeni_konu", re.compile(r"^(yeni (konu|sohbet)|konuyu değiştir(elim)?|baştan başla(yalım)?)$"), _reset),
     ("saat", re.compile(r"^(saat kaç|saat ne|saati söyle)( oldu)?$"), _time),
@@ -1055,6 +1103,8 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("mod", _MOD, _mod),
     ("video_stat", _VIDEO_STAT, _video_stat),
     ("oylar", _OYLAR, _oylar),
+    ("yerlesim", _YERLESIM, _yerlesim),
+    ("yeni_pencere", _YENI_PENCERE, _yeni_pencere),
     ("youtube", _YOUTUBE, _youtube),
     ("isik", _ISIK, _isik),
     ("ses", _SES, _ses),
