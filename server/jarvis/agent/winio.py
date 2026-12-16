@@ -124,6 +124,47 @@ def capture(rect: tuple[int, int, int, int], max_w: int = 1280) -> np.ndarray:
     return img
 
 
+def settle(rect: tuple[int, int, int, int], cap: float = 3.0, quiet: float = 0.35, stable: float = 0.15,
+           stop=None) -> float:
+    """Sabit uyku yerine ekranın oturmasını bekler (Skydive raporu A2): 60 ms'de bir 96 px gri küçük görüntü.
+    Değiştiyse ve `stable` sn sabit kaldıysa döner; hiç değişmezse `quiet` sn sonra; en çok `cap` sn.
+    Geçen süreyi (sn) döndürür."""
+    t0 = time.monotonic()
+
+    def small() -> np.ndarray:
+        return capture(rect, 96).mean(axis=2)
+
+    try:
+        prev = small()
+        time.sleep(0.06)
+        cur = small()
+    except OSError:
+        time.sleep(min(cap, 0.8))
+        return time.monotonic() - t0
+    # Sürekli oynayan şeyler (HUD animasyonu, video) eşiği yükseltir: ilk iki karenin farkı = gürültü
+    thr = max(0.8, float(np.abs(cur - prev).mean()) * 2.5)
+    prev = cur
+    changed = False
+    last_change = time.monotonic()
+    while True:
+        time.sleep(0.06)
+        now = time.monotonic()
+        if now - t0 >= cap or (stop and stop()):
+            break
+        try:
+            cur = small()
+        except OSError:
+            break
+        if float(np.abs(cur - prev).mean()) > thr:
+            last_change, changed = now, True
+        prev = cur
+        if not changed and now - t0 >= quiet:
+            break
+        if changed and now - last_change >= stable:
+            break
+    return time.monotonic() - t0
+
+
 def png(img: np.ndarray) -> bytes:
     h, w, _ = img.shape
     raw = np.hstack([np.zeros((h, 1), np.uint8), img.reshape(h, w * 3)]).tobytes()
