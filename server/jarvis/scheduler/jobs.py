@@ -50,13 +50,13 @@ def start_scheduler() -> BackgroundScheduler:
     # YouTube istatistik + oy (V1–V2). Bağlı hesap yoksa hiçbir şey yapmaz. Sabah özetinden önce de (07:40).
     from jarvis.modules import youtube
     yt = load_config().youtube
-    if yt.check_hours:
+    if yt.enabled and yt.check_hours:
         s.add_job(lambda: youtube.connected() and school.checked("youtube", youtube.refresh), "cron",
                   hour=yt.check_hours, minute=40, id="youtube", misfire_grace_time=1800, coalesce=True)
     # TikTok (Studio, tarayıcı): YouTube'dan önce (dakika 20) ki birleşik oy taze TikTok yorumlarını görsün.
     from jarvis.modules import tiktok
     tt = load_config().tiktok
-    if tt.check_hours:
+    if tt.enabled and tt.check_hours:
         s.add_job(lambda: tiktok.connected() and school.checked("tiktok", tiktok.refresh), "cron",
                   hour=tt.check_hours, minute=20, id="tiktok", misfire_grace_time=1800, coalesce=True)
     # Video üretimi (V4): sıradaki uygun iş (onaylı konu / 24 saati dolmuş kazanan oy). Kapalıysa hiçbir şey yapmaz;

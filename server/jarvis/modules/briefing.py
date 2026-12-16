@@ -111,9 +111,11 @@ def _school_part(now: datetime) -> tuple[list[str], list[str]]:
 
 def _social_part() -> tuple[list[str], list[str]]:
     """Hesap başına son video (Seçim Sende, Nedenmiş). Bağlı hesap yoksa boş. 3 saatten eskiyse tazelenir."""
+    from jarvis.config import load_config
     from jarvis.modules import social, youtube
 
-    if not social.connected():
+    cfg = load_config()
+    if not (cfg.youtube.enabled or cfg.tiktok.enabled) or not social.connected():
         return [], []
     # TikTok: tarayıcı açılmaz, zamanlanmış kontrolün kaydı kullanılır
     return social.report(yt_snap=youtube.stats(max_age_min=180) if youtube.connected() else {})

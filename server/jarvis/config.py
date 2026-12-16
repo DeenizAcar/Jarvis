@@ -151,6 +151,8 @@ class YouTubeConfig:
     # Hesaplar: {kısa_ad: {name, votes}}. votes = seçimli hikâye kanalı (son videonun A/B oyu sayılır).
     # Bir hesap ancak `python -m jarvis.youtube_cli giris <kısa_ad>` ile bağlanınca kullanılır.
     accounts: dict = field(default_factory=_default_yt_accounts)
+    # false = hiç kontrol yok, özette video satırı yok (16 Ara: Deniz video işine ara verdi)
+    enabled: bool = True
     # İstatistik + yorum kontrol saatleri (kota: kontrol başına hesap başına ~5 birim; günlük 10.000)
     check_hours: str = "7,12,17,21"
     # OAuth istemci dosyası (Google Cloud → Kimlik bilgileri → "Masaüstü uygulaması" JSON'u).
@@ -168,6 +170,8 @@ class TikTokConfig:
     # Hesaplar: YouTube'la aynı kısa adlar ({kısa_ad: {name, votes}}). Boş = [youtube.accounts].
     # Bir hesap ancak `python -m jarvis.tiktok_cli giris <kısa_ad>` ile giriş yapılınca kullanılır.
     accounts: dict = field(default_factory=dict)
+    # false = hiç kontrol yok (tarayıcı açılmaz), özette TikTok satırı yok
+    enabled: bool = True
     # Kontrol saatleri (dakika 50). Bot tespiti riski: günde birkaç kez, yavaş.
     check_hours: str = "7,17"
     # Sistem tarayıcısı (indirme yok): "chrome" | "msedge"

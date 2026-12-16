@@ -199,6 +199,11 @@ from jarvis.modules import briefing  # noqa: E402
 
 briefing._calendar_part = lambda now, startup: ([], [])
 briefing._school_part = lambda now: ([], [])
+import jarvis.config as _jc  # noqa: E402
+_real_load = _jc.load_config
+def _cfg_social_on(*a, **k):  # yerel config'te video işi kapalı olabilir (16 Ara); test açık varsayar
+    c = _real_load(*a, **k); c.youtube.enabled = c.tiktok.enabled = True; return c
+_jc.load_config = _cfg_social_on
 sp, disp = briefing.build("morning", datetime(2026, 11, 14, 8, 0))
 check("sabah özetinde hesap satırı", "Seçim Sende: YouTube son videosu" in sp and "**Seçim Sende**" in disp, sp)
 

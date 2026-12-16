@@ -32,6 +32,9 @@ Deniz'le **Türkçe** konuş.
   sahte verili test geçti; aynı akşam izin testi + ilk gerçek üretim Mutfak 4 geçti, yerel config'te `enabled = true`;
   Deniz izledi, beğendi). **V5 paylaşım 14 Kas gecesi yazıldı** (`publish.py` + `tiktok_upload.py`, APK 0.5.2 İptal düğmesi,
   sahte verili test geçti; `[publish] enabled` yerelde henüz false; Mutfak 4 YouTube'da paylaşıldı 14 Kas 20:41, TikTok'u sonra, test-listesi §9).
+  **16 Ara: Deniz TikTok/YouTube'dan şimdilik çekildi** → yerel config'te `[production]`, `[publish]`, `[youtube]`, `[tiktok]`
+  `enabled = false` (zamanlanmış kontrol/üretim yok, özette video satırı yok); video hattını önerme/test listesine koyma.
+  Sıradaki iş: kuyruk 6b **bilgisayar ajanı** (docs/yol-haritasi.md).
   GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
