@@ -18,7 +18,11 @@ import sys
 from jarvis.secrets import KNOWN_KEYS, get_secret, set_secret
 
 # Bilinen biçimler: yanlış/eksik kopyalamayı yakalamak için (değerin kendisi gösterilmez).
-_CLAUDE_RE = re.compile(r"sk-ant-[A-Za-z0-9_\-]{30,}")
+# Dar pencerede token alt satırlara bölünür: sadece token karakterlerinden oluşan devam satırları da alınır
+# (16 Ara: ikinci satırın tek başına kopyalanması 63 karakterlik yanlış değer verdi).
+_CLAUDE_RE = re.compile(r"sk-ant-[A-Za-z0-9_\-]{30,}(?:[ \t]*\r?\n[ \t]*[A-Za-z0-9_\-]+(?=[ \t]*(?:\r?\n|$)))*")
+# Claude setup-token token'ı ~108 karakter; daha kısası yarım kopyalanmıştır.
+MIN_LENGTH = {"claude_oauth_token": 90, "claude_oauth_token_2": 90}
 EXPECTED_PREFIX = {"claude_oauth_token": "sk-ant-", "claude_oauth_token_2": "sk-ant-", "elevenlabs_api_key": "sk_"}
 # --pano ile bütün pencere metni kopyalanmışsa değer bu kalıpla içinden bulunur.
 PATTERN = {"claude_oauth_token": _CLAUDE_RE, "claude_oauth_token_2": _CLAUDE_RE}
@@ -104,6 +108,11 @@ def _ask(key: str, from_clipboard: bool) -> bool:
     prefix = EXPECTED_PREFIX.get(key)
     if prefix and not value.startswith(prefix):
         print(f"UYARI: Değer '{prefix}' ile başlamıyor, yanlış şey kopyalanmış olabilir. Kaydedilmedi.")
+        if key in PATTERN:
+            print("İpucu: token çıkan pencerede Ctrl+Shift+A ile her şeyi seçip Ctrl+C ile kopyala; araç token'ı içinden bulur.")
+        return False
+    if len(value) < MIN_LENGTH.get(key, 0):
+        print(f"UYARI: Çok kısa ({len(value)} < {MIN_LENGTH[key]}), token yarım kopyalanmış. Kaydedilmedi.")
         return False
     set_secret(key, value)
     print("Kaydedildi (Windows Kimlik Bilgisi Yöneticisi).")
