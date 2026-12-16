@@ -275,6 +275,7 @@
     } catch (_) {}
   }
   function closeMic() {
+    if (lsNode) return;   // sürekli dinleme mikrofonu kullanıyor
     if (micStream && !rec) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
   }
 
@@ -351,12 +352,114 @@
     if (withMusic && await startMusic()) await new Promise(r => setTimeout(r, 1500));
     playing = audio;
     audio.onended = audio.onerror = () => {
-      if (playing === audio) { playing = null; hud.setState("idle"); }
+      if (playing === audio) { playing = null; hud.setState("idle"); spokeEnd = performance.now(); }
       URL.revokeObjectURL(audio.src);
       if (music) { const m = music; fadeMusic(m, 0, 2500, () => { if (music === m) stopMusic(); }); }
     };
     hud.setState("speaking");
     await audio.play();
+  }
+
+  // ── Sürekli dinleme (HUD açıkken): konuşma parçaları yerelde Whisper'a gider; sunucu sadece "Jarvis"e
+  // söylenenleri kabul eder (server/jarvis/voice/wake.py). Jarvis konuşurken/düşünürken dinlenmez (kendi sesi).
+  // M tuşu aç/kapat (tercih hatırlanır).
+  const LISTEN_KEY = "jarvis_listen", FOLLOW_MS = 8000, MIN_RMS = 0.006;
+  let listenOn = localStorage.getItem(LISTEN_KEY) !== "0", lsNode = null, spokeEnd = -1e9;
+  let pre = [], preLen = 0, seg = null, segLen = 0, voiced = 0, silent = 0, floor = 0.004;
+
+  function listenHint() {
+    $("hint").textContent = (listenOn ? "Dinliyorum: \"Jarvis, …\" diye başla" : "Sürekli dinleme kapalı")
+      + " · M: dinlemeyi aç/kapat · BOŞLUK basılı: bas-konuş · Esc: sesi kes";
+  }
+
+  async function startListen() {
+    if (lsNode || !listenOn) return;
+    try {
+      audioCtx = audioCtx || new AudioContext();
+      await audioCtx.resume();
+      await openMic();
+    } catch (e) { $("hint").textContent = "Sürekli dinleme için mikrofon izni gerekiyor (bir tuşa bas)."; return; }
+    if (audioCtx.state !== "running") { $("hint").textContent = "Dinlemeyi başlatmak için bir tuşa bas."; return; }
+    const code = "class L extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}" +
+      "process(i){const c=i[0]&&i[0][0];if(c){this.b.push(c.slice(0));this.n+=c.length;if(this.n>=2048){" +
+      "const o=new Float32Array(this.n);let k=0;for(const a of this.b){o.set(a,k);k+=a.length}" +
+      "this.port.postMessage(o,[o.buffer]);this.b=[];this.n=0}}return true}}registerProcessor('jarvis-listen',L)";
+    await audioCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "application/javascript" })));
+    const src = audioCtx.createMediaStreamSource(micStream);
+    lsNode = new AudioWorkletNode(audioCtx, "jarvis-listen");
+    const mute = audioCtx.createGain(); mute.gain.value = 0;   // işlenmesi için grafa bağlı olmalı, ses çıkmaz
+    src.connect(lsNode); lsNode.connect(mute); mute.connect(audioCtx.destination);
+    lsNode.port.onmessage = e => onFrames(e.data);
+    clearTimeout(releaseTimer);
+    listenHint();
+  }
+
+  function onFrames(f) {
+    const sr = audioCtx.sampleRate, ms = f.length / sr * 1000;
+    // Jarvis konuşurken, düşünürken, müzik çalarken ve bas-konuş sırasında dinleme (kendi sesini duymasın)
+    if (!listenOn || busy || rec || playing || music || performance.now() - spokeEnd < 600) {
+      seg = null; pre = []; preLen = 0; voiced = 0; return;
+    }
+    let sum = 0;
+    for (let i = 0; i < f.length; i++) sum += f[i] * f[i];
+    const rms = Math.sqrt(sum / f.length);
+    if (!seg) {
+      pre.push(f); preLen += f.length;
+      while (preLen > sr * 0.5) preLen -= pre.shift().length;   // ilk hece kaçmasın
+      if (rms > Math.max(floor * 3, MIN_RMS)) {
+        voiced += ms;
+        if (voiced >= 120) { seg = pre; segLen = preLen; pre = []; preLen = 0; silent = 0; }
+      } else { voiced = 0; floor = floor * 0.97 + rms * 0.03; }   // ortam gürültüsünü izle
+      return;
+    }
+    seg.push(f); segLen += f.length;
+    silent = rms < Math.max(floor * 2, MIN_RMS * 0.7) ? silent + ms : 0;
+    if (silent >= 800 || segLen > sr * 15) {
+      const parts = seg, n = segLen; seg = null; voiced = 0;
+      if (n > sr * 0.5) sendSegment(parts, n, sr);
+    }
+  }
+
+  function wav16k(parts, n, sr) {
+    const step = sr / 16000, out = new Int16Array(Math.floor(n / step));
+    const all = new Float32Array(n); let k = 0;
+    for (const p of parts) { all.set(p, k); k += p.length; }
+    for (let i = 0; i < out.length; i++) {
+      const a = Math.floor(i * step), b = Math.min(n, Math.floor((i + 1) * step));
+      let v = 0; for (let j = a; j < b; j++) v += all[j];
+      v = Math.max(-1, Math.min(1, v / Math.max(1, b - a)));
+      out[i] = v * 32767;
+    }
+    const buf = new ArrayBuffer(44 + out.length * 2), d = new DataView(buf);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) d.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, "RIFF"); d.setUint32(4, 36 + out.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+    d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 16000, true);
+    d.setUint32(28, 32000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, "data");
+    d.setUint32(40, out.length * 2, true); new Int16Array(buf, 44).set(out);
+    return new Blob([buf], { type: "audio/wav" });
+  }
+
+  async function sendSegment(parts, n, sr) {
+    const follow = performance.now() - spokeEnd < FOLLOW_MS;
+    let r;
+    try {
+      r = await (await api("/api/voice/listen?follow=" + (follow ? 1 : 0),
+                           { method: "POST", body: wav16k(parts, n, sr), headers: { "Content-Type": "audio/wav" } })).json();
+    } catch (_) { return; }
+    if (!r.addressed || busy || rec) return;
+    busy = true; hud.setState("thinking"); hud.setCaption(r.heard || "", "");
+    try {
+      const c = await (await api("/api/chat", { method: "POST", body: JSON.stringify({ text: r.command }),
+                                                headers: { "Content-Type": "application/json" } })).json();
+      hud.setCaption(r.heard || "", c.speak || c.display || "");
+      await speak(c.id, MUSIC_INTENTS.includes(c.intent));
+    } catch (e) { hud.setCaption(null, e.message); hud.setState("idle"); }
+    busy = false;
+  }
+
+  function toggleListen() {
+    listenOn = !listenOn; localStorage.setItem(LISTEN_KEY, listenOn ? "1" : "0");
+    seg = null; if (listenOn) startListen(); listenHint();
   }
 
   if (standalone) {
@@ -365,7 +468,11 @@
     window.addEventListener("keydown", e => {
       if (e.code === "Space" && !e.repeat) { e.preventDefault(); startRec(); }
       if (e.code === "Escape") stopAudio();
+      if (e.code === "KeyM" && !e.repeat) toggleListen();
+      if (listenOn && !lsNode) startListen();   // ses motoru tuşla açılabildiyse
     });
+    window.addEventListener("pointerdown", () => { if (listenOn && !lsNode) startListen(); });
+    if (listenOn) startListen(); else listenHint();
     window.addEventListener("keyup", e => { if (e.code === "Space") { e.preventDefault(); stopRec(); } });
     cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); startRec(); });
     cv.addEventListener("pointerup", stopRec);

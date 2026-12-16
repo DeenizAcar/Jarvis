@@ -137,6 +137,9 @@ Kuru çalıştırma (ağ yok) Mutfak 4 için doğru: başlık 94/100, açıklama
 - [ ] Sağ üstteki şerit görünüyor mu, "Evet, yap"/"Hayır" tıklanınca çalışıyor mu (odak çalmamalı).
 - [ ] Görev sürerken **Esc'e iki kez** bas → durmalı. Telefondan "dur" → durmalı.
 - [ ] Sesle (telefon bas-konuş): "bilgisayarda YouTube'da lofi aç" gibi bir görev.
+- [ ] **Sürekli dinleme (HUD açıkken):** "Jarvis, saat kaç" → cevap; "Jarvis'e sordum…" gibi bahsetme ve sıradan
+      konuşma → cevap YOK; Jarvis cevap verdikten sonra 8 sn içinde isimsiz soru → cevap; M tuşu kapatıp açar;
+      görev sürerken "Jarvis dur" → ajan durur; müzik/TV açıkken boşuna cevap veriyor mu.
 - [ ] Learn: yeni ödev gelince bildirim ≤15 dk içinde geliyor mu (16 Ara'dan beri 15 dk'da bir kontrol).
 
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)

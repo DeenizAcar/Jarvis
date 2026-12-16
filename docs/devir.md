@@ -24,12 +24,14 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 - Deniz "devret" / "devir yaz" derse: durumu güncelle, commit + push, "diğer hesapta 'devir' de" diye bitir.
 
 ## Şu anki durum
-_Son güncelleme: 16 Ara 2026 ~19:00, Opus 5.5 (hesap 1)._
+_Son güncelleme: 16 Ara 2026 ~19:40, Opus 5.5 (hesap 1)._
 
 - **Bitti + commit'li:** kuyruk 6b bilgisayar ajanı ilk sürüm (CLAUDE.md "Bilgisayar ajanı"), canlı denemeler geçti
   (test-listesi §10). Learn kontrolü 15 dk'da bir (Deniz'in isteği). Video işi rafta. İki hesap devir sistemi kuruldu.
 - **Deniz'de bekleyen:** telefonda Tailscale'i yeniden bağlamak (26 gündür çevrimdışıydı), APK 0.5.3 kurmak, §10'daki
   testler (Evet/Hayır düğmesi, şerit, Esc×2, "dur").
+- **Sürekli dinleme yazıldı** (HUD açıkken, "Jarvis …" hitabı; CLAUDE.md "Sürekli dinleme"): sunucu tarafı yapay
+  kayıtlarla denendi; HUD'da gerçek mikrofonla Deniz denemedi.
 - **Sıradaki adım:** Deniz'in test sonuçlarına göre düzeltme. Sonra kuyruk 7 (1.0 kapanışı) ya da ajanı genişletme
   (dosya işleri, OBS/IEULearn gezinme; OBS CAPTCHA'sı hep Deniz'de).
 - **Bekleyen onay:** yok.

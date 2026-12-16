@@ -306,6 +306,26 @@ async def api_voice(request: Request, device: Device = Depends(require_device)) 
     return out
 
 
+@app.post("/api/voice/listen")
+async def api_voice_listen(request: Request, follow: bool = False, device: Device = Depends(require_device)) -> dict:
+    """HUD sürekli dinleme: bir konuşma parçası → Jarvis'e mi söylendi? Komutu ÇALIŞTIRMAZ (HUD /api/chat'e yollar).
+    Jarvis'e söylenmeyen konuşmanın metni döndürülmez, loglanmaz, saklanmaz."""
+    from jarvis.voice import wake
+
+    try:
+        heard = await _hear(request, device)
+    except HTTPException as e:
+        if e.status_code == 422:  # çok kısa kayıt
+            return {"addressed": False}
+        raise
+    if heard.unsure or not heard.text:
+        return {"addressed": False}
+    ok, command = wake.addressed(heard.text, follow)
+    if not ok:
+        return {"addressed": False}
+    return {"addressed": True, "heard": heard.text, "command": command or "jarvis"}
+
+
 @app.get("/api/tts/{message_id}")
 async def api_tts(message_id: int, device: Device = Depends(require_device)) -> Response:
     """Jarvis'in bir cevabının sesli hali (speak alanı). Hangi motorun okuduğu X-Jarvis-TTS'te."""

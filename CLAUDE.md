@@ -283,6 +283,16 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Testler gerçek config'i okursa tehlikeli:** 14 Kas'ta `test_router` onayı yerel `enabled = true` yüzünden GERÇEK bir üretim
   başlattı. Artık `JARVIS_NO_SCHEDULER=1` iken `load_config` üretimi ve paylaşımı her zaman kapatır; yeni testte de bunu koru.
 
+## Sürekli dinleme (HUD, 16 Ara, Deniz istedi)
+- HUD (PC, `standalone`) açıkken mikrofon sürekli açık: AudioWorklet → enerji VAD (ortam gürültüsü izlenir, ön kayıt
+  0,5 sn, 0,8 sn sessizlik = bitti, en çok 15 sn) → 16 kHz WAV → `POST /api/voice/listen?follow=` (sadece STT + hitap,
+  komut çalıştırmaz) → Jarvis'e söylendiyse HUD `/api/chat`'e yollar ve cevabı okur. M tuşu aç/kapat (localStorage).
+- Hitap kuralı `voice/wake.py` (yerel, model yok): başta/sonda çıplak "Jarvis" (Whisper yazımları: Carvis, Jarvıs…);
+  ekli/ortada ("Jarvis'e sordum") = bahsetme, cevap yok. Jarvis konuştuktan sonra 8 sn takip penceresi: isimsiz
+  2+ kelime ya da "evet/hayır/dur". Hitap edilmeyen konuşmanın metni döndürülmez/loglanmaz/saklanmaz.
+- Jarvis konuşurken, düşünürken, müzik çalarken ve bitişten 0,6 sn sonrasına kadar dinlemez (kendi sesi).
+  Test: `tests/test_wake.py`.
+
 ## Bilgisayar ajanı (`jarvis/agent/`; kuyruk 6b, 16 Ara)
 - **Tek adım, model yok:** "X'i aç / kapat" → `apps.py` (`Get-StartApps` → `shell:AppsFolder\<AppID>`, açılan pencere
   Alt+`SetForegroundWindow` ile öne alınır; kapatma WM_CLOSE). Uygulama bulunamazsa kalıp None döner (Claude'a gider).
