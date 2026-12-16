@@ -127,6 +127,18 @@ Kuru çalıştırma (ağ yok) Mutfak 4 için doğru: başlık 94/100, açıklama
       "15 dk sonra paylaşılacak" bildirimi, **İptal** düğmesi çalışıyor mu (bir kez iptal edip dene), "paylaşım ne durumda".
 - Not: YouTube "değiştirilmiş/yapay içerik" beyanı açık (`youtube_synthetic = true`); istemezsen `false`.
 
+## 10. Bilgisayar ajanı (16 Ara, kuyruk 6b)
+- [x] "Not Defteri'ni aç" / "not defterini kapat" (doğrudan, onaysız) — 16 Ara canlı geçti.
+- [x] "Chrome'u aç, github.com'a git" — 3 adımda bitti, ekrandan doğruladı ("GitHub - Google Chrome").
+- [x] Riskli adım: Not Defteri'ne yaz + Delete → onay istendi, "hayır" → silmedi. (İlk denemede Not Defteri öne
+      gelmemişti, yazı Chrome'a gitti; öne getirme eklendi, ikinci deneme doğru.)
+- [ ] **Telefonda Tailscale'i yeniden bağla** (16 Ara: telefon 26 gündür çevrimdışı görünüyordu; uygulama "PC uyanık değil" diyordu).
+- [ ] APK 0.5.3 kur → onay bildiriminde **Evet/Hayır** düğmeleri var mı, "Hayır" yapınca ajan duruyor mu.
+- [ ] Sağ üstteki şerit görünüyor mu, "Evet, yap"/"Hayır" tıklanınca çalışıyor mu (odak çalmamalı).
+- [ ] Görev sürerken **Esc'e iki kez** bas → durmalı. Telefondan "dur" → durmalı.
+- [ ] Sesle (telefon bas-konuş): "bilgisayarda YouTube'da lofi aç" gibi bir görev.
+- [ ] Learn: yeni ödev gelince bildirim ≤15 dk içinde geliyor mu (16 Ara'dan beri 15 dk'da bir kontrol).
+
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
 1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control
    Center ve Discord kalsın.** Tam listeyi Deniz eve gelince verecek (o zamana kadar eski liste geçerli).

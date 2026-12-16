@@ -92,19 +92,47 @@ def resolve(spoken: str) -> tuple[str, str] | None:
     return None
 
 
-def open_app(spoken: str) -> str | None:
-    """Açılan uygulamanın adı; bulunamazsa None."""
+def open_app(spoken: str, focus: bool = True) -> str | None:
+    """Açılan uygulamanın adı; bulunamazsa None. focus: penceresi gelince öne getir (servis arka planda
+    çalıştığı için Windows yeni pencereyi kendiliğinden öne almıyor)."""
     hit = resolve(spoken)
     if not hit:
         return None
     name, app_id = hit
+    before = {h for h, _t, _e in _windows()} if focus else set()
     try:
         os.startfile(f"shell:AppsFolder\\{app_id}")  # noqa: S606
     except OSError as e:
         log.warning("%s açılamadı: %s", name, e)
         return None
     log.info("Uygulama açıldı: %s", name)
+    if focus:
+        focus_app(name, before)
     return display(name)
+
+
+def _matches(name: str, title: str, exe: str) -> bool:
+    t, stem = norm(title), exe.removesuffix(".exe")
+    return bool(name) and (t == name or t.endswith(" " + name) or stem == name.replace(" ", "")
+                           or (name == "google chrome" and stem == "chrome"))
+
+
+def focus_app(name: str, before: set[int] | None = None, timeout: float = 8) -> bool:
+    """Uygulamanın penceresini (yeni açılanı önce) bekleyip öne getirir."""
+    from jarvis.agent import winio
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        wins = _windows()
+        new = [h for h, t, e in wins if before is not None and h not in before and e not in NEVER_CLOSE]
+        same = [h for h, t, e in wins if _matches(name, t, e)]
+        target = next((h for h in new if h in same), None) or (same[0] if same else None)
+        if target is None and new and time.monotonic() > deadline - timeout / 2:
+            target = new[0]
+        if target:
+            return winio.bring_to_front(target)
+        time.sleep(0.4)
+    return False
 
 
 def _windows() -> list[tuple[int, str, str]]:
@@ -142,9 +170,7 @@ def close_app(spoken: str) -> tuple[str, int] | None:
     for hwnd, title, exe in _windows():
         if exe in NEVER_CLOSE:
             continue
-        t = norm(title)
-        stem = exe.removesuffix(".exe")
-        if any(n and (t == n or t.endswith(" " + n) or stem == n.replace(" ", "")) for n in names):
+        if any(_matches(n, title, exe) for n in names):
             wins.append(hwnd)
     if not wins:
         return None

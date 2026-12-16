@@ -24,22 +24,13 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 - Deniz "devret" / "devir yaz" derse: durumu güncelle, commit + push, "diğer hesapta 'devir' de" diye bitir.
 
 ## Şu anki durum
-_Son güncelleme: 16 Ara 2026 ~19:20, Opus 5.5 (hesap 1)._
+_Son güncelleme: 16 Ara 2026 ~19:00, Opus 5.5 (hesap 1)._
 
-- **Yapılan iş:** kuyruk 6b **bilgisayar ajanı** (kararlar docs/yol-haritasi.md 6b). Deniz PC başında, soru sorulabilir.
-- **Yazıldı (commit'lenmedi olabilir, `git status`'a bak):** `server/jarvis/agent/` → `winio.py` (GDI ekran yakalama +
-  numpy PNG, SendInput fare/klavye, Unicode yazma; denendi), `uia.py` + `scripts/uia-durum.ps1` (kalıcı PowerShell,
-  odak/şifre alanı/tıklanabilir öğeler; denendi ~0,5 sn), `apps.py` (Get-StartApps ile aç, WM_CLOSE ile kapat, Türkçe
-  belirtme eki çıkarma; denendi), `gemini.py` (REST, model sırası, 429 → QuotaError), `overlay.py` (tkinter şerit, odak
-  çalmaz, ekran görüntüsüne girmez), `stopkeys.py` (Esc×2 kancası), `core.py` (döngü + güvenlik kapısı + onay),
-  `config.py` `[agent]`.
-- **Bulgu:** Gemini koordinat konumlaması zayıf (görev çubuğunda Chrome yerine Store'u gösterdi, tüm modeller). Tıklama
-  UIA öğe numarasıyla; koordinat yedek. `gemini-3.1-flash-lite` hızlı (~1,5 sn), `3.5-flash` 35 sn, `2.5-flash` yeni
-  kullanıcıya kapalı (404).
-- **Yapıldı (commit'li):** yönlendirici (`intents.py`: "X'i aç/kapat" doğrudan, "bilgisayarda …" / "X'i aç, Y" → ajan,
-  "dur", evet/hayır/iptal bekleyen ajan onayına), `/api/agent/confirm`, Android 0.5.3 (agent_confirm Evet/Hayır, APK
-  derlendi), `tests/test_agent.py` + test_router satırları (hepsi geçiyor), servis yeniden başlatıldı.
-- **Sıradaki adım:** canlı deneme (yerel token'la `/api/chat`: "Not Defteri'ni aç", "Not Defteri'ni kapat",
-  "Chrome'u aç, github.com'a git"), sorunları düzelt; sonra CLAUDE.md'ye "Bilgisayar ajanı" bölümü + test-listesi.
+- **Bitti + commit'li:** kuyruk 6b bilgisayar ajanı ilk sürüm (CLAUDE.md "Bilgisayar ajanı"), canlı denemeler geçti
+  (test-listesi §10). Learn kontrolü 15 dk'da bir (Deniz'in isteği). Video işi rafta. İki hesap devir sistemi kuruldu.
+- **Deniz'de bekleyen:** telefonda Tailscale'i yeniden bağlamak (26 gündür çevrimdışıydı), APK 0.5.3 kurmak, §10'daki
+  testler (Evet/Hayır düğmesi, şerit, Esc×2, "dur").
+- **Sıradaki adım:** Deniz'in test sonuçlarına göre düzeltme. Sonra kuyruk 7 (1.0 kapanışı) ya da ajanı genişletme
+  (dosya işleri, OBS/IEULearn gezinme; OBS CAPTCHA'sı hep Deniz'de).
 - **Bekleyen onay:** yok.
-- **Dikkat:** canlı denemede fare/klavye gerçekten hareket eder; Deniz'e haber vererek yap.
+- **Dikkat:** ajan canlı denemesi fare/klavyeyi gerçekten oynatır; Deniz'e haber ver. Şerit ekran görüntüsüne girmez.

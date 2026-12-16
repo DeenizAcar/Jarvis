@@ -29,6 +29,9 @@ for _f, _res, _args in [
     ("MapVirtualKeyW", wintypes.UINT, [wintypes.UINT, wintypes.UINT]),
     ("GetWindowTextLengthW", ctypes.c_int, [wintypes.HWND]),
     ("GetWindowTextW", ctypes.c_int, [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]),
+    ("SetForegroundWindow", wintypes.BOOL, [wintypes.HWND]),
+    ("IsIconic", wintypes.BOOL, [wintypes.HWND]),
+    ("ShowWindow", wintypes.BOOL, [wintypes.HWND, ctypes.c_int]),
 ]:
     getattr(user32, _f).restype = _res
     getattr(user32, _f).argtypes = _args
@@ -215,6 +218,19 @@ def press(combo: str) -> None:
     _send(*[_key(v) for v in vks])
     time.sleep(0.03)
     _send(*[_key(v, up=True) for v in reversed(vks)])
+
+
+def bring_to_front(hwnd: int) -> bool:
+    """Pencereyi öne getirir. Windows arka plandaki süreçlerin odak almasını kısıtlar; Alt'a basıp bırakmak
+    (SendInput) bu süreci "son girdiyi veren" yapar, SetForegroundWindow ondan sonra izinli olur."""
+    if not hwnd:
+        return False
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    _send(_key(0x12), _key(0x12, up=True))  # Alt
+    user32.SetForegroundWindow(hwnd)
+    time.sleep(0.15)
+    return user32.GetForegroundWindow() == hwnd
 
 
 def type_text(text: str, stop=None) -> None:

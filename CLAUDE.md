@@ -283,6 +283,24 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Testler gerçek config'i okursa tehlikeli:** 14 Kas'ta `test_router` onayı yerel `enabled = true` yüzünden GERÇEK bir üretim
   başlattı. Artık `JARVIS_NO_SCHEDULER=1` iken `load_config` üretimi ve paylaşımı her zaman kapatır; yeni testte de bunu koru.
 
+## Bilgisayar ajanı (`jarvis/agent/`; kuyruk 6b, 16 Ara)
+- **Tek adım, model yok:** "X'i aç / kapat" → `apps.py` (`Get-StartApps` → `shell:AppsFolder\<AppID>`, açılan pencere
+  Alt+`SetForegroundWindow` ile öne alınır; kapatma WM_CLOSE). Uygulama bulunamazsa kalıp None döner (Claude'a gider).
+- **Çok adım:** "bilgisayarda …", "ekranda …", "X'i aç, Y …" → `core.start` (arka plan iş parçacığı). Adım: GDI ekran
+  görüntüsü (öndeki pencerenin monitörü, 1280 px, `winio.py`) + UIA özeti (`scripts/uia-durum.ps1`, görev boyunca açık
+  tek PowerShell; şifre alanı değeri okunmaz) → Gemini REST (`[agent] models`, varsayılan `gemini-3.1-flash-lite`,
+  ücretsiz AI Studio anahtarı: keyring `gemini_api_key` → `GEMINI_API_KEY` → HKCU\Environment) → tek eylem JSON.
+  **Gemini'nin koordinatları yanlış** (görev çubuğunda Store'u gösterdi): tıklama UIA öğe numarasıyla, koordinat yedek.
+- **Güvenlik:** şifre alanına yazmaz; CAPTCHA'da "ask"; riskli adım (model "confirm" der ya da hedef adı/tuş
+  `RISKY`/`RISKY_KEYS`'e uyar, e-posta/mesaj penceresinde Enter) → PC şeridi + telefon (`agent_confirm`, APK 0.5.3+
+  Evet/Hayır, `/api/agent/confirm`) + sesli "evet/hayır"; 120 sn cevap yoksa yapılmaz. Esc×2 (fiziksel, `stopkeys.py`)
+  ya da "dur"/"iptal" durdurur. Kota dolarsa (429) durur, ücretli yola geçmez. Günlük `%LOCALAPPDATA%\Jarvis\agent_runs`.
+- **Şerit** (`overlay.py`) AYRI SÜREÇ: tkinter servis içinde iş parçacığında çalışınca süreç kapanırken
+  `Tcl_AsyncDelete` ile çöküyor. Odak çalmaz (yeni süreç ön planı alır → açılınca önceki pencereye geri verir,
+  `SW_SHOWNOACTIVATE`), ekran görüntüsüne girmez (`WDA_EXCLUDEFROMCAPTURE`; bu yüzden ekran görüntüsünde göremezsin).
+- Testler: `tests/test_agent.py` (her şey sahte). `JARVIS_NO_SCHEDULER=1` iken `[agent]` kapalı (gerçek ekran yok).
+  Canlı deneme: servise yerel token'la `/api/chat` (token `/hud` sayfasında); fare/klavye gerçekten hareket eder.
+
 ## Okul (`jarvis/modules/learn.py`, `obs.py`, `school.py`)
 - **CAPTCHA kuralı:** OBS güvenlik kodunu Claude ASLA okumaz/çözmez/hesaplamaz (işlem olsa bile).
   Resmi Deniz'e gösterir, sonucu Deniz yazar. Telefonda: Panel → kod penceresi (`/api/obs/captcha`, `/api/obs/login`).
@@ -294,6 +312,8 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   Yapılıyor") döndürüyor (14 Kas): `_is_login` bunu da oturum kapalı sayar; menüsüz ana sayfa da `ObsSessionExpired`.
 - **Devamsızlık TOPLAM izlenir** (teorik + uygulama, Deniz'in tercihi: hocalar tutarsız giriyor).
   Gerçek sınırlar `config.toml` `[school.absence_limits]`'te; OBS'nin kendi sınırı (%110) yanlış.
+- **Learn 15 dk'da bir** (`[school] learn_minutes`, `active_hours` içinde; 16 Ara, Deniz: ödev bildirimi geç geliyordu),
+  OBS `check_hours`'ta kaldı. Learn hata uyarısı 8 başarısız kontrolde (`school.FAIL_LIMITS`), diğerleri 3.
 - Anlık görüntüler KV'de (`learn_snapshot`, `obs_snapshot`); ilk kontrolde bildirim gitmez.
   Test: `uv run jarvis-school simulate-grade`. Zamanlayıcı (APScheduler) sunucu açılınca başlar;
   testlerde `JARVIS_NO_SCHEDULER=1`.
