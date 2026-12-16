@@ -186,6 +186,54 @@ def media_key(name: str, times: int = 1) -> None:
         time.sleep(0.03)
 
 
+# ── Sistem sesi: Core Audio (IAudioEndpointVolume, ctypes COM; ek paket yok) ─────────────────────────────
+def _endpoint_volume():
+    """Varsayılan çıkış aygıtının IAudioEndpointVolume işaretçisi ve vtable'ı (yoksa None)."""
+    import uuid
+
+    ole32 = ctypes.OleDLL("ole32")
+    ole32.CoInitializeEx(None, 2)  # COINIT_APARTMENTTHREADED; zaten açıksa S_FALSE
+    guid = lambda s: (ctypes.c_byte * 16).from_buffer_copy(uuid.UUID(s).bytes_le)  # noqa: E731
+    enum = ctypes.c_void_p()
+    ole32.CoCreateInstance(guid("BCDE0395-E52F-467C-8E3D-C4579291692E"), None, 23,
+                           guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), ctypes.byref(enum))
+
+    def call(obj, idx, *args, types=()):
+        vt = ctypes.cast(ctypes.cast(obj, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+        fn = ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, *types)(vt[idx])
+        return fn(obj, *args)
+
+    dev = ctypes.c_void_p()
+    call(enum, 4, 0, 1, ctypes.byref(dev), types=(ctypes.c_int, ctypes.c_int, ctypes.c_void_p))  # eRender, eMultimedia
+    vol = ctypes.c_void_p()
+    call(dev, 3, guid("5CDF2C82-841E-4546-9722-0CF74078229A"), 23, None, ctypes.byref(vol),
+         types=(ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p))
+    return vol, call
+
+
+@real_effect(None)
+def is_muted() -> bool | None:
+    try:
+        vol, call = _endpoint_volume()
+        b = ctypes.c_int()
+        call(vol, 15, ctypes.byref(b), types=(ctypes.c_void_p,))  # GetMute
+        return bool(b.value)
+    except OSError as e:
+        log.warning("Ses durumu okunamadı: %s", e)
+        return None
+
+
+@real_effect(True)
+def set_mute(on: bool) -> bool:
+    try:
+        vol, call = _endpoint_volume()
+        call(vol, 14, int(on), None, types=(ctypes.c_int, ctypes.c_void_p))  # SetMute
+        return True
+    except OSError as e:
+        log.warning("Sessize alınamadı: %s", e)
+        return False
+
+
 # ── Pencereler ve monitörler ─────────────────────────────────────────────────
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)

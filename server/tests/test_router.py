@@ -15,6 +15,9 @@ calls = []
 pc.power = lambda a: calls.append(("power", a)) or True
 pc.open_url = lambda u, monitor=None: calls.append(("url", u)) or True
 pc.media_key = lambda n, times=1: calls.append(("key", n, times))
+_muted = [False]
+pc.is_muted = lambda: _muted[0]
+pc.set_mute = lambda on: (_muted.__setitem__(0, on), calls.append(("mute", on)))[0] or True
 pc.run_mode_async = lambda n: calls.append(("mode", n))
 from jarvis.modules import topics, youtube
 youtube.connected = lambda: []  # gerçek keyring'e bakma
@@ -74,7 +77,10 @@ CASES = [
     ("ışık açık mı", "isik", None),
     ("sesi biraz kıs", "ses", ("key", "volume_down", 3)),
     ("bilgisayarın sesini yüzde 30 yap", "ses", ("key", "volume_up", 15)),
-    ("sessize al", "ses", ("key", "mute", 1)),
+    ("sessize al", "ses", ("mute", True)),
+    ("sessize al", "ses", None),             # zaten sessizde: tuş gibi geri açmaz
+    ("sessizden çıkar", "ses", ("mute", False)),
+    ("sessizden çıkar", "ses", None),
     ("sesi kapat", "ses", ("key", "volume_down", 50)),
     ("YouTube'u aç", "youtube", ("url", "https://www.youtube.com")),
     ("Gmail'i aç", "site", ("url", "https://mail.google.com")),
@@ -276,6 +282,16 @@ for text, intent, call in CASES:
     ok = got == intent and (call is None or call in calls)
     bad += not ok
     print("OK  " if ok else "FAIL", repr(text), "→", got, calls if not ok else "", "|", r.speak[:70] if r else "")
+
+# Sessize al iki kez: ikincisi tuş gibi sesi geri AÇMAZ (16 Ara test raporu, hata 12)
+_muted[0] = False
+calls.clear()
+r1, r2 = intents.route("sessize al"), intents.route("sessize al")
+ok = calls == [("mute", True)] and r2.speak == "Zaten sessizde." and _muted[0]
+r3 = intents.route("sesi biraz aç")
+ok = ok and not _muted[0]   # sessizdeyken ses açılınca sessizden çıkar
+bad += not ok
+print("OK  " if ok else "FAIL", "sessize al ×2 + ses aç →", calls, r2.speak, _muted[0])
 
 # Reddetme: sıradaki onaylar silinir, reddedilenler listesine girer
 intents.route("neden konuları")

@@ -834,7 +834,7 @@ def _isik(t: str) -> RouterReply:
 
 _SES = re.compile(r"^(bilgisayarın |pcnin )?sesi(ni)? (?P<amt>biraz |az |çok |sonuna kadar |tamamen |tam )?"
                   r"(?P<op>aç|yükselt|artır|kıs|azalt|düşür|kapat)$"
-                  r"|^(?P<mute>sessize al|sesi sustur|sessizden çıkar|sesi geri aç)$"
+                  r"|^(bilgisayarı |pcyi )?(?P<mute>sessize al|sesi sustur|sessizden çıkar|sesi geri aç)$"
                   r"|^(bilgisayarın |pcnin )?sesi(ni)? (yüzde )?(?P<n>\d{1,3})( yap| olsun)?$")
 
 
@@ -843,8 +843,13 @@ def _ses(t: str) -> RouterReply:
 
     m = _SES.match(t)
     if m.group("mute"):
-        commands.system_volume(mute=True)
-        return _say("ses", "Tamam.")
+        on = m.group("mute") in ("sessize al", "sesi sustur")
+        r = commands.set_muted(on)
+        if r == "zaten":
+            return _say("ses", "Zaten sessizde." if on else "Ses zaten açık.")
+        if r == "hata":
+            return _say("ses", "Sesi değiştiremedim.")
+        return _say("ses", "Sessize aldım." if on else "Sesi geri açtım.")
     if m.group("n"):
         n = max(0, min(100, int(m.group("n"))))
         commands.system_volume(percent=n)

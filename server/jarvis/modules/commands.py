@@ -149,13 +149,29 @@ def launch_game(appid: str) -> bool:
 
 
 # --- Sistem sesi -----------------------------------------------------------------------------------------
+def set_muted(on: bool) -> str:
+    """Sessize al / sessizden çıkar: durum okunur, tuş gibi ters çevirmez. Dönen: "ok" | "zaten" | "hata"."""
+    from jarvis.modules import pc
+
+    now = pc.is_muted()
+    if now is None:  # okunamadıysa eski yol: sessize al = tuş, sessizden çıkar = ses tuşu (Windows sessizden çıkarır)
+        pc.media_key("mute" if on else "volume_up")
+        return "ok"
+    if now == on:
+        return "zaten"
+    return "ok" if pc.set_mute(on) else "hata"
+
+
 def system_volume(percent: int | None = None, delta: int = 0, mute: bool = False) -> None:
     """Medya tuşlarıyla (her basış 2 birim). percent: önce sıfıra indir, sonra yükselt."""
     from jarvis.modules import pc
 
     if mute:
         pc.media_key("mute")
-    elif percent is not None:
+        return
+    if (percent or delta > 0) and pc.is_muted():  # sessizdeyken ses açılınca sessizden de çıkar
+        pc.set_mute(False)
+    if percent is not None:
         pc.media_key("volume_down", 50)
         if percent > 0:
             pc.media_key("volume_up", max(1, round(percent / 2)))
