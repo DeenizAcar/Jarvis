@@ -209,6 +209,31 @@ def _dpi_aware() -> None:
         pass
 
 
+class _LastInput(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+
+def idle_seconds() -> float:
+    """Son klavye/fare girişinden bu yana geçen süre (Jarvis'in kendi SendInput'u da sayılır)."""
+    li = _LastInput(cbSize=ctypes.sizeof(_LastInput))
+    if not user32.GetLastInputInfo(ctypes.byref(li)):
+        return 0.0
+    return ((kernel32.GetTickCount() - li.dwTime) & 0xFFFFFFFF) / 1000
+
+
+def user_away(idle_minutes: float = 2) -> bool:
+    """Deniz PC başında değil mi: oturum kilitli ya da bir süredir klavye/fare kullanılmamış.
+    Telefon bildirimi buna göre gider (16 Ara: PC başındayken "görev bitti" bildirimleri gereksizdi)."""
+    from jarvis.modules import watch
+
+    try:
+        if not watch.session_unlocked():
+            return True
+    except OSError:
+        pass
+    return idle_seconds() > idle_minutes * 60
+
+
 def monitors() -> list[dict]:
     """Bağlı monitörler: [{"primary", "work": (l, t, r, b)}]; birincil önce, sonra soldan sağa."""
     _dpi_aware()

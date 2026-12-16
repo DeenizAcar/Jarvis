@@ -309,7 +309,9 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   penceresi aç" açıkça yenisini açar.
 - **Monitöre yerleştirme** (`commands.place`, intent `yerlesim`): "Spotify'ı yan monitöre taşı", "1. monitöre Chrome'u,
   yan monitöre Spotify'ı aç", "yan ekranda YouTube aç". Açık pencere taşınır, yoksa açılıp taşınır; site yeni pencerede.
-  ana/birinci/1/önümdeki = birincil, yan/ikinci/2 = diğeri, sol/sağ konuma göre. HUD penceresi ("Jarvis") asla taşınmaz
+  ana/ön/birinci/1/önümdeki = birincil, yan/ikinci/2 = diğeri, sol/sağ konuma göre, diğer/öbür = pencerenin olmadığı.
+  Cümle fiillerden cümleciklere bölünür ("Claude'u yan monitöre taşı, ön monitörüme de Chrome aç"); "X'i önüme getir"
+  = ana monitör + öne; "X'in monitörünü değiştir". Whisper "Claude" → "Cloud" (apps.ALIASES). HUD penceresi ("Jarvis") asla taşınmaz
   (ajan bu işte HUD'u taşımıştı).
 - **Claude yedeği:** şemada `run` (isteği Jarvis komutuna çevirir, yönlendirici yapar; log "Claude → komut") ve
   `computer_task` (bilgisayar ajanına görev). Talimat (SYSTEM_PROMPT) değişince saklı oturum sürdürülmez
@@ -325,7 +327,9 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   **Gemini'nin koordinatları yanlış** (görev çubuğunda Store'u gösterdi): tıklama UIA öğe numarasıyla, koordinat yedek.
 - **Güvenlik:** şifre alanına yazmaz; CAPTCHA'da "ask"; riskli adım (model "confirm" der ya da hedef adı/tuş
   `RISKY`/`RISKY_KEYS`'e uyar, e-posta/mesaj penceresinde Enter) → PC şeridi + telefon (`agent_confirm`, APK 0.5.3+
-  Evet/Hayır, `/api/agent/confirm`) + sesli "evet/hayır"; 120 sn cevap yoksa yapılmaz. Esc×2 (fiziksel, `stopkeys.py`)
+  Evet/Hayır, `/api/agent/confirm`) + sesli "evet/hayır"; 120 sn cevap yoksa yapılmaz.
+  **Sonuç bildirimi** telefona sadece görev telefondan verildiyse ya da Deniz PC başında değilse (`pc.user_away`: kilitli
+  ya da 2 dk klavye/fare yok) gider; hatırlatmalar da öyle (16 Ara: PC başındayken "görev bitti" gereksizdi). Esc×2 (fiziksel, `stopkeys.py`)
   ya da "dur"/"iptal" durdurur. Kota dolarsa (429) durur, ücretli yola geçmez. Günlük `%LOCALAPPDATA%\Jarvis\agent_runs`.
 - **Şerit** (`overlay.py`) AYRI SÜREÇ: tkinter servis içinde iş parçacığında çalışınca süreç kapanırken
   `Tcl_AsyncDelete` ile çöküyor. Odak çalmaz (yeni süreç ön planı alır → açılınca önceki pencereye geri verir,

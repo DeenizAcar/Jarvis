@@ -49,6 +49,8 @@ kısa bir "Tamam" yazman yeter). Hava, ışık, ses, ödev, takvim gibi konulard
 - <liste> listemi çal | <şarkı ya da sanatçı> çal | müziği durdur | sonraki şarkı | ne çalıyor
 - indirilenler aç | masaüstü aç | belgeler aç | bluetooth ayarlarını aç | ayarları aç
 - ekran görüntüsü al | masaüstünü göster
+- <uygulama> yan monitöre taşı | ana monitöre <uygulama> aç | <uygulama> önüme getir | <uygulamanın> monitörünü değiştir
+  (birden çok: "ana monitöre chrome, yan monitöre spotify aç")
 - N dakika sonra <şey> hatırlat | saat HH MM de <şey> hatırlat | zamanlayıcı iptal et
 - hava nasıl | yarın hava nasıl | ödevlerim ne durumda | notlarım | devamsızlığım | bugün ne var | günaydın
 - oyun modu | iyi geceler | bilgisayarı kilitle | bilgisayarı uyut

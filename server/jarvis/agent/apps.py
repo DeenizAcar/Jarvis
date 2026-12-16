@@ -23,6 +23,7 @@ ALIASES = {
     "calculator": "hesap makinesi", "ayarları": "ayarlar", "word": "word", "excel": "excel",
     "vs code": "visual studio code", "vscode": "visual studio code", "terminal": "terminal",
     "görev yöneticisi": "görev yöneticisi", "paint": "paint", "edge": "microsoft edge",
+    "cloud": "claude", "klod": "claude", "clod": "claude",  # Whisper "Claude"u böyle yazıyor
 }
 # Kapatılmayacaklar (Jarvis'in kendisi, sistem kabuğu)
 NEVER_CLOSE = {"explorer.exe", "python.exe", "pythonw.exe", "jarvis-service.exe", "claude.exe",

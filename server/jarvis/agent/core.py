@@ -89,6 +89,7 @@ class Run:
     status: str = "çalışıyor"
     result: str = ""
     confirm: dict | None = None  # {"id", "text", "event", "answer"}
+    from_phone: bool = False     # görev telefondan verildi: sonuç telefona bildirilir
     history: list[str] = field(default_factory=list)
 
 
@@ -108,7 +109,7 @@ def last() -> Run | None:
     return _current or _last
 
 
-def start(task: str) -> str:
+def start(task: str, from_phone: bool = False) -> str:
     """Görevi arka planda başlatır; hemen söylenecek cevabı döndürür."""
     global _current
     cfg = load_config().agent
@@ -121,7 +122,8 @@ def start(task: str) -> str:
 
         if not gemini.api_key():
             return "Gemini anahtarı bulunamadı; bilgisayar ajanı çalışamıyor."
-        run = Run(id=datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4], task=task.strip())
+        run = Run(id=datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4], task=task.strip(),
+                  from_phone=from_phone)
         _current = run
     threading.Thread(target=_main, args=(run,), name="agent", daemon=True).start()
     return "Başlıyorum. Ekran görüntüleri Gemini'ye gidiyor; durdurmak için Esc'e iki kez bas ya da \"dur\" de."
@@ -193,9 +195,14 @@ def _main(run: Run) -> None:
 
 
 def _notify(run: Run, ok: bool, summary: str) -> None:
+    """Sonuç telefona sadece görev telefondan verildiyse ya da Deniz PC başında değilse gider
+    (PC başındayken sonucu şerit gösterir)."""
     try:
+        from jarvis.modules import pc
         from jarvis.notify import fcm
 
+        if not run.from_phone and not pc.user_away():
+            return
         fcm.send("Jarvis: görev bitti" if ok else "Jarvis: görev durdu", f"{run.task}\n{summary}", "sistem")
     except Exception as e:  # noqa: BLE001 (telefon yoksa önemli değil)
         log.info("Ajan sonucu telefona gitmedi: %s", e)

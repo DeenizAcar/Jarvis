@@ -231,7 +231,8 @@ async def _answer(text: str, device: Device) -> ChatOut:
     """Yazılı ve sesli komutların ortak yolu: yönlendirici, eşleşmezse Claude."""
     _save(Message(device_id=device.id, role="user", text=text))
 
-    r = await asyncio.to_thread(route, text)  # okul komutları ağa çıkabilir
+    phone = device.id is not None
+    r = await asyncio.to_thread(route, text, phone)  # okul komutları ağa çıkabilir
     if r is not None:
         if r.action == "reset_session":
             kv_set(BRAIN_SESSION_KEY, None)
@@ -257,7 +258,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
     log = logging.getLogger("jarvis.chat")
     if reply.ok and reply.run:
         # Claude isteği Jarvis'in kendi komutuna çevirdi: yönlendirici yapar (log'dan yeni kalıp adayı çıkar)
-        r2 = await asyncio.to_thread(route, reply.run)
+        r2 = await asyncio.to_thread(route, reply.run, phone)
         log.info("Claude → komut %r: %s", reply.run, r2.intent if r2 else "eşleşmedi")
         if r2 is not None and r2.action is None:
             msg = _save(Message(device_id=device.id, role="jarvis", text=r2.display, speak=r2.speak,
@@ -268,7 +269,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
         from jarvis.agent import core as agent
 
         log.info("Claude → bilgisayar görevi: %s", reply.computer_task)
-        said = await asyncio.to_thread(agent.start, reply.computer_task)
+        said = await asyncio.to_thread(agent.start, reply.computer_task, phone)
         msg = _save(Message(device_id=device.id, role="jarvis", text=said, speak=said, source="claude", intent="ajan"))
         return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", intent="ajan",
                        created_at=msg.created_at)

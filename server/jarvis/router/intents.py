@@ -694,7 +694,7 @@ def _mod(t: str) -> RouterReply | None:
 # metne uygulanır (küçük harf, kesme işareti ve noktalama yok). İşleyici None dönerse
 # sıradaki kalıplara (en sonda Claude'a) geçilir.
 # --- Bilgisayar ajanı (kuyruk 6b) ---
-_original = {"text": ""}  # route() doldurur: ajana noktalama/URL bozulmadan gitsin
+_original = {"text": "", "phone": False}  # route() doldurur: ajana noktalama/URL bozulmadan gitsin; telefondan mı
 _AJAN = re.compile(r"^(bilgisayarda|ekranda|pcde|pc de) (?P<task>.{6,})$"
                    r"|^(?P<app>.{2,40}?) (aç|başlat) (ve )?(?P<rest>.{4,})$")
 _APP_KAPAT = re.compile(r"^(?P<app>.{2,40}?) kapat$")
@@ -711,7 +711,7 @@ def _ajan(t: str) -> RouterReply | None:
         if not apps.resolve(m.group("app")) and not re.search(r"\b(com|net|org|tr|io)\b", t):
             return None
     task = _original["text"] or t
-    return _say("ajan", agent.start(task))
+    return _say("ajan", agent.start(task, from_phone=_original["phone"]))
 
 
 def _ajan_dur(_: str) -> RouterReply | None:
@@ -958,7 +958,7 @@ def _zaman(t: str) -> RouterReply | None:
     unit_s = "dakika" if unit == "dk" else unit
     amount = ("yarım" if n == 0.5 else "çeyrek" if n == 0.25 else str(int(n)))
     text = f"Hatırlatma: {what}." if what else f"{amount} {unit_s} doldu."
-    at = commands.add_timer(sec, text)
+    at = commands.add_timer(sec, text, from_phone=_original["phone"])
     tail = f" {what} için" if what else ""
     return _say("zamanlayici", f"Tamam, {amount} {unit_s} sonra{tail} haber vereceğim.",
                 f"⏱ {at:%H:%M:%S}: {text}")
@@ -976,7 +976,8 @@ def _saat_hatirlat(t: str) -> RouterReply | None:
     if at <= now:
         at += timedelta(days=1)
     what = (m.group("what") or "").strip()
-    commands.add_timer(int((at - now).total_seconds()), f"Hatırlatma: {what}." if what else f"Saat {h:02d}:{mi:02d} oldu.")
+    commands.add_timer(int((at - now).total_seconds()), f"Hatırlatma: {what}." if what else f"Saat {h:02d}:{mi:02d} oldu.",
+                       from_phone=_original["phone"])
     return _say("zamanlayici", f"Tamam, saat {h:02d}:{mi:02d}'de{' ' + what + ' için' if what else ''} haber vereceğim.")
 
 
@@ -1015,25 +1016,45 @@ def _hava(t: str) -> RouterReply:
         return _say("hava", "Hava durumuna şu an ulaşamadım.")
 
 
-_MON = r"(ana|yan|birinci|ikinci|1|2|sol|sağ|sağdaki|soldaki|önümdeki|öndeki|öbür|diğer) (monitör|ekran)(e|a|de|da|ye|ya)"
-_YERLESIM = re.compile(rf"\b{_MON}\b.* (aç|taşı|al|at|koy|yerleştir|gönder|geçir|getir)$")
+_MON = (r"(ana|yan|ön|birinci|ikinci|1|2|sol|sağ|sağdaki|soldaki|önümdeki|öndeki|öbür|diğer|öteki) "
+        r"(monitör|ekran)(ım|üm|ın|ün)?(e|a|de|da|ye|ya)")
+_VERB = r"(aç|taşı|al|at|koy|yerleştir|gönder|geçir|getir)"
+_YERLESIM = re.compile(rf"\b{_MON}\b.* {_VERB}$")
 _MON_SPLIT = re.compile(rf"\b{_MON}\b")
+_CLAUSE = re.compile(rf"(.+?) {_VERB}(?= |$)")
+_BAGLAC = re.compile(r"^(ve|da|de|sonra|bir de|ayrıca) |( ve| da| de)$")
+
+
+def _pairs(clause: str) -> list[tuple[str, str]] | None:
+    """Bir cümlecik ("spotifyı yan monitöre", "ön monitörüme de chrome", "1 monitöre chromeu yan monitöre
+    spotifyı") → [(monitör sözcüğü, uygulama)]."""
+    parts = _MON_SPLIT.split(clause)   # [önce, mon, monitör, iyelik, ek, sonra, mon, ...]
+    mons, texts = parts[1::5], [parts[0]] + parts[5::5]
+    clean = [_BAGLAC.sub("", x.strip()).strip() for x in texts]
+    clean = [_BAGLAC.sub("", x).strip() for x in clean]
+    if len(mons) == 1:
+        app = " ".join(x for x in clean if x)
+        return [(mons[0], app)] if app else None
+    if clean[0] and not clean[-1]:     # "Spotify'ı yan monitöre, Chrome'u ana monitöre"
+        return list(zip(mons, clean[:-1]))
+    if not clean[0]:                    # "yan monitöre Spotify'ı, ana monitöre Chrome'u"
+        return list(zip(mons, clean[1:]))
+    return None
 
 
 def _yerlesim(t: str) -> RouterReply | None:
-    """"1. monitöre Chrome'u, yan monitöre Spotify'ı aç", "Spotify'ı yan monitöre taşı"."""
+    """"1. monitöre Chrome'u, yan monitöre Spotify'ı aç", "Claude'u yan monitöre taşı, ön monitörüme de Chrome aç"."""
     from jarvis.modules import commands
 
-    body = re.sub(r"\s+(aç|taşı|al|at|koy|yerleştir|gönder|geçir|getir)$", "", t)
-    parts = _MON_SPLIT.split(body)  # [önce, mon, monitör, ek, sonra, mon, ...]
-    mons, texts = parts[1::4], [parts[0]] + parts[4::4]
-    clean = [re.sub(r"^(ve |da |de )|( ve| da| de|,)$", "", x.strip()).strip() for x in texts]
-    if clean[0] and not clean[-1]:       # "Spotify'ı yan monitöre": uygulama işaretten önce
-        pairs = list(zip(mons, clean[:-1]))
-    elif not clean[0]:                    # "yan monitöre Spotify'ı": uygulama işaretten sonra
-        pairs = list(zip(mons, clean[1:]))
-    else:
-        return None
+    pairs: list[tuple[str, str]] = []
+    for m in _CLAUSE.finditer(t):
+        clause = m.group(1).strip()
+        if not _MON_SPLIT.search(clause):
+            return None
+        p = _pairs(clause)
+        if not p:
+            return None
+        pairs += p
     if not pairs or any(not a or len(a.split()) > 4 for _m, a in pairs):
         return None
     done, missing = [], []
@@ -1041,12 +1062,28 @@ def _yerlesim(t: str) -> RouterReply | None:
         key = commands.monitor_key(mword)
         if key is None:
             return _say("yerlesim", "Tek monitör görüyorum, taşıyacak yer yok.")
-        name = commands.place(app, key)
-        (done.append(f"{name} {'ana' if key == 'ana' else 'yan'} monitörde") if name else missing.append(app))
+        name, where = commands.place(app, key) or (None, None)
+        (done.append(f"{name} {where} monitörde") if name else missing.append(app))
     msg = (", ".join(done) + ".") if done else ""
     if missing:
         msg += f" {', '.join(missing)} bulamadım."
     return _say("yerlesim", msg.strip())
+
+
+_ONE_GETIR = re.compile(r"^(?P<x>.{2,30}?) (önüme|öne|ön plana|buraya) (getir|getirir|al|getirsene)$"
+                        r"|^(?P<y>.{2,30}?)(nin|nın|nun|nün|in|ın|un|ün) (monitörünü|ekranını) değiştir$")
+
+
+def _one_getir(t: str) -> RouterReply | None:
+    from jarvis.modules import commands
+
+    m = _ONE_GETIR.match(t)
+    x, key = (m.group("x"), "ana") if m.group("x") else (m.group("y"), "diğer")
+    if commands.monitor_key("yan") is None:  # tek monitör: sadece öne getir
+        name = commands.bring_existing(x)
+        return _say("yerlesim", f"{name} önde.") if name else None
+    r = commands.place(x, key)
+    return _say("yerlesim", f"{r[0]} {r[1]} monitörde.") if r else None
 
 
 _YENI_PENCERE = re.compile(r"^yeni (?P<x>.{2,30}?) (penceresi|sekmesi) (aç|başlat)$|^(?P<y>.{2,30}?) yeni pencere(de)? aç$")
@@ -1104,6 +1141,7 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("video_stat", _VIDEO_STAT, _video_stat),
     ("oylar", _OYLAR, _oylar),
     ("yerlesim", _YERLESIM, _yerlesim),
+    ("one_getir", _ONE_GETIR, _one_getir),
     ("yeni_pencere", _YENI_PENCERE, _yeni_pencere),
     ("youtube", _YOUTUBE, _youtube),
     ("isik", _ISIK, _isik),
@@ -1133,7 +1171,8 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
 ]
 
 
-def route(text: str) -> RouterReply | None:
+def route(text: str, phone: bool = False) -> RouterReply | None:
+    _original["phone"] = phone
     _original["text"] = re.sub(r"^\s*(hey )?jarvis[,:]?\s*", "", text, flags=re.I).strip()
     t = normalize(text)
     # Hitap kelimesi komutun parçası değil: "jarvis saat kaç", "orada mısın jarvis"

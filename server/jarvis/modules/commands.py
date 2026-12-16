@@ -220,6 +220,9 @@ def _fire(item: dict) -> None:
     if item in _timers:
         _timers.remove(item)
     text = item["text"]
+    from jarvis.modules import pc
+
+    away = pc.user_away()
     try:
         from jarvis.modules import watch
 
@@ -227,6 +230,8 @@ def _fire(item: dict) -> None:
             watch.speak_on_pc(text)
     except Exception:  # noqa: BLE001
         log.exception("Hatırlatma PC'de okunamadı")
+    if not away and not item.get("from_phone"):
+        return  # PC başında: sesli söylemek yeter, telefona bildirim gereksiz
     try:
         from jarvis.notify import fcm
 
@@ -235,9 +240,9 @@ def _fire(item: dict) -> None:
         log.info("Hatırlatma telefona gitmedi: %s", e)
 
 
-def add_timer(seconds: int, text: str) -> datetime:
+def add_timer(seconds: int, text: str, from_phone: bool = False) -> datetime:
     at = datetime.now() + timedelta(seconds=seconds)
-    item = {"at": at, "text": text}
+    item = {"at": at, "text": text, "from_phone": from_phone}
     t = threading.Timer(seconds, _fire, args=(item,))
     t.daemon = True
     item["timer"] = t
@@ -302,7 +307,8 @@ def find_window(spoken: str) -> tuple[str, int] | None:
     names = {hit[0]} if hit else set()
     names |= {apps.ALIASES.get(c, c) for c in apps._candidates(spoken)}
     for hwnd, title, exe in apps._windows():
-        if title == HUD_TITLE or exe in apps.NEVER_CLOSE or not pc._is_main_window(hwnd):
+        # NEVER_CLOSE kapatmayı engeller; taşıma/öne getirme Claude masaüstünde de çalışmalı (claude.exe)
+        if title == HUD_TITLE or (exe in apps.NEVER_CLOSE and exe != "claude.exe") or not pc._is_main_window(hwnd):
             continue
         if any(apps._matches(n, title, exe) for n in names):
             return (apps.display(hit[0]) if hit else spoken), hwnd
@@ -331,20 +337,42 @@ def monitor_key(word: str) -> str | None:
     if word in ("sol", "sağ"):
         side = min(mons, key=lambda m: m["work"][0]) if word == "sol" else max(mons, key=lambda m: m["work"][0])
         return "ana" if side["primary"] else "yan"
-    return "yan" if word in ("yan", "ikinci", "2", "öbür", "diğer", "sağdaki", "soldaki") else "ana"
+    if word in ("öbür", "diğer", "öteki"):
+        return "diğer"  # pencerenin şu an olmadığı monitör (place çözer)
+    return "yan" if word in ("yan", "ikinci", "2") else "ana"
+
+
+def _monitor_of(hwnd: int) -> str:
+    """Pencerenin bulunduğu monitör: "ana" | "yan"."""
+    import ctypes
+    from ctypes import wintypes
+
+    from jarvis.modules import pc
+
+    r = wintypes.RECT()
+    ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(r))
+    cx, cy = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+    for m in pc.monitors():
+        left, top, right, bottom = m["work"]
+        if left <= cx < right and top <= cy < bottom:
+            return "ana" if m["primary"] else "yan"
+    return "ana"
 
 
 @real_effect(None)
-def place(spoken: str, monitor: str) -> str | None:
-    """Uygulamayı/siteyi o monitörde gösterir: açıksa penceresi taşınır, değilse açılıp taşınır. Ad ya da None."""
+def place(spoken: str, monitor: str) -> tuple[str, str] | None:
+    """Uygulamayı/siteyi o monitörde gösterir: açıksa penceresi taşınır, değilse açılıp taşınır.
+    monitor: "ana" | "yan" | "diğer" (penceresinin olmadığı monitör). (ad, monitör) ya da None."""
     from jarvis.agent import apps, winio
     from jarvis.modules import pc
 
+    w = find_window(spoken)
+    if monitor == "diğer":
+        monitor = "yan" if not w or _monitor_of(w[1]) == "ana" else "ana"
     mon = pc.pick_monitor(monitor)
     for c in apps._candidates(spoken):
-        if c in SITES and not find_window(spoken):
-            return c.capitalize() if pc.open_url(SITES[c], monitor) else None
-    w = find_window(spoken)
+        if c in SITES and not w:
+            return (c.capitalize(), monitor) if pc.open_url(SITES[c], monitor) else None
     if not w:
         before = {h for h, _t, _e in apps._windows()}
         name = apps.open_app(spoken, focus=False)
@@ -357,9 +385,9 @@ def place(spoken: str, monitor: str) -> str | None:
             new = [h for h, _t, e in apps._windows() if h not in before and e not in apps.NEVER_CLOSE]
             w = (name, new[0]) if new else None
         if not w:
-            return name
+            return name, monitor
         time.sleep(0.5)  # pencere kendi boyutunu ayarlasın
     if mon:
         pc.move_to_monitor(w[1], mon)
     winio.bring_to_front(w[1])
-    return w[0]
+    return w[0], monitor

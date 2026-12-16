@@ -40,7 +40,7 @@ apps.resolve = lambda s: next(((v, "id") for c in apps._candidates(s) if (v := _
 apps.open_app = lambda s: (r := apps.resolve(s)) and (calls.append(("app", r[0])) or r[0])
 apps.close_app = lambda s: (r := apps.resolve(s)) and (calls.append(("close", r[0])) or (r[0], 1))
 _running = {"on": False}
-agent.start = lambda task: calls.append(("agent", task)) or "Başlıyorum."
+agent.start = lambda task, from_phone=False: calls.append(("agent", task)) or "Başlıyorum."
 agent.running = lambda: _running["on"]
 agent.stop = lambda: _running["on"] and (calls.append(("agent_stop",)) or True)
 
@@ -55,10 +55,11 @@ commands.steam_games = lambda: {"hollow knight silksong": ("Hollow Knight: Silks
 commands.launch_game = lambda appid: calls.append(("game", appid)) or True
 commands.screenshot = lambda: calls.append(("shot",)) or __import__("pathlib").Path("x.png")
 commands.show_desktop = lambda: calls.append(("desktop",))
-commands.add_timer = lambda sec, text: calls.append(("timer", sec, text)) or __import__("datetime").datetime.now()
+commands.add_timer = lambda sec, text, from_phone=False: calls.append(("timer", sec, text)) or __import__("datetime").datetime.now()
 commands.weather = lambda day=0: calls.append(("weather", day)) or "Hava güzel."
-commands.monitor_key = lambda w: "ana" if w in ("ana", "birinci", "1", "önümdeki", "öndeki") else "yan"
-commands.place = lambda a, m: calls.append(("place", a, m)) or a.capitalize()
+commands.monitor_key = lambda w: ("ana" if w in ("ana", "ön", "birinci", "1", "önümdeki", "öndeki") else
+                                  "diğer" if w in ("diğer", "öbür", "öteki") else "yan")
+commands.place = lambda a, m: calls.append(("place", a, m)) or (a.capitalize(), m)
 _open = {"google chrome"}
 commands.bring_existing = lambda s: next((apps.display(r[0]) for r in [apps.resolve(s)] if r and r[0] in _open), None)
 
@@ -100,6 +101,12 @@ CASES = [
     ("1. monitöre Chrome'u yan monitöre Spotify'ı aç", "yerlesim", ("place", "spotifyı", "yan")),
     ("1. monitöre Chrome'u, yan monitöre Spotify'ı aç", "yerlesim", ("place", "chromeu", "ana")),
     ("yan ekranda youtube aç", "yerlesim", ("place", "youtube", "yan")),
+    ("Cloud'u yan monitöre taşı, ön monitörüme de Chrome aç.", "yerlesim", ("place", "cloudu", "yan")),
+    ("Cloud'u yan monitöre taşı, ön monitörüme de Chrome aç.", "yerlesim", ("place", "chrome", "ana")),
+    ("Spotify'ı yan ekranıma at ve Chrome'u ana monitöre taşı", "yerlesim", ("place", "chromeu", "ana")),
+    ("Chrome'u önüme getirir.", "yerlesim", ("place", "chromeu", "ana")),
+    ("Chrome'un monitörünü değiştir.", "yerlesim", ("place", "chrome", "diğer")),
+    ("Chrome'u diğer monitöre taşı", "yerlesim", ("place", "chromeu", "diğer")),
     ("Chrome'u aç", "uygulama", None),     # açık: öne getirir, yeni pencere açmaz
     ("yeni chrome penceresi aç", "uygulama", ("app", "google chrome")),
     ("hava neden mavi", None, None),

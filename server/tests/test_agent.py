@@ -186,5 +186,15 @@ except ValueError:
 # 15) Uygulama adı ekleri
 check("ek çıkarma", "not defteri" in apps._candidates("Not Defteri'ni") and "chrome" in apps._candidates("chromeu"))
 
+# Bildirim kuralı (16 Ara): PC'den verilen görevin sonucu, Deniz PC başındayken telefona gitmez
+from jarvis.modules import pc as _pc  # noqa: E402
+for from_phone, away, want in [(False, False, False), (True, False, True), (False, True, True)]:
+    did.clear()
+    _pc.user_away = lambda idle_minutes=2, a=away: a
+    core._notify(core.Run(id="x", task="t", from_phone=from_phone), True, "ok")
+    got = ("fcm",) in did
+    check(f"bildirim telefondan={from_phone} uzakta={away}", got == want, did)
+
 print(f"\nHATALI: {bad}")
 sys.exit(1 if bad else 0)
+
