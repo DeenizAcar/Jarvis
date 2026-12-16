@@ -39,9 +39,29 @@ async def lifespan(_app: FastAPI):
         # Whisper modelini arka planda yükle: ilk sesli komut model yüklenmesini beklemesin.
         from jarvis.voice import stt
         threading.Thread(target=stt.warmup, daemon=True, name="whisper-warmup").start()
+        threading.Thread(target=_brain_prewarm, daemon=True, name="claude-prewarm").start()
     yield
     if scheduler:
         scheduler.shutdown(wait=False)
+    if _bridge is not None:
+        for token in list(_bridge._live):
+            _bridge._drop(token or None)
+
+
+def _brain_prewarm() -> None:
+    """Kalıcı Claude sürecini açılışta başlat (sürdürülecek oturumla): ilk soru da süreç başlatmayı beklemesin."""
+    try:
+        bridge().prewarm(_brain_session())
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger("jarvis.chat").warning("Claude süreci önceden açılamadı: %s", e)
+
+
+def _brain_session() -> str | None:
+    """Sürdürülecek Claude oturumu: talimat (SYSTEM_PROMPT) değiştiyse yok."""
+    from jarvis.brain.claude_bridge import SYSTEM_PROMPT
+
+    prompt_id = hashlib.sha1(SYSTEM_PROMPT.encode()).hexdigest()[:10]
+    return kv_get(BRAIN_SESSION_KEY) if kv_get("brain_prompt_id") == prompt_id else None
 
 
 app = FastAPI(title="Jarvis", version=__version__, docs_url=None, redoc_url=None, openapi_url=None,

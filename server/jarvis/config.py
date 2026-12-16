@@ -35,6 +35,8 @@ class BrainConfig:
     fallback_model: str = ""
     effort: str = ""
     timeout_seconds: int = 120
+    # Kalıcı claude süreci (stream-json): her soruda süreç başlatma (~2 sn) yok. False = eski tek seferlik çağrı.
+    persistent: bool = True
     # Sabah bu saatte Claude'a kısa selam: 5 saatlik kullanım penceresi erken başlar. "" = kapalı.
     warmup_time: str = "07:30"
     warmup_model: str = "haiku"

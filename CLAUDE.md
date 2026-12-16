@@ -171,6 +171,12 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   öbür token'la dener, çalışan hesapta kalır (`TOKEN_KEYS`, `_active_key`, log "Claude hesabı değişti"). Token'ı Deniz
   alır: o hesapla `claude setup-token` → `uv run python -m jarvis.setup_credentials claude_oauth_token_2 --pano`.
   Test: `tests/test_brain_accounts.py`.
+- **Kalıcı süreç (16 Ara):** `[brain] persistent = true` (varsayılan) → `_Live`: hesap (token) başına sürekli açık
+  `claude -p --input-format stream-json --output-format stream-json`; cevap "result" olayı. Oturum/argüman/token
+  değişince yenisi açılır, zaman aşımında ve giriş hatasında atılır, ölürse tek seferlik çağrıya düşer. Açılışta
+  ön ısıtılır (`app._brain_prewarm`). Ölçüm: Sonnet tek seferlik 3,1–5,6 sn → kalıcı 2,0–3,0 sn.
+  Test: `tests/test_brain_live.py` (sahte claude: `tests/fake_claude_stream.py`). Görev Yöneticisi'nde başka
+  stream-json claude süreçleri de görünür: onlar Claude Code masaüstü oturumları.
 - `claude.exe` doğrudan çağrılır (`.cmd` yok), komut stdin'den gider. `--bare` **kullanılmaz**
   (abonelik girişini okumaz). Yerleşik araçlar kapalı (`--tools ""`), `--strict-mcp-config`.
 - Çalışma klasörü repo **dışında** (`%LOCALAPPDATA%\Jarvis\brain_workspace`): Claude üst

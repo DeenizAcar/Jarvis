@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **Kalıcı Claude süreci (16 Ara gece, commit'li):** beyin artık sürekli açık stream-json süreci; canlı 3 soru 2,0–3,0 sn
+  (önce 3,6–5,5). Sıradaki hız adımı: rapor §3 madde 12 (cümle cümle akış, ilk ses ~1,5 sn) ya da §4 adım 3
+  (kaçırılan 30 söyleyiş). Telefon dolgu sesi APK ister.
+
 - **Hız adımı (16 Ara gece, rapor §4 adım 2, commit'li):** süre logu (`jarvis.timing`), HUD dolgu sesi (1 sn), TTS metin
   başına kilit, HUD sağırlaşma (hata 14/15) ve kısık parça (hata 19) düzeltmeleri. Dolgu uç noktası canlı denendi; HUD'da
   Deniz sesle denemedi. Telefon dolgusu yok (APK). Beyin modeli Sonnet'e geçti (Deniz, 16 Ara; ilk iki soru 5,5 ve 3,6 sn). Kalan gecikmenin büyüğü her soruda yeni claude süreci (rapor §3 madde 11).

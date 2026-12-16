@@ -18,6 +18,8 @@ import asyncio
 import json
 import logging
 import os
+import queue
+import threading
 import re
 import shutil
 import subprocess
@@ -161,6 +163,85 @@ def _child_env(token: str | None = None) -> dict[str, str]:
     return env
 
 
+class _Dead(Exception):
+    """Kalıcı süreç öldü ya da başlatılamadı: tek seferlik yola düşülür."""
+
+
+class _Live:
+    """Kalıcı `claude -p --input-format stream-json` süreci (16 Ara): her soruda süreç başlatma (~2 sn) yok.
+
+    Bir token + bir argüman seti + bir oturum içindir; bunlardan biri değişince yenisi açılır. Sorular sırayla
+    gelir (app._brain_lock); cevap "result" olayıdır (tek seferlik JSON çıktısıyla aynı alanlar)."""
+
+    _EOF = object()
+
+    def __init__(self, args: list[str], env: dict, cwd: Path, session_id: str | None, sig: tuple):
+        self.sig = sig
+        self.session_id = session_id
+        self.turns = 0
+        self.q: queue.Queue = queue.Queue()
+        self.stderr_tail = ""
+        try:
+            self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                         cwd=cwd, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except OSError as e:
+            raise _Dead(str(e)) from e
+        threading.Thread(target=self._read, daemon=True, name="claude-live-out").start()
+        threading.Thread(target=self._read_err, daemon=True, name="claude-live-err").start()
+
+    def _read(self) -> None:
+        for line in self.proc.stdout:
+            try:
+                self.q.put(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+        self.q.put(self._EOF)
+
+    def _read_err(self) -> None:
+        for line in self.proc.stderr:
+            self.stderr_tail = (self.stderr_tail + line.decode("utf-8", "replace"))[-2000:]
+
+    def alive(self) -> bool:
+        return self.proc.poll() is None
+
+    def ask(self, prompt: str, timeout: float) -> dict:
+        """Cevabın "result" olayı. Süreç ölürse _Dead, süre dolarsa TimeoutError."""
+        while not self.q.empty():  # önceki sorudan kalanlar
+            if self.q.get_nowait() is self._EOF:
+                raise _Dead(self.stderr_tail.strip() or "süreç kapandı")
+        msg = {"type": "user", "message": {"role": "user", "content": prompt}}
+        try:
+            self.proc.stdin.write((json.dumps(msg, ensure_ascii=False) + "\n").encode("utf-8"))
+            self.proc.stdin.flush()
+        except OSError as e:
+            raise _Dead(str(e)) from e
+        deadline = time.monotonic() + timeout
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise TimeoutError
+            try:
+                d = self.q.get(timeout=left)
+            except queue.Empty:
+                raise TimeoutError from None
+            if d is self._EOF:
+                raise _Dead(self.stderr_tail.strip() or "süreç kapandı")
+            if isinstance(d, dict) and d.get("type") == "result":
+                self.turns += 1
+                self.session_id = d.get("session_id") or self.session_id
+                return d
+
+    def close(self) -> None:
+        try:
+            self.proc.stdin.close()
+        except OSError:
+            pass
+        try:
+            self.proc.wait(3)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+
+
 class ClaudeBridge:
     def __init__(self, cfg: BrainConfig):
         self.cfg = cfg
@@ -168,6 +249,8 @@ class ClaudeBridge:
         # claude repo dışındaki boş bir klasörde çalışır: CLAUDE.md / proje ayarları yüklenmez.
         self.workdir = BRAIN_WORKDIR
         self.workdir.mkdir(parents=True, exist_ok=True)
+        self._live: dict[str, _Live] = {}  # token → kalıcı süreç
+        self._live_lock = threading.Lock()  # açılıştaki ön ısıtma ile ilk soru aynı anda süreç açmasın
 
     def _args(self, resume: str | None) -> list[str]:
         args = [
@@ -216,6 +299,64 @@ class ClaudeBridge:
         return await asyncio.to_thread(self.ask_sync, prompt, session_id)
 
     def _run(self, prompt: str, session_id: str | None, token: str | None = None) -> BrainReply:
+        if self.cfg.persistent:
+            try:
+                return self._run_live(prompt, session_id, token)
+            except _Dead as e:
+                log.warning("Kalıcı Claude süreci kullanılamadı (%s); tek seferlik çağrı.", str(e)[:200])
+                self._drop(token)
+        return self._run_once(prompt, session_id, token)
+
+    def _drop(self, token: str | None) -> None:
+        live = self._live.pop(token or "", None)
+        if live:
+            live.close()
+
+    def _live_for(self, session_id: str | None, token: str | None) -> _Live:
+        """Bu oturumu sürdüren canlı süreç; yoksa (oturum/argüman değiştiyse) yenisini açar."""
+        with self._live_lock:
+            return self._live_for_locked(session_id, token)
+
+    def _live_for_locked(self, session_id: str | None, token: str | None) -> _Live:
+        sig = (tuple(self._args(None)), token)
+        live = self._live.get(token or "")
+        fresh_ok = session_id is None and live is not None and live.turns == 0 and live.session_id is None
+        if live and live.alive() and live.sig == sig and (live.session_id == session_id or fresh_ok):
+            return live
+        self._drop(token)
+        args = self._args(session_id)
+        i = args.index("--output-format")
+        args[i + 1] = "stream-json"
+        args[i + 2:i + 2] = ["--input-format", "stream-json", "--verbose"]
+        live = _Live(args, _child_env(token), self.workdir, session_id, sig)
+        self._live[token or ""] = live
+        return live
+
+    def prewarm(self, session_id: str | None) -> None:
+        """Sunucu açılınca aktif hesabın sürecini hazırla: ilk soru da hızlı olsun."""
+        if not self.cfg.persistent:
+            return
+        order = _token_order()
+        try:
+            self._live_for(session_id, order[0][1] if order else None)
+        except _Dead as e:
+            log.warning("Claude süreci önceden açılamadı: %s", e)
+
+    def _run_live(self, prompt: str, session_id: str | None, token: str | None) -> BrainReply:
+        started = time.monotonic()
+        live = self._live_for(session_id, token)
+        try:
+            data = live.ask(prompt, self.cfg.timeout_seconds)
+        except TimeoutError:
+            self._drop(token)  # yarım kalan cevap bir sonrakine karışmasın
+            return BrainReply(False, MSG_TIMEOUT, MSG_TIMEOUT, session_id, "timeout",
+                              int((time.monotonic() - started) * 1000))
+        reply = self._reply(data, "", 0, session_id, int((time.monotonic() - started) * 1000))
+        if reply.error == "auth":
+            self._drop(token)  # token yenilenince yeni süreç yeni token'la açılsın
+        return reply
+
+    def _run_once(self, prompt: str, session_id: str | None, token: str | None = None) -> BrainReply:
         started = time.monotonic()
         try:
             proc = subprocess.run(
@@ -238,9 +379,11 @@ class ClaudeBridge:
             data = json.loads(stdout)
         except json.JSONDecodeError:
             return self._error(stderr or stdout, session_id, elapsed, status=None)
+        return self._reply(data, stderr, proc.returncode, session_id, elapsed)
 
+    def _reply(self, data: dict, stderr: str, returncode: int, session_id: str | None, elapsed: int) -> BrainReply:
         sid = data.get("session_id") or session_id
-        if data.get("is_error") or proc.returncode != 0:
+        if data.get("is_error") or returncode != 0:
             return self._error(str(data.get("result", "")) + " " + stderr, sid, elapsed,
                                status=data.get("api_error_status"))
 
