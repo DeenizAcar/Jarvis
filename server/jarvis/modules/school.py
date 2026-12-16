@@ -78,11 +78,27 @@ def _notify(title: str, body: str, data: dict | None = None) -> None:
         log.warning("Bildirim gönderilemedi: %s", e)
 
 
+class EmptyPage(RuntimeError):
+    """Sayfa boş/bakımda geldi: görüntü saklanmaz (yoksa düzelince her şey "yeni" diye bildirilirdi)."""
+
+
+def _guard_empty(source: str, old: dict | None, new: dict, keys: tuple[str, ...]) -> None:
+    """Önceden dolu olan liste(ler) birden boşaldıysa hata say (16 Ara test raporu, hata 13).
+    Notlar dönem içinde kaybolmaz; hepsi birden boşsa sayfa büyük olasılıkla bakımda."""
+    if not old:
+        return
+    if old.get("grades") and not new.get("grades"):
+        raise EmptyPage(f"{source}: not listesi boş geldi (önceki {len(old['grades'])})")
+    if any(old.get(k) for k in keys) and not any(new.get(k) for k in keys):
+        raise EmptyPage(f"{source}: sayfa boş geldi")
+
+
 # ── IEULearn ─────────────────────────────────────────────────────────────────
 def check_learn(notify: bool = True) -> dict:
     with _lock:
         new = learn_mod.fetch_snapshot()
         old = _load("learn_snapshot")
+        _guard_empty("IEULearn", old, new, ("assignments", "tests", "grades"))
         events = diff_learn(old, new) if old else []
         _store("learn_snapshot", new)
         _record(events)
@@ -318,6 +334,7 @@ def check_obs(notify: bool = True) -> dict:
             new = {"grades": _obs.fetch_grades(), "attendance": _obs.fetch_attendance(),
                    "fetched_at": datetime.now().isoformat(timespec="seconds")}
             old = _load("obs_snapshot")
+            _guard_empty("OBS", old, new, ("grades", "attendance"))
             events = diff_obs(old, new) if old else []
             _store("obs_snapshot", new)
             _record(events)
@@ -389,7 +406,7 @@ def checked(name: str, fn) -> None:
         from jarvis.modules.tiktok import TikTokError
         from jarvis.modules.youtube import YouTubeError
 
-        (log.warning if isinstance(e, (ObsError, learn_mod.LearnError, YouTubeError, TikTokError))
+        (log.warning if isinstance(e, (ObsError, learn_mod.LearnError, YouTubeError, TikTokError, EmptyPage))
          else log.exception)(
             "%s kontrolü başarısız (%d. kez): %s", name, state["count"], e)
         if state["count"] >= FAIL_LIMITS.get(name, FAIL_LIMIT) and not state["notified"]:

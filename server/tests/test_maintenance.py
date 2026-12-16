@@ -112,5 +112,24 @@ for _ in range(4):
 school.checked("obs", lambda: {"skipped": "session"})
 check("oturum kapalıyken 'yine çalışıyor' denmez", sent == ["OBS kontrol edilemiyor"])
 
+# ── Boş/bakım sayfası: görüntü saklanmaz, düzelince eski ödevler "yeni" diye bildirilmez (16 Ara, hata 13) ──
+from jarvis.modules import learn as learn_mod  # noqa: E402
+
+_full = {"assignments": [{"id": "a1", "title": "Ödev 1", "course": "MBP 205", "due": "2026-12-20T23:59"}],
+         "tests": [], "grades": [{"key": "g1", "title": "Quiz", "course": "MBP 205", "score": 8, "max": 10}],
+         "fetched_at": "2026-12-16T10:00:00"}
+_empty = {"assignments": [], "tests": [], "grades": [], "fetched_at": "2026-12-16T10:15:00"}
+_pages = [_full, _empty, _full]
+learn_mod.fetch_snapshot = lambda client=None: _pages.pop(0)
+school._store("learn_snapshot", None)
+r1 = school.check_learn(notify=False)
+try:
+    school.check_learn(notify=False)
+    empty_raised = False
+except school.EmptyPage:
+    empty_raised = True
+r3 = school.check_learn(notify=False)
+check("boş Learn sayfası hata sayılır", empty_raised)
+check("boş sayfadan sonra eski ödev 'yeni' bildirilmez", r3["events"] == [])
 print("\nHATALI:", bad)
 sys.exit(1 if bad else 0)
