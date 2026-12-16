@@ -43,8 +43,8 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
      HUD kapanmaz). 5. Ajan: ✅ A1 ölçüm, A2 ekran oturma beklemesi, A3 kısa thought, A5 UIA FindAll (commit'li). A4 JPEG = Pillow
      kararı bekliyor, A6 zaten yerel kalıplarda. ✅ B4 görünür fare, B1 devretme, B2 sesle düzeltme, B5 anlatım, B3 öğret modu
      (commit'li). ✅ C4 ikinci denetim, C1 eylem dizisi. ✅ C3 makrolar (KV agent_macros). Servis yeni kodla çalışıyor (16 Ara ~20:55).
-     6. madde: ✅ §4 madde 11 'kendini kontrol et' (`modules/selfcheck.py`; servis içinde 8/8 tamam). ⏳ (SIRADAKİ)
-     selfcheck.problems() → sabah özetine tek satır; sonra §4 madde 12 kişilik, diyalog çekirdeği, okuma araçları,
+     6. madde: ✅ §4 madde 11 'kendini kontrol et' (`modules/selfcheck.py`; servis içinde 8/8 tamam). ✅ sorun varsa sabah/açılış
+     özetine tek satır. ⏳ (SIRADAKİ) §4 madde 12 kişilik (persona kartı, hızlı cevap varyantları, gece modu), diyalog çekirdeği, okuma araçları,
      hafıza, telefon dayanıklılığı. Telefonda dolgu sesi (APK) hâlâ yok. Canlı denenmedi: ajanın yeni özellikleri (fare kayması,
      devretme, öğret çerçevesi, makro) gerçek ekranda; Deniz denesin. B6 geri sayım Deniz kararı. Eski not:
      (401 eşleşme silme, JSON çökmesi, Tailscale kopuk mesajı; APK derle), 21 Claude oturumu sınırla. Düşükler.

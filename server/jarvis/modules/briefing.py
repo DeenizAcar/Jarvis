@@ -142,11 +142,21 @@ def build(kind: str = "morning", now: datetime | None = None) -> tuple[str, str]
     head = [_greeting(now)] if kind != "ask" else []
     if warm:
         head.append(warm)
-    # Sıra Deniz'in senaryosundaki gibi: selam → hesap raporları → takvim → okul
-    speak = " ".join(head + v_speak + c_speak + s_speak)
+    # Öz-kontrol (test raporu §4 madde 11): sadece sorun varsa tek satır, en sonda
+    h_speak, h_disp = [], []
+    if kind != "ask":
+        from jarvis.modules import selfcheck
+
+        bad = [b for b in selfcheck.problems() if not b.startswith("Whisper henüz")]
+        if bad:
+            h_speak = [f"Bir de: {bad[0]}." + (f" ({len(bad) - 1} sorun daha var, 'kendini kontrol et' de.)"
+                                              if len(bad) > 1 else "")]
+            h_disp = ["**Sistem:** " + "; ".join(bad)]
+    # Sıra Deniz'in senaryosundaki gibi: selam → hesap raporları → takvim → okul → (varsa) sistem sorunu
+    speak = " ".join(head + v_speak + c_speak + s_speak + h_speak)
     title = {"morning": "Sabah özeti", "startup": "Açılış özeti"}.get(kind, "Özet")
     display = f"**{title}** · {now.day} {cal.AY[now.month - 1]} {cal.GUN[now.weekday()]}\n\n" + \
-        "\n\n".join(v_disp + c_disp + s_disp)
+        "\n\n".join(v_disp + c_disp + s_disp + h_disp)
     return speak, display
 
 
