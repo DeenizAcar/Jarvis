@@ -32,8 +32,8 @@ _Son güncelleme: 16 Ara 2026 ~19:15, Opus 5.5 (devralan oturum)._
   bildirimi telefona sadece görev telefondan verildiyse ya da Deniz PC başında değilse. Deniz 19:08'de "çalışıyor ama yavaş"
   dedi: yavaşlık kalıba uymayan söyleyişlerin Claude → ajan yolundan; o söyleyişler yönlendiriciye eklendi.
 - **Hesap geçişi (16 Ara ~19:20, commit'li):** Jarvis'in beyni iki token'la çalışır (`claude_oauth_token` +
-  `claude_oauth_token_2`, biri limitteyse öbürü). Mevcut token Deniz'in DİĞER hesabının. **Deniz'de bekleyen:** bu hesapla
-  `claude setup-token` + `setup_credentials claude_oauth_token_2 --pano`. `baslat` artık Görev Zamanlayıcı'dan başlatır
+  `claude_oauth_token_2`, biri limitteyse öbürü). İki token da keyring'de, 16 Ara ~19:40 ikisiyle gerçek
+  çağrı denendi, ikisi de çalışıyor. Gerçek limitte geçiş henüz yaşanmadı (log: "Claude hesabı değişti"). `baslat` artık Görev Zamanlayıcı'dan başlatır
   (Claude oturumu kapanınca servis ölüyordu: hesap değişince Jarvis kapanmasının sebebi buydu).
 - **Deniz testlere devam ediyor:** hâlâ yavaş ya da tutmayan cümle yazarsa onu `router/intents.py` hızlı komutlarına ekle.
   Pencere taşıma gerçek ekranda Claude tarafından denenmedi.
