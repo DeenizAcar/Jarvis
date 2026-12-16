@@ -1,0 +1,232 @@
+"""Bilgisayar ajanı: Windows ekran yakalama (GDI) ve fare/klavye (SendInput). Ek paket yok.
+
+Koordinatlar gerçek piksel: çağıran iş parçacığı `dpi_aware()` ile monitör başına DPI farkında olmalı.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import struct
+import time
+import zlib
+from ctypes import wintypes
+
+import numpy as np
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+
+for _f, _res, _args in [
+    ("GetDC", wintypes.HDC, [wintypes.HWND]),
+    ("ReleaseDC", ctypes.c_int, [wintypes.HWND, wintypes.HDC]),
+    ("GetForegroundWindow", wintypes.HWND, []),
+    ("MonitorFromWindow", wintypes.HANDLE, [wintypes.HWND, wintypes.DWORD]),
+    ("MonitorFromPoint", wintypes.HANDLE, [wintypes.POINT, wintypes.DWORD]),
+    ("GetMonitorInfoW", wintypes.BOOL, [wintypes.HANDLE, ctypes.c_void_p]),
+    ("SetCursorPos", wintypes.BOOL, [ctypes.c_int, ctypes.c_int]),
+    ("GetCursorPos", wintypes.BOOL, [ctypes.POINTER(wintypes.POINT)]),
+    ("SendInput", wintypes.UINT, [wintypes.UINT, ctypes.c_void_p, ctypes.c_int]),
+    ("MapVirtualKeyW", wintypes.UINT, [wintypes.UINT, wintypes.UINT]),
+    ("GetWindowTextLengthW", ctypes.c_int, [wintypes.HWND]),
+    ("GetWindowTextW", ctypes.c_int, [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]),
+]:
+    getattr(user32, _f).restype = _res
+    getattr(user32, _f).argtypes = _args
+for _f, _res, _args in [
+    ("CreateCompatibleDC", wintypes.HDC, [wintypes.HDC]),
+    ("CreateDIBSection", wintypes.HBITMAP, [wintypes.HDC, ctypes.c_void_p, wintypes.UINT,
+                                           ctypes.POINTER(ctypes.c_void_p), wintypes.HANDLE, wintypes.DWORD]),
+    ("SelectObject", wintypes.HGDIOBJ, [wintypes.HDC, wintypes.HGDIOBJ]),
+    ("SetStretchBltMode", ctypes.c_int, [wintypes.HDC, ctypes.c_int]),
+    ("StretchBlt", wintypes.BOOL, [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                   wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                   wintypes.DWORD]),
+    ("DeleteObject", wintypes.BOOL, [wintypes.HGDIOBJ]),
+    ("DeleteDC", wintypes.BOOL, [wintypes.HDC]),
+]:
+    getattr(gdi32, _f).restype = _res
+    getattr(gdi32, _f).argtypes = _args
+
+
+def dpi_aware() -> None:
+    try:
+        user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+        user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+        user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2
+    except (AttributeError, OSError):
+        pass
+
+
+# --- Ekran ------------------------------------------------------------------------------------------------
+
+class _MonitorInfo(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                ("dwFlags", wintypes.DWORD)]
+
+
+def _mon_rect(hmon) -> tuple[int, int, int, int]:
+    mi = _MonitorInfo(cbSize=ctypes.sizeof(_MonitorInfo))
+    user32.GetMonitorInfoW(hmon, ctypes.byref(mi))
+    r = mi.rcMonitor
+    return r.left, r.top, r.right - r.left, r.bottom - r.top
+
+
+def foreground() -> tuple[int, str]:
+    hwnd = user32.GetForegroundWindow() or 0
+    n = user32.GetWindowTextLengthW(hwnd) if hwnd else 0
+    buf = ctypes.create_unicode_buffer(n + 1)
+    if hwnd:
+        user32.GetWindowTextW(hwnd, buf, n + 1)
+    return hwnd, buf.value
+
+
+def active_monitor() -> tuple[int, int, int, int]:
+    """Öndeki pencerenin monitörü (x, y, w, h); pencere yoksa birincil monitör."""
+    hwnd = user32.GetForegroundWindow()
+    if hwnd:
+        return _mon_rect(user32.MonitorFromWindow(hwnd, 2))  # MONITOR_DEFAULTTONEAREST
+    return _mon_rect(user32.MonitorFromPoint(wintypes.POINT(0, 0), 1))  # PRIMARY
+
+
+class _BitmapInfoHeader(ctypes.Structure):
+    _fields_ = [("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
+                ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
+                ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", wintypes.LONG),
+                ("biYPelsPerMeter", wintypes.LONG), ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
+
+
+def capture(rect: tuple[int, int, int, int], max_w: int = 1280) -> np.ndarray:
+    """Ekranın bir bölgesini RGB dizi olarak (yükseklik, genişlik, 3); genişlik en çok max_w (oran korunur)."""
+    x, y, w, h = rect
+    ow = min(w, max_w)
+    oh = max(1, round(h * ow / w))
+    sdc = user32.GetDC(None)
+    mdc = gdi32.CreateCompatibleDC(sdc)
+    bits = ctypes.c_void_p()
+    bmi = _BitmapInfoHeader(biSize=ctypes.sizeof(_BitmapInfoHeader), biWidth=ow, biHeight=-oh, biPlanes=1,
+                            biBitCount=32, biCompression=0)
+    hbmp = gdi32.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0)
+    old = gdi32.SelectObject(mdc, hbmp)
+    try:
+        gdi32.SetStretchBltMode(mdc, 4)  # HALFTONE: küçültmede yazılar okunur kalsın
+        if not gdi32.StretchBlt(mdc, 0, 0, ow, oh, sdc, x, y, w, h, 0x00CC0020 | 0x40000000):  # SRCCOPY|CAPTUREBLT
+            raise OSError("Ekran yakalanamadı (oturum kilitli olabilir)")
+        buf = (ctypes.c_ubyte * (ow * oh * 4)).from_address(bits.value)
+        img = np.frombuffer(buf, dtype=np.uint8).reshape(oh, ow, 4)[:, :, 2::-1].copy()  # BGRA → RGB
+    finally:
+        gdi32.SelectObject(mdc, old)
+        gdi32.DeleteObject(hbmp)
+        gdi32.DeleteDC(mdc)
+        user32.ReleaseDC(None, sdc)
+    return img
+
+
+def png(img: np.ndarray) -> bytes:
+    h, w, _ = img.shape
+    raw = np.hstack([np.zeros((h, 1), np.uint8), img.reshape(h, w * 3)]).tobytes()
+
+    def chunk(t: bytes, d: bytes) -> bytes:
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+# --- Fare / klavye ----------------------------------------------------------------------------------------
+
+class _MouseInput(ctypes.Structure):
+    _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG), ("mouseData", wintypes.DWORD),
+                ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class _KeybdInput(ctypes.Structure):
+    _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
+                ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class _InputUnion(ctypes.Union):
+    _fields_ = [("mi", _MouseInput), ("ki", _KeybdInput), ("_pad", ctypes.c_byte * 32)]
+
+
+class _Input(ctypes.Structure):
+    _fields_ = [("type", wintypes.DWORD), ("u", _InputUnion)]
+
+
+def _send(*inputs: _Input) -> None:
+    arr = (_Input * len(inputs))(*inputs)
+    user32.SendInput(len(inputs), arr, ctypes.sizeof(_Input))
+
+
+def _mouse(flags: int, data: int = 0) -> _Input:
+    return _Input(type=0, u=_InputUnion(mi=_MouseInput(0, 0, data & 0xFFFFFFFF, flags, 0, 0)))
+
+
+def _key(vk: int, up: bool = False, scan: int = 0, unicode: bool = False) -> _Input:
+    flags = (0x0002 if up else 0) | (0x0004 if unicode else 0)
+    if vk in _EXTENDED:
+        flags |= 0x0001
+    return _Input(type=1, u=_InputUnion(ki=_KeybdInput(vk, scan, flags, 0, 0)))
+
+
+_BUTTONS = {"left": (0x0002, 0x0004), "right": (0x0008, 0x0010), "middle": (0x0020, 0x0040)}
+
+
+def click(x: int, y: int, button: str = "left", count: int = 1) -> None:
+    user32.SetCursorPos(int(x), int(y))
+    time.sleep(0.05)
+    down, up = _BUTTONS[button]
+    for _ in range(count):
+        _send(_mouse(down), _mouse(up))
+        time.sleep(0.06)
+
+
+def scroll(x: int, y: int, clicks: int) -> None:
+    """clicks > 0 yukarı, < 0 aşağı (bir tık = 120)."""
+    user32.SetCursorPos(int(x), int(y))
+    time.sleep(0.05)
+    _send(_mouse(0x0800, int(clicks) * 120))
+
+
+VK = {
+    "enter": 0x0D, "return": 0x0D, "tab": 0x09, "esc": 0x1B, "escape": 0x1B, "space": 0x20, "backspace": 0x08,
+    "delete": 0x2E, "del": 0x2E, "insert": 0x2D, "home": 0x24, "end": 0x23, "pageup": 0x21, "pagedown": 0x22,
+    "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28, "ctrl": 0x11, "control": 0x11, "shift": 0x10,
+    "alt": 0x12, "win": 0x5B, "windows": 0x5B, "f1": 0x70, "f2": 0x71, "f3": 0x72, "f4": 0x73, "f5": 0x74,
+    "f6": 0x75, "f7": 0x76, "f8": 0x77, "f9": 0x78, "f10": 0x79, "f11": 0x7A, "f12": 0x7B,
+}
+_EXTENDED = {0x2E, 0x2D, 0x24, 0x23, 0x21, 0x22, 0x25, 0x26, 0x27, 0x28, 0x5B}
+
+
+def parse_keys(combo: str) -> list[int]:
+    """ "ctrl+l" → [VK_CONTROL, 'L']. Bilinmeyen tuş → ValueError."""
+    out = []
+    for part in combo.lower().replace(" ", "").split("+"):
+        if part in VK:
+            out.append(VK[part])
+        elif len(part) == 1 and part.isascii() and part.isalnum():
+            out.append(ord(part.upper()))
+        else:
+            raise ValueError(f"Bilinmeyen tuş: {part}")
+    return out
+
+
+def press(combo: str) -> None:
+    vks = parse_keys(combo)
+    _send(*[_key(v) for v in vks])
+    time.sleep(0.03)
+    _send(*[_key(v, up=True) for v in reversed(vks)])
+
+
+def type_text(text: str, stop=None) -> None:
+    """Unicode yazar (klavye düzeninden bağımsız, Türkçe karakterler dahil). stop() True olursa yarıda keser."""
+    for ch in text:
+        if stop and stop():
+            return
+        if ch == "\n":
+            press("enter")
+        elif ch == "\t":
+            press("tab")
+        else:
+            for unit in struct.unpack(f"<{len(ch.encode('utf-16-le')) // 2}H", ch.encode("utf-16-le")):
+                _send(_key(0, scan=unit, unicode=True), _key(0, up=True, scan=unit, unicode=True))
+        time.sleep(0.012)

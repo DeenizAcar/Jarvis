@@ -1,0 +1,149 @@
+"""Uygulama açma/kapama: Başlat menüsüne tıklamadan, doğrudan.
+
+Açma: `Get-StartApps` listesi (ad → AppID, 1 saat önbellek) → `shell:AppsFolder\\<AppID>`.
+Kapama: adı başlığında ya da exe'sinde geçen pencerelere WM_CLOSE (nazik; kaydedilmemiş iş varsa uygulama sorar).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import subprocess
+import time
+
+log = logging.getLogger("jarvis.agent")
+
+# Söylenen ad → Başlat menüsündeki ad (normalize edilmiş). Gerisi doğrudan listeden bulunur.
+ALIASES = {
+    "chrome": "google chrome", "google": "google chrome", "gezgin": "dosya gezgini", "dosyalar": "dosya gezgini",
+    "explorer": "dosya gezgini", "notepad": "not defteri", "hesap makinası": "hesap makinesi",
+    "calculator": "hesap makinesi", "ayarları": "ayarlar", "word": "word", "excel": "excel",
+    "vs code": "visual studio code", "vscode": "visual studio code", "terminal": "terminal",
+    "görev yöneticisi": "görev yöneticisi", "paint": "paint", "edge": "microsoft edge",
+}
+# Kapatılmayacaklar (Jarvis'in kendisi, sistem kabuğu)
+NEVER_CLOSE = {"explorer.exe", "python.exe", "pythonw.exe", "jarvis-service.exe", "claude.exe",
+               "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe", "textinputhost.exe"}
+_SUFFIXES = ("nı", "ni", "nu", "nü", "yı", "yi", "yu", "yü", "ı", "i", "u", "ü")  # "-(y/n)ı" belirtme eki
+
+_cache: dict = {"at": 0.0, "apps": {}}
+
+
+def norm(s: str) -> str:
+    s = s.replace("I", "ı").replace("İ", "i").lower()
+    s = re.sub(r"[’'`]", "", s)
+    s = re.sub(r"[^\w\s]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def start_apps() -> dict[str, str]:
+    """{normalize ad: AppID}"""
+    if time.monotonic() - _cache["at"] < 3600 and _cache["apps"]:
+        return _cache["apps"]
+    try:
+        out = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+             "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | Select-Object Name,AppID | "
+             "ConvertTo-Json -Compress"],
+            capture_output=True, text=True, encoding="utf-8", timeout=20,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        rows = json.loads(out or "[]")
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        log.warning("Başlat uygulamaları okunamadı: %s", e)
+        return _cache["apps"]
+    apps = {norm(r["Name"]): r["AppID"] for r in (rows if isinstance(rows, list) else [rows]) if r.get("Name")}
+    _cache.update(at=time.monotonic(), apps=apps)
+    return apps
+
+
+def _candidates(spoken: str) -> list[str]:
+    s = norm(spoken)
+    out = [s]
+    for suf in _SUFFIXES:
+        if s.endswith(suf) and len(s) - len(suf) >= 3:
+            out.append(s[: -len(suf)].rstrip())
+    return out
+
+
+def resolve(spoken: str) -> tuple[str, str] | None:
+    """Söylenen ad → (Başlat'taki ad, AppID). Emin değilse None (yanlış uygulama açmaktansa)."""
+    apps = start_apps()
+    if not apps:
+        return None
+    for c in _candidates(spoken):
+        c = ALIASES.get(c, c)
+        if c in apps:
+            return c, apps[c]
+        # "spotify" → "spotify", "steam" → "steam"; tek aday başlayan varsa
+        starts = [n for n in apps if n.startswith(c + " ") or n == c]
+        if len(starts) == 1:
+            return starts[0], apps[starts[0]]
+        words = [n for n in apps if re.search(rf"\b{re.escape(c)}\b", n)]
+        if len(words) == 1 and len(c) >= 4:
+            return words[0], apps[words[0]]
+    return None
+
+
+def open_app(spoken: str) -> str | None:
+    """Açılan uygulamanın adı; bulunamazsa None."""
+    hit = resolve(spoken)
+    if not hit:
+        return None
+    name, app_id = hit
+    try:
+        os.startfile(f"shell:AppsFolder\\{app_id}")  # noqa: S606
+    except OSError as e:
+        log.warning("%s açılamadı: %s", name, e)
+        return None
+    log.info("Uygulama açıldı: %s", name)
+    return name
+
+
+def _windows() -> list[tuple[int, str, str]]:
+    """Görünür, başlıklı üst düzey pencereler: (hwnd, başlık, exe)."""
+    import ctypes
+    from ctypes import wintypes
+
+    from jarvis.modules import pc
+
+    user32 = ctypes.windll.user32
+    found: list[tuple[int, str, str]] = []
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def cb(hwnd, _lp):
+        n = user32.GetWindowTextLengthW(hwnd)
+        if user32.IsWindowVisible(hwnd) and n > 0 and not user32.GetWindowLongW(hwnd, -20) & 0x80:
+            buf = ctypes.create_unicode_buffer(n + 1)
+            user32.GetWindowTextW(hwnd, buf, n + 1)
+            found.append((hwnd, buf.value, pc._exe_of(hwnd)))
+        return True
+
+    user32.EnumWindows(proc(cb), 0)
+    return found
+
+
+def close_app(spoken: str) -> tuple[str, int] | None:
+    """Adı pencere başlığının sonunda ("… - Not Defteri") ya da exe adında geçen pencereleri kapatır.
+    (Görünen ad, kapatılan pencere sayısı); eşleşen pencere yoksa None."""
+    import ctypes
+
+    hit = resolve(spoken)
+    names = {hit[0]} if hit else set()
+    names |= {ALIASES.get(c, c) for c in _candidates(spoken)}
+    wins = []
+    for hwnd, title, exe in _windows():
+        if exe in NEVER_CLOSE:
+            continue
+        t = norm(title)
+        stem = exe.removesuffix(".exe")
+        if any(n and (t == n or t.endswith(" " + n) or stem == n.replace(" ", "")) for n in names):
+            wins.append(hwnd)
+    if not wins:
+        return None
+    for hwnd in wins:
+        ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
+    shown = hit[0] if hit else norm(spoken)
+    log.info("Kapatılan pencere: %d (%s)", len(wins), shown)
+    return shown, len(wins)

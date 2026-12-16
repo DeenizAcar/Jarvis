@@ -217,7 +217,22 @@ class PublishConfig:
 
 
 @dataclass
+class AgentConfig:
+    # Bilgisayar ajanı (kuyruk 6b): ekran → Gemini (ücretsiz AI Studio anahtarı) → fare/klavye.
+    enabled: bool = True
+    # Sırayla denenir (yoğunluk/kota olursa sıradaki). Ücretsiz kota model başına.
+    models: list = field(default_factory=lambda: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"])
+    max_steps: int = 20
+    # Riskli adım onayı (PC şeridi + telefon + sesli evet/hayır); cevap gelmezse yapılmaz
+    confirm_timeout: int = 120
+    # Gemini'ye giden ekran görüntüsünün genişliği (px)
+    max_width: int = 1280
+    step_delay: float = 0.8
+
+
+@dataclass
 class Config:
+    agent: AgentConfig = field(default_factory=AgentConfig)
     production: ProductionConfig = field(default_factory=ProductionConfig)
     publish: PublishConfig = field(default_factory=PublishConfig)
     youtube: YouTubeConfig = field(default_factory=YouTubeConfig)
@@ -242,7 +257,7 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
     if os.environ.get("JARVIS_NO_SCHEDULER") == "1":
         # Test ortamı: yerel config'te açık olsa da gerçek üretim (claude -p) ve paylaşım ASLA başlamasın
         # (14 Kas: test_router onayı gerçek bir üretimi tetikledi). Testler kendi sahte cfg'lerini verir.
-        for sec in ("production", "publish"):
+        for sec in ("production", "publish", "agent"):
             raw[sec] = {**raw.get(sec, {}), "enabled": False}
     return Config(
         server=ServerConfig(**raw.get("server", {})),
@@ -259,4 +274,5 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         tiktok=TikTokConfig(**raw.get("tiktok", {})),
         production=ProductionConfig(**raw.get("production", {})),
         publish=PublishConfig(**raw.get("publish", {})),
+        agent=AgentConfig(**raw.get("agent", {})),
     )

@@ -24,11 +24,20 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 - Deniz "devret" / "devir yaz" derse: durumu güncelle, commit + push, "diğer hesapta 'devir' de" diye bitir.
 
 ## Şu anki durum
-_Son güncelleme: 16 Ara 2026, Opus 5.5 (hesap 1)._
+_Son güncelleme: 16 Ara 2026 ~18:30, Opus 5.5 (hesap 1)._
 
-- **Yapılan iş:** kuyruk 6b **bilgisayar ajanı** (docs/yol-haritasi.md, kararlar orada). Deniz "nereden nasıl istersen
-  başla" dedi, PC başında; soru/onay sorulabilir.
-- **Video işi rafta** (16 Ara): üretim/paylaşım/YouTube/TikTok kapalı, önerme.
-- **Sıradaki adım:** ajan altyapısı (ekran + eylem + Gemini planlayıcı), sonra onay kapısı, yönlendirici, canlı deneme.
+- **Yapılan iş:** kuyruk 6b **bilgisayar ajanı** (kararlar docs/yol-haritasi.md 6b). Deniz PC başında, soru sorulabilir.
+- **Yazıldı (commit'lenmedi olabilir, `git status`'a bak):** `server/jarvis/agent/` → `winio.py` (GDI ekran yakalama +
+  numpy PNG, SendInput fare/klavye, Unicode yazma; denendi), `uia.py` + `scripts/uia-durum.ps1` (kalıcı PowerShell,
+  odak/şifre alanı/tıklanabilir öğeler; denendi ~0,5 sn), `apps.py` (Get-StartApps ile aç, WM_CLOSE ile kapat, Türkçe
+  belirtme eki çıkarma; denendi), `gemini.py` (REST, model sırası, 429 → QuotaError), `overlay.py` (tkinter şerit, odak
+  çalmaz, ekran görüntüsüne girmez), `stopkeys.py` (Esc×2 kancası), `core.py` (döngü + güvenlik kapısı + onay),
+  `config.py` `[agent]`.
+- **Bulgu:** Gemini koordinat konumlaması zayıf (görev çubuğunda Chrome yerine Store'u gösterdi, tüm modeller). Tıklama
+  UIA öğe numarasıyla; koordinat yedek. `gemini-3.1-flash-lite` hızlı (~1,5 sn), `3.5-flash` 35 sn, `2.5-flash` yeni
+  kullanıcıya kapalı (404).
+- **Sıradaki adım:** yönlendirici (uygulama aç/kapat doğrudan; "bilgisayarda …" ve "X'i aç ve …" → ajan; "dur";
+  evet/hayır → bekleyen onay), `/api/agent/confirm`, Android 0.5.3 (agent_confirm bildirimi Evet/Hayır), testler
+  (`tests/test_agent.py`), servis yeniden başlat, canlı deneme (Not Defteri; Chrome → github.com).
 - **Bekleyen onay:** yok.
-- **Dikkat:** —
+- **Dikkat:** canlı denemede fare/klavye gerçekten hareket eder; Deniz'e haber vererek yap.
