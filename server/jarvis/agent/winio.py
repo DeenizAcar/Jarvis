@@ -215,8 +215,47 @@ def _key(vk: int, up: bool = False, scan: int = 0, unicode: bool = False) -> _In
 _BUTTONS = {"left": (0x0002, 0x0004), "right": (0x0008, 0x0010), "middle": (0x0020, 0x0040)}
 
 
+# Ajanın imleci en son bıraktığı yer: Deniz fareyi oynattı mı diye bakılır (Skydive raporu B1)
+last_pos: tuple[int, int] | None = None
+
+
+def cursor() -> tuple[int, int]:
+    pt = wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(pt))
+    return pt.x, pt.y
+
+
+def glide(x: int, y: int, seconds: float = 0.22) -> None:
+    """İmleci ışınlamak yerine yumuşak götürür (Skydive raporu B4): Deniz ne yapıldığını görür."""
+    global last_pos
+    x, y = int(x), int(y)
+    try:
+        sx, sy = cursor()
+    except OSError:
+        sx, sy = x, y
+    steps = max(1, min(14, int(((x - sx) ** 2 + (y - sy) ** 2) ** 0.5 / 25)))
+    for i in range(1, steps + 1):
+        f = i / steps
+        f = f * f * (3 - 2 * f)  # yumuşak başla, yumuşak dur
+        user32.SetCursorPos(int(sx + (x - sx) * f), int(sy + (y - sy) * f))
+        time.sleep(seconds / steps)
+    user32.SetCursorPos(x, y)
+    last_pos = (x, y)
+
+
+def user_moved(tolerance: int = 20) -> bool:
+    """Ajanın son hareketinden sonra imleç başka yere gitti mi (Deniz fareyi aldı)."""
+    if last_pos is None:
+        return False
+    try:
+        cx, cy = cursor()
+    except OSError:
+        return False
+    return abs(cx - last_pos[0]) > tolerance or abs(cy - last_pos[1]) > tolerance
+
+
 def click(x: int, y: int, button: str = "left", count: int = 1) -> None:
-    user32.SetCursorPos(int(x), int(y))
+    glide(x, y)
     time.sleep(0.05)
     down, up = _BUTTONS[button]
     for _ in range(count):
@@ -226,7 +265,7 @@ def click(x: int, y: int, button: str = "left", count: int = 1) -> None:
 
 def scroll(x: int, y: int, clicks: int) -> None:
     """clicks > 0 yukarı, < 0 aşağı (bir tık = 120)."""
-    user32.SetCursorPos(int(x), int(y))
+    glide(x, y)
     time.sleep(0.05)
     _send(_mouse(0x0800, int(clicks) * 120))
 

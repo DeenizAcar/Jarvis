@@ -20,6 +20,8 @@ winio.dpi_aware = lambda: None
 winio.active_monitor = lambda: MON
 winio.capture = lambda rect, max_w=1280: np.zeros((10, 20, 3), np.uint8)
 winio.click = lambda x, y, button="left", count=1: did.append(("click", x, y, button, count))
+_cursor = [(0, 0)]
+winio.cursor = lambda: _cursor[0]
 winio.type_text = lambda text, stop=None: did.append(("type", text))
 winio.press = lambda combo: did.append(("key", combo))
 winio.scroll = lambda x, y, n: did.append(("scroll", x, y, n))
@@ -121,6 +123,21 @@ check("riskli tıklama reddedilince yapılmaz", not ok and not any(d[0] == "clic
 # 5) Aynısı EVET → tıklanır
 ok, msg = run([A("click", element=1), A("done", summary="gönderildi")], answer=True)
 check("riskli tıklama onaylanınca yapılır", ok and any(d[0] == "click" for d in did), (msg, did))
+
+# 5b) Deniz fareyi oynatırsa (Skydive B1): sıradaki eylemden önce sorar; HAYIR → bırakır
+_click = winio.click
+
+
+def _click_moves(x, y, button="left", count=1):
+    _click(x, y, button, count)
+    winio.last_pos = (x, y)   # ajan imleci buraya bıraktı; sahte imleç (0,0)'da kalıyor = Deniz oynattı
+
+
+winio.click = _click_moves
+ok, msg = run([A("click", element=2), A("click", element=2), A("done", summary="ok")], answer=False)
+winio.click = _click
+check("fareyi oynatınca sorar, hayır → bırakır", not ok and "Fareyi sen aldın" in msg
+      and sum(d[0] == "click" for d in did) == 1, (msg, did))
 
 # 6) Cevap gelmezse (süre dolar) yapılmaz
 ok, msg = run([{"thought": "sil", "action": "key", "keys": "delete", "risk": "confirm", "risk_reason": "dosya sil"}])

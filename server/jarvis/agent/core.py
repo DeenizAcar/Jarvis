@@ -314,6 +314,13 @@ def _confirm(run: Run, overlay, text: str, timeout: float) -> bool:
     if c["answer"] is None:
         c["answer"] = False  # süre doldu = hayır
     _log(run, event="confirm_answer", yes=yes)
+    from jarvis.agent import winio
+
+    if winio.last_pos is not None:  # şeritteki düğmeye fareyle basmak "devraldı" sayılmasın
+        try:
+            winio.last_pos = winio.cursor()
+        except OSError:
+            pass
     return yes
 
 
@@ -322,6 +329,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
 
     cfg = load_config().agent
     winio.dpi_aware()
+    winio.last_pos = None  # görev başı: Deniz'in imleci serbest
     ui = uia.Uia()
     fails = 0
     try:
@@ -379,6 +387,12 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
                     if run.stop.is_set():
                         raise Stopped
                     return False, f"Onay gelmedi, yapmadım: {reason}."
+            if winio.user_moved():  # Deniz fareyi aldı (Skydive raporu B1): araya girme, sor
+                overlay.status("Fareyi oynattın: devraldın mı?")
+                if not _confirm(run, overlay, "Fareyi oynattın. Devam edeyim mi?", cfg.confirm_timeout):
+                    if run.stop.is_set():
+                        raise Stopped
+                    return False, "Fareyi sen aldın, görevi bıraktım."
             t = time.perf_counter()
             note = _do(act, pt, mon, run)
             tm["act"] = int((time.perf_counter() - t) * 1000)
