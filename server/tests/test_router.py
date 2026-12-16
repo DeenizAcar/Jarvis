@@ -201,6 +201,8 @@ CASES = [
     ("ışığı kapat ve sonra müziği durdur", "isik", ("pause",)),
     ("ışığı aç, sonra müziği çal", "isik", ("resume",)),
     ("kapıyı çal", None, None),
+    ("kendini kontrol et", "kontrol", None),
+    ("sistem durumu", "kontrol", None),
     ("OBS'te notlarım nerede göster", "ajan", ("teach", "OBS'te notlarım nerede göster (göster, tıklama)")),
     ("Chrome'da geçmiş nasıl açılır bana göster", "ajan", None),
     ("hava durumunu göster", None, None),       # ekran ajanını başlatmaz

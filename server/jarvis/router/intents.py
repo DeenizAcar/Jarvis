@@ -756,6 +756,14 @@ _GOSTER = re.compile(r"^(bana )?(?P<task>.{4,}?) (nerede|nasıl (yapılır|açı
                      r"(göster|gösterir misin)( bana)?$")
 
 
+def _kontrol(_: str) -> RouterReply:
+    """Öz-bakım (test raporu §4 madde 11): parçalar çalışıyor mu."""
+    from jarvis.modules import selfcheck
+
+    speak, display = selfcheck.report()
+    return _say("kontrol", speak, display)
+
+
 def _goster(t: str) -> RouterReply | None:
     from jarvis.agent import core as agent
 
@@ -1281,6 +1289,8 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("ara", _ARA, _ara),
     ("ayar", _AYAR, _ayar),
     *[(f"muzik_{k}", p, _music(k)) for k, p in _MUSIC.items()],
+    ("kontrol", re.compile(r"^(kendini (kontrol et|bir kontrol et|test et)|sistem(in)? durumu( ne)?|her şey yolunda mı|"
+                           r"sağlık (kontrolü|durumu)|öz kontrol)$"), _kontrol),
     ("ajan_goster", _GOSTER, _goster),
     ("ajan_dur", re.compile(r"^(dur|durdur|dur dur|yeter|bırak|görevi (durdur|bırak|iptal et))$"), _ajan_dur),
     ("ajan_durum", re.compile(r"^(görev|ajan|bilgisayar görevi) (ne durumda|durumu|bitti mi)$|^ne yapıyorsun$"),
