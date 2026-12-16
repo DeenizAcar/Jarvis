@@ -13,6 +13,7 @@ import os
 import logging
 import socket
 import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 
@@ -26,6 +27,8 @@ from jarvis.brain.claude_bridge import ClaudeBridge
 from jarvis.config import SERVER_DIR, load_config
 from jarvis.router.intents import route
 from jarvis.storage.db import Device, Message, kv_get, kv_set, select, session
+
+_timing = logging.getLogger("jarvis.timing")
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -232,8 +235,10 @@ async def _answer(text: str, device: Device) -> ChatOut:
     _save(Message(device_id=device.id, role="user", text=text))
 
     phone = device.id is not None
+    t0 = time.perf_counter()
     r = await asyncio.to_thread(route, text, phone)  # okul komutları ağa çıkabilir
     if r is not None:
+        _timing.info("yönlendirici %s: %d ms", r.intent, (time.perf_counter() - t0) * 1000)
         if r.action == "reset_session":
             kv_set(BRAIN_SESSION_KEY, None)
         if r.urls and device.id is None and load_config().school.open_homework_on_pc:
@@ -251,7 +256,9 @@ async def _answer(text: str, device: Device) -> ChatOut:
     prompt_id = hashlib.sha1(SYSTEM_PROMPT.encode()).hexdigest()[:10]
     async with _brain_lock:
         sid = kv_get(BRAIN_SESSION_KEY) if kv_get("brain_prompt_id") == prompt_id else None
+        t1 = time.perf_counter()
         reply = await bridge().ask(text, sid)
+        _timing.info("Claude: %d ms (%s)", (time.perf_counter() - t1) * 1000, "ok" if reply.ok else reply.error)
         if reply.ok and reply.session_id:
             kv_set(BRAIN_SESSION_KEY, reply.session_id)
             kv_set("brain_prompt_id", prompt_id)
@@ -371,12 +378,33 @@ async def api_tts(message_id: int, device: Device = Depends(require_device)) -> 
         msg = s.get(Message, message_id)
     if msg is None or msg.role != "jarvis":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Mesaj bulunamadı.")
+    return await _speech_response(msg.speak or msg.text)
+
+
+async def _speech_response(text: str) -> Response:
+    from jarvis.voice import tts
+
+    t0 = time.perf_counter()
     try:
-        speech = await asyncio.to_thread(tts.synthesize, msg.speak or msg.text)
+        speech = await asyncio.to_thread(tts.synthesize, text)
     except tts.TtsError as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e))
+    _timing.info("TTS %s%s: %d ms", speech.engine, " (önbellek)" if speech.cached else "",
+                 (time.perf_counter() - t0) * 1000)
     return Response(content=speech.audio, media_type=speech.mime,
                     headers={"X-Jarvis-TTS": speech.engine, "Cache-Control": "no-store"})
+
+
+# Claude'a gidip cevap gecikince HUD'un hemen çaldığı kısa dolgu sesleri (16 Ara: algılanan gecikme ~8 sn → ~1 sn).
+# Sabit liste: bir kez seslendirilir, sonra hep önbellekten gelir.
+FILLERS = ("Bir bakayım.", "Hemen bakıyorum.", "Bir saniye.")
+
+
+@app.get("/api/tts/phrase/{n}")
+async def api_tts_phrase(n: int, device: Device = Depends(require_device)) -> Response:
+    if not 0 <= n < len(FILLERS):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Böyle bir dolgu sesi yok.")
+    return await _speech_response(FILLERS[n])
 
 
 @app.get("/api/tts/{message_id}/envelope")

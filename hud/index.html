@@ -309,11 +309,13 @@
     releaseTimer = setTimeout(closeMic, 60000);
     if (performance.now() - recStart < 500) { hud.setState("idle"); hud.setCaption("", "Konuşurken tuşu basılı tut."); return; }
     busy = true; hud.setState("thinking");
+    const fill = filler();
     try {
       const r = await (await api("/api/voice", { method: "POST", body: blob, headers: { "Content-Type": "audio/webm" } })).json();
+      await fill();
       hud.setCaption(r.heard || "", r.speak || r.display || "");
       await speak(r.id, MUSIC_INTENTS.includes(r.intent));
-    } catch (e) { hud.setCaption(null, e.message); hud.setState("idle"); }
+    } catch (e) { await fill(); hud.setCaption(null, e.message); hud.setState("idle"); }
     busy = false;
   }
 
@@ -350,14 +352,42 @@
     outAn = audioCtx.createAnalyser(); outAn.fftSize = 1024;
     src.connect(outAn); outAn.connect(audioCtx.destination);  // müzik analizöre girmez: HUD sadece sese tepki verir
     if (withMusic && await startMusic()) await new Promise(r => setTimeout(r, 1500));
-    playing = audio;
-    audio.onended = audio.onerror = () => {
+    const done = () => {
       if (playing === audio) { playing = null; hud.setState("idle"); spokeEnd = performance.now(); }
       URL.revokeObjectURL(audio.src);
       if (music) { const m = music; fadeMusic(m, 0, 2500, () => { if (music === m) stopMusic(); }); }
     };
+    audio.onended = audio.onerror = done;
+    playing = audio;
     hud.setState("speaking");
-    await audio.play();
+    try { await audio.play(); }
+    catch (e) {  // autoplay reddi: onended hiç gelmez, eskiden dinleme Space/Esc'e kadar ölüyordu (16 Ara, hata 14)
+      done(); $("hint").textContent = "Ses çalınamadı (" + e.name + "); bir tuşa basınca açılır.";
+    }
+  }
+
+  // ── Dolgu sesi: cevap ~1 sn içinde gelmezse "Bir bakayım." (Claude yolu 5-8 sn; 16 Ara) ──────────────
+  const FILLER_MS = 1000, fillerBlobs = [];
+  async function loadFillers() {
+    for (let i = 0; i < 3; i++) {
+      try { fillerBlobs[i] = URL.createObjectURL(await (await api("/api/tts/phrase/" + i)).blob()); } catch (_) {}
+    }
+  }
+  // İş sürerken FILLER_MS dolarsa dolgu sesini çalar; dönen fonksiyon, dolgu bitene kadar bekler (cevap üstüne binmesin).
+  function filler() {
+    let audio = null, ended = Promise.resolve();
+    const timer = setTimeout(() => {
+      const urls = fillerBlobs.filter(Boolean);
+      if (!urls.length || playing) return;
+      audio = new Audio(urls[Math.floor(Math.random() * urls.length)]);
+      ended = new Promise(r => { audio.onended = audio.onerror = r; });
+      hud.setState("speaking");
+      audio.play().then(null, () => { audio = null; ended = Promise.resolve(); });
+    }, FILLER_MS);
+    return async () => {
+      clearTimeout(timer);
+      if (audio) { await Promise.race([ended, new Promise(r => setTimeout(r, 3000))]); hud.setState("thinking"); }
+    };
   }
 
   // ── Sürekli dinleme (HUD açıkken): konuşma parçaları yerelde Whisper'a gider; sunucu sadece "Jarvis"e
@@ -365,7 +395,7 @@
   // M tuşu aç/kapat (tercih hatırlanır).
   const LISTEN_KEY = "jarvis_listen", FOLLOW_MS = 8000, MIN_RMS = 0.006;
   let listenOn = localStorage.getItem(LISTEN_KEY) !== "0", lsNode = null, spokeEnd = -1e9;
-  let pre = [], preLen = 0, seg = null, segLen = 0, voiced = 0, silent = 0, floor = 0.004;
+  let pre = [], preLen = 0, seg = null, segLen = 0, voiced = 0, silent = 0, floor = 0.004, segPeak = 0, listenFails = 0;
 
   function listenHint() {
     $("hint").textContent = (listenOn ? "Dinliyorum: \"Jarvis, …\" diye başla" : "Sürekli dinleme kapalı")
@@ -408,15 +438,16 @@
       while (preLen > sr * 0.5) preLen -= pre.shift().length;   // ilk hece kaçmasın
       if (rms > Math.max(floor * 3, MIN_RMS)) {
         voiced += ms;
-        if (voiced >= 120) { seg = pre; segLen = preLen; pre = []; preLen = 0; silent = 0; }
+        if (voiced >= 120) { seg = pre; segLen = preLen; pre = []; preLen = 0; silent = 0; segPeak = rms; }
       } else { voiced = 0; floor = floor * 0.97 + rms * 0.03; }   // ortam gürültüsünü izle
       return;
     }
-    seg.push(f); segLen += f.length;
+    seg.push(f); segLen += f.length; segPeak = Math.max(segPeak, rms);
     silent = rms < Math.max(floor * 2, MIN_RMS * 0.7) ? silent + ms : 0;
     if (silent >= 800 || segLen > sr * 15) {
       const parts = seg, n = segLen; seg = null; voiced = 0;
-      if (n > sr * 0.5) sendSegment(parts, n, sr);
+      // Hiç belirgin konuşma yoksa (en yüksek düzey zayıf) Whisper'a gitmez
+      if (n > sr * 0.5 && segPeak >= Math.max(MIN_RMS * 2.5, floor * 5)) sendSegment(parts, n, sr);
     }
   }
 
@@ -445,15 +476,23 @@
     try {
       r = await (await api("/api/voice/listen?follow=" + (follow ? 1 : 0),
                            { method: "POST", body: wav16k(parts, n, sr), headers: { "Content-Type": "audio/wav" } })).json();
-    } catch (_) { return; }
+    } catch (e) {
+      // Eskiden yutuluyordu: servis kapalıyken/STT 503 verirken HUD "Dinliyorum" yazıp hiçbir şey duymuyordu (hata 15)
+      listenFails++;
+      $("hint").textContent = "Dinleme hatası: " + e.message + (listenFails > 1 ? " (" + listenFails + ". kez)" : "");
+      return;
+    }
+    if (listenFails) { listenFails = 0; listenHint(); }
     if (!r.addressed || busy || rec) return;
     busy = true; hud.setState("thinking"); hud.setCaption(r.heard || "", "");
+    const fill = filler();
     try {
       const c = await (await api("/api/chat", { method: "POST", body: JSON.stringify({ text: r.command }),
                                                 headers: { "Content-Type": "application/json" } })).json();
+      await fill();
       hud.setCaption(r.heard || "", c.speak || c.display || "");
       await speak(c.id, MUSIC_INTENTS.includes(c.intent));
-    } catch (e) { hud.setCaption(null, e.message); hud.setState("idle"); }
+    } catch (e) { await fill(); hud.setCaption(null, e.message); hud.setState("idle"); }
     busy = false;
   }
 
@@ -465,6 +504,7 @@
   if (standalone) {
     $("hint").textContent = HINT;
     prewarm(); window.addEventListener("focus", prewarm);
+    loadFillers();
     window.addEventListener("keydown", e => {
       if (e.code === "Space" && !e.repeat) { e.preventDefault(); startRec(); }
       if (e.code === "Escape") stopAudio();

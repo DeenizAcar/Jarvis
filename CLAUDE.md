@@ -159,6 +159,10 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   Telefon: Gradle `assets.srcDir("../../hud")` ile gömülü, `ui/HudScreen.kt` WebView'e
   `hud.setState/setLevel/setCaption` yollar; konuşma seviyesi `/api/tts/{id}/envelope` (30 fps).
   Görsel kontrol: Browser panelinde `http://127.0.0.1:8765/hud#demo`.
+- **Hız (16 Ara, test raporu §4 adım 2):** log `jarvis.timing` (yönlendirici/Claude/TTS ms). Dolgu sesi: HUD cevabı
+  1 sn'de alamazsa `GET /api/tts/phrase/{0-2}` (`app.FILLERS`, önbellekli) çalar, cevap dolgu bitince okunur. TTS kilidi
+  metin başına (`tts._text_lock`). HUD: `play()` reddinde takılmaz, dinleme hatası ipucu satırında görünür, en yüksek
+  düzeyi zayıf parçalar Whisper'a gitmez. Telefon (APK) dolgu sesini henüz çalmıyor.
 
 ## claude -p köprüsü (`jarvis/brain/claude_bridge.py`)
 - Abonelik token'ı keyring'de (`claude_oauth_token`, `claude setup-token`, 1 yıl), alt sürece

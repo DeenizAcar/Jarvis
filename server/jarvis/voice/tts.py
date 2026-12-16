@@ -35,7 +35,18 @@ _USAGE_TTL = 600        # sn: kullanım bilgisi bu kadar süre bellekte tutulur
 _FAIL_COOLDOWN = 120    # sn: ElevenLabs hata verince bu kadar süre denenmez
 _QUOTA_NOTIFIED_KEY = "tts_quota_notified"
 
-_lock = threading.Lock()
+# Metin başına kilit (16 Ara test raporu, hata 20): tek genel kilit varken bir ElevenLabs isteği sürerken
+# önbellekteki hazır sesler bile bekliyordu. Aynı metin yine tek kez üretilir (çift kredi harcanmaz).
+_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def _text_lock(text: str) -> threading.Lock:
+    with _locks_guard:
+        if len(_locks) > 500:
+            for k in [k for k, v in _locks.items() if not v.locked()]:
+                del _locks[k]
+        return _locks.setdefault(text, threading.Lock())
 _usage: dict | None = None
 _usage_at = 0.0
 _failed_at = 0.0
@@ -187,7 +198,7 @@ def synthesize(text: str) -> Speech:
         raise TtsError("Seslendirilecek metin yok.")
     cfg = load_config().voice
 
-    with _lock:
+    with _text_lock(text):
         key = get_secret("elevenlabs_api_key") if cfg.tts_engine == "elevenlabs" else None
         if key:
             path = _cache_path("elevenlabs", cfg, text)

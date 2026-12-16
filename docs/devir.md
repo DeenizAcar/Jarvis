@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **Hız adımı (16 Ara gece, rapor §4 adım 2, commit'li):** süre logu (`jarvis.timing`), HUD dolgu sesi (1 sn), TTS metin
+  başına kilit, HUD sağırlaşma (hata 14/15) ve kısık parça (hata 19) düzeltmeleri. Dolgu uç noktası canlı denendi; HUD'da
+  Deniz sesle denemedi. Telefon dolgusu yok (APK). Bekleyen Deniz kararı: beyin modeli Opus mu, Sonnet/Haiku mu (rapor §6).
+
 - **Güvenlik düzeltmeleri (16 Ara gece, test raporu §4 adım 1, commit'li):** hata 1 (eski "evet" → tek bekleyen soru,
   `router/pending.py`), 2 ("ekranı kapat" = monitör), 3 (ajan risk kapısı), 4 (`_original` ContextVar), 5 ("ceviz"),
   6 (ajan başlatma daraltıldı, Claude görevi PC'de onaylı). Olumsuz testler eklendi, hepsi geçiyor. Yapılmadı: Android 401
