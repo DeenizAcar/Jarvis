@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **23 Ara 01:19: telefon yeniden eşleşti** (uygulama silinip kurulmuştu). PC Tailscale 01:04'te düzeldi, bildirim kaydı ve takvim senkronu çalışıyor,
+  bekleyen bildirim gitti. Chrome PC'ye ulaşırken Jarvis ulaşamıyordu (istek telefondan hiç çıkmıyordu); Tailscale "App split tunneling" ayarına
+  bakması söylendi, kesin sebep doğrulanmadı. Aşağıdaki "Tailscale'i düzelt" bekleyenleri kapandı; telefondaki sürümün 0.5.6 olduğu doğrulanmadı.
+
 - **23 Ara gece (Deniz: "engelle, Güzin yazdı uyarısını kaldır, en son release"):** (1) `agent/privacy.py`: banka/şifre penceresi öndeyken
   Gemini'ye hiçbir şey gitmez, arkadaki karartılır (`test_privacy.py`). (2) "Güzin yazdı" uyarısı PC + telefondan kalktı (`watch.py` → `pc_voice.py`,
   APK 0.5.6). Güzin film/oyun modları duruyor. (3) GitHub release `v0.5.6` + APK. **Bekleyen Deniz:** Tailscale'i düzeltip telefona 0.5.6 kurmak,
