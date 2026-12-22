@@ -10,7 +10,7 @@ Asıl kazanç, PC yoğunken yaşanan **saniyelerce takılmanın** kalkması.
 |---|---|---|---|---|
 | Servisin basit isteğe cevabı, PC yoğunken | ortanca 2,5 sn, en çok 10 sn | ortanca 2,3 ms, en çok 14 ms | ~1000× | önce: takıldığı anlar; uyanıkken eskiden de 2–10 ms'ydi |
 | 800 boşluklu mesaj | 9,7–22 sn | 0 ms | >1000× | hata düzeltmesi |
-| "X'i aç" (saatte bir liste yenilenirken) | 1,7 sn bekleme | beklemez | >100× | kod gereği; canlıda ölçülmedi |
+| "X'i aç" (saatte bir liste yenilenirken) | 1,8 sn | 0,24 ms | >1000× | ölçüldü (295 uygulama); servis açılınca ilk liste arka planda hazırlanır |
 | Telefonun ilk durum isteği | 8–11 sn | beklemez | >100× | kod gereği; canlıda ölçülmedi |
 | Servis açılınca HUD'un hazır olması | ortanca 21 sn (en çok 13 dk) | ~1 sn | ~20× | Tailscale beklenmiyor |
 | HUD çizimi, boşta (kare başına) | 2,84 ms | 0,21 ms | 13× | önce/sonra aynı anda ölçüldü |
