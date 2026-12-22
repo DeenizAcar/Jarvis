@@ -35,9 +35,21 @@ class MainActivity : ComponentActivity() {
         setContent { JarvisTheme { JarvisRoot(vm) } }
     }
 
+    override fun onStart() {
+        super.onStart()
+        vm.setForeground(true)
+    }
+
+    override fun onStop() {
+        // Ekrandan çıkınca mikrofon açık kalmasın, PC 5 sn'de bir yoklanmasın
+        vm.setForeground(false)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         vm.syncCalendar() // en fazla 5 dakikada bir
+        vm.refreshPermissions()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -47,22 +59,14 @@ class MainActivity : ComponentActivity() {
 
     /** Bildirimden gelen eylem: FCM, data alanlarını intent extra'sı olarak verir. */
     private fun handleAction(intent: Intent?) {
-        when (intent?.getStringExtra("action")) {
+        // Son uygulamalar listesinden dönünce Android eski intent'i yeniden verir: özet ikinci kez okunmasın
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (intent.getStringExtra("action")) {
             "obs_login" -> vm.requestObsLogin()
             "update" -> vm.startUpdate()
             "briefing" -> intent.getStringExtra("message_id")?.toLongOrNull()?.let { vm.playMessage(it) }
-            "publish_cancel" -> {
-                val nid = intent.getIntExtra("notif_id", -1)
-                if (nid >= 0) androidx.core.app.NotificationManagerCompat.from(this).cancel(nid)
-                vm.cancelPublish(intent.getStringExtra("publish_id"))
-                intent.removeExtra("action") // ekran döndürülünce tekrar iptal etmesin
-            }
-            "agent_confirm" -> {
-                val nid = intent.getIntExtra("notif_id", -1)
-                if (nid >= 0) androidx.core.app.NotificationManagerCompat.from(this).cancel(nid)
-                vm.agentConfirm(intent.getStringExtra("confirm_id"), intent.getBooleanExtra("answer", false))
-                intent.removeExtra("action")
-            }
+            // "publish_cancel" ve "agent_confirm" burada BİLEREK yok: bu Activity dışa açık, başka bir uygulama
+            // aynı intent'i yollayabilir. Düğmeler dışa kapalı NotificationActionReceiver'a gider.
         }
     }
 }

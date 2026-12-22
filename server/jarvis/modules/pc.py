@@ -35,10 +35,14 @@ PENDING_TTL = timedelta(seconds=60)
 SHUTDOWN_KEY = "pc_shutdown_at"     # zamanlanmış kapatma (iptal edilebilsin diye)
 
 
-def _later(seconds: float, fn, *args) -> None:
+def _later(seconds: float, fn, *args) -> threading.Timer:
     t = threading.Timer(seconds, fn, args)
     t.daemon = True
     t.start()
+    return t
+
+
+_power_timer: threading.Timer | None = None  # bekleyen kilitle/uyut ("iptal" durdurabilsin)
 
 
 @real_effect(True)
@@ -52,6 +56,7 @@ def monitor_off() -> bool:
     return True
 
 
+@real_effect(True)
 def lock() -> bool:
     return bool(ctypes.windll.user32.LockWorkStation())
 
@@ -109,12 +114,13 @@ def _shutdown(flag: str, seconds: int) -> bool:
 def power(action: str) -> bool:
     """İşlemi başlatır. kilitle/uyut: `power_delay_seconds` sonra; kapat/yeniden başlat:
     `shutdown_delay_seconds` sonra (Windows'un kendi sayacı, "iptal" ile durdurulur)."""
+    global _power_timer
     cfg = load_config().pc
     log.info("Güç işlemi: %s", action)
-    if action == "kilitle":
-        _later(cfg.power_delay_seconds, lock)
-    elif action == "uyut":
-        _later(cfg.power_delay_seconds, _sleep_now)
+    if action in ("kilitle", "uyut"):
+        if _power_timer:
+            _power_timer.cancel()
+        _power_timer = _later(cfg.power_delay_seconds, lock if action == "kilitle" else _sleep_now)
     elif action == "kapat":
         return _shutdown("/s", cfg.shutdown_delay_seconds)
     elif action == "yeniden_baslat":
@@ -125,11 +131,18 @@ def power(action: str) -> bool:
 
 
 def cancel_shutdown() -> bool:
-    """Zamanlanmış kapatma/yeniden başlatmayı iptal eder (yoksa False)."""
+    """Zamanlanmış kapatma/yeniden başlatmayı ve birkaç saniye sonraki kilitle/uyut'u iptal eder (yoksa False)."""
+    global _power_timer
+    waiting, _power_timer = _power_timer, None
+    stopped = bool(waiting and waiting.is_alive())
+    if waiting:
+        waiting.cancel()
     at = kv_get(SHUTDOWN_KEY)
+    if not at:
+        return stopped
     kv_set(SHUTDOWN_KEY, None)
-    if not at or datetime.fromisoformat(at) < datetime.now():
-        return False
+    if datetime.fromisoformat(at) < datetime.now():
+        return stopped
     return subprocess.run(["shutdown", "/a"], capture_output=True, creationflags=_NO_WINDOW).returncode == 0
 
 

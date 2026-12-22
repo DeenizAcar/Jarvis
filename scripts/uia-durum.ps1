@@ -16,6 +16,22 @@ function Get-Rect($el) {
     return @([int]$r.Left, [int]$r.Top, [int]$r.Right, [int]$r.Bottom)
 }
 
+# Adsiz simge dugmeleri: yardim metni ya da kimlik ad yerine gecer ("(adsiz: sendButton)"). Yoksa model onu
+# goremez, koordinatla tiklar ve guvenlik kapisi neye basildigini bilemez.
+function Get-Label($info) {
+    $n = [string]$info.Name
+    if ($n.Trim().Length -gt 0) { return $n }
+    $h = [string]$info.HelpText
+    if ($h.Trim().Length -gt 0) { return $h }
+    $t = $info.ControlType
+    if ($t -eq $CT::Button -or $t -eq $CT::SplitButton -or $t -eq $CT::MenuItem -or $t -eq $CT::Hyperlink) {
+        $id = [string]$info.AutomationId
+        if ($id.Length -gt 40) { $id = $id.Substring(0, 40) }
+        return ('(ads' + [char]0x131 + 'z: ' + $id + ')')
+    }
+    return ''
+}
+
 $Cond = $null
 function Get-Fast($win) {
     if ($script:Cond -eq $null) {
@@ -29,7 +45,8 @@ function Get-Fast($win) {
     }
     $cr = New-Object System.Windows.Automation.CacheRequest
     $cr.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::None
-    foreach ($pr in @($AE::NameProperty, $AE::ControlTypeProperty, $AE::BoundingRectangleProperty, $AE::IsPasswordProperty)) {
+    foreach ($pr in @($AE::NameProperty, $AE::ControlTypeProperty, $AE::BoundingRectangleProperty, $AE::IsPasswordProperty,
+                    $AE::HelpTextProperty, $AE::AutomationIdProperty)) {
         $cr.Add($pr)
     }
     $cr.Push()
@@ -39,7 +56,7 @@ function Get-Fast($win) {
         $cc = $e.Cached
         $r = $cc.BoundingRectangle
         if ($r.IsEmpty -or $r.Width -lt 2 -or $r.Height -lt 2) { continue }
-        $name = [string]$cc.Name
+        $name = Get-Label $cc
         if ($name.Length -eq 0 -and $cc.ControlType -ne $CT::Edit) { continue }
         if ($name.Length -gt 80) { $name = $name.Substring(0, 80) }
         [void]$res.Add(@{ type = ($cc.ControlType.ProgrammaticName -replace 'ControlType\.', '');
@@ -54,7 +71,7 @@ function Get-Snap([int]$Budget) {
     $out = @{ window = $null; focus = $null; elements = @() }
     $f = $AE::FocusedElement
     if ($f -eq $null) { return $out }
-    $out.focus = @{ name = [string]$f.Current.Name; type = ($f.Current.ControlType.ProgrammaticName -replace 'ControlType\.', '');
+    $out.focus = @{ name = (Get-Label $f.Current); type = ($f.Current.ControlType.ProgrammaticName -replace 'ControlType\.', '');
                     password = [bool]$f.Current.IsPassword; rect = (Get-Rect $f) }
     # Odaktan yukari: masaustunun dogrudan cocugu = ust duzey pencere
     $root = $AE::RootElement
@@ -67,6 +84,7 @@ function Get-Snap([int]$Budget) {
     $procName = ''
     try { $procName = (Get-Process -Id $w.Current.ProcessId).ProcessName } catch {}
     $out.window = @{ title = [string]$w.Current.Name; process = $procName; rect = (Get-Rect $w) }
+    if ($script:FocusOnly) { return $out }
     # Hizli yol (Skydive raporu A5): tek FindAll + CacheRequest, ozellikler tek seferde gelir.
     # Hata verirse ya da bos donerse asagidaki yavas gezintiye duser.
     if (-not $script:Slow) {
@@ -90,7 +108,7 @@ function Get-Snap([int]$Budget) {
             if (-not $cur.IsOffscreen) {
                 if ($Wanted -contains $cur.ControlType) {
                     $rect = Get-Rect $c
-                    $name = [string]$cur.Name
+                    $name = Get-Label $cur
                     if ($rect -ne $null -and ($name.Length -gt 0 -or $cur.ControlType -eq $CT::Edit)) {
                         if ($name.Length -gt 80) { $name = $name.Substring(0, 80) }
                         [void]$els.Add(@{ type = ($cur.ControlType.ProgrammaticName -replace 'ControlType\.', '');
@@ -111,6 +129,7 @@ while ($true) {
     if ($line -eq $null -or $line -eq 'quit') { break }
     $script:Slow = $line.StartsWith('slow')
     if ($script:Slow) { $line = $line.Substring(4).Trim(); if ($line -eq '') { $line = 'snap' } }
+    $script:FocusOnly = $line.StartsWith('focus')
     $budget = 2500
     $parts = $line.Split(' ')
     if ($parts.Count -gt 1) { $budget = [int]$parts[1] }

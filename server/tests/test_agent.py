@@ -38,6 +38,9 @@ class FakeUia:
     def snapshot(self, *a, **k):
         return SNAP
 
+    def focus(self, *a, **k):
+        return {k: v for k, v in SNAP.items() if k != "elements"}
+
     def close(self):
         pass
 
@@ -297,6 +300,113 @@ check("görevde olan e-posta sorulmaz", core.risk_of(T("ali@okul.edu"), None, {}
 check("görevde olmayan numara sorulur", core.risk_of(T("TR12 0006 4000 0011 2345 6789"), None, {}, "not al"))
 check("sıradan arama metni sorulmaz", core.risk_of(T("kedi videoları"), None, {}, "youtube'da kedi videosu aç") is None)
 check("görevdeki site adı sorulmaz", core.risk_of(T("github.com"), None, {}, "chrome'da github.com'u aç") is None)
+
+# ── 23 Ara denetimi: risk kapısındaki delikler ─────────────────────────────────────────────────────────────
+nd = {"window": {"title": "Not Defteri", "process": "notepad"}}
+dlg = {"window": {"title": "Dosyayı Sil", "process": "explorer"}, "focus": {"type": "Button", "name": "Evet"}}
+term = {"window": {"title": "Windows PowerShell", "process": "WindowsTerminal"}}
+gm = {"window": {"title": "Gelen Kutusu - Gmail - Google Chrome", "process": "chrome"}}
+key = lambda k, s: R({"action": "key", "keys": k}, None, s)  # noqa: E731
+check("Enter odaktaki 'Evet'e basar: sorulur", key("enter", dlg) and key("space", dlg))
+check("terminalde Enter ve yazı sorulur", key("enter", term) and key("ctrl+v", term)
+      and R({"action": "type", "text": "dir"}, None, term, "dir yaz"))
+for k in ("control+w", "f4+alt", "enter+ctrl", "Return + Control", "delete+shift", "win+x", "super+r"):
+    check(f"tuş yazımı kandırmaz: {k}", key(k, nd))
+check("Gmail'de tek tuş kısayolu sorulur", R({"action": "type", "text": "#"}, None, gm, "maillere bak"))
+check("Gmail arama kutusunda Enter serbest", key("enter", {**gm, "focus": {"type": "Edit", "name": "Postada ara"}}) is None)
+for n in ("SİL", "SIL", "Tamam(&O)", "Evet (E)", "İlet", "Kur", "Bu bilgisayarı sıfırla", "Boşalt", "Üzerine yaz", "Kabul Ediyorum",
+          "Hesabımı Kapat", "Ödevi teslim et", "Sınavı başlat", "kurulum.exe"):
+    check(f"düğme sorulur: {n}", R({"action": "click"}, {"name": n, "type": "Button"}, nd))
+for n in ("Ödevler", "Gönderilenler", "Silinmiş Öğeler", "Siparişlerim", "Ödeme Geçmişi", "Yeniden yükle", "Kapat", "Dosya",
+          "Ödev Teslim Tarihleri", "Abonelikler"):
+    check(f"gezinme sorulmaz: {n}", R({"action": "click"}, {"name": n, "type": "Hyperlink"}, nd) is None)
+check("e-postada adsız simge sorulur", R({"action": "click", "thought": "simge"}, None, gm))
+check("adsız simge: model 'gönder' diyorsa sorulur", R({"action": "click", "thought": "Gönder simgesi"}, {"name": "(adsız: b7)"}, nd))
+for u in ("https://google.com@kotu.example/x", "https://kotu.example\\@google.com/x", "javascript:alert(1)", "steam://uninstall/730",
+          "https://www.google.com/url?q=https://kotu.example", "https://mail.google.com/mail/?view=cm&to=x@y.z"):
+    check(f"adres sorulur: {u[:45]}", R({"action": "open_url", "text": u}, None, nd))
+check("dosya adı ve tarih yazmak sorulmaz", R(T("rapor.docx"), None, nd, "kaydet") is None
+      and R(T("2026-12-22"), None, nd, "kaydet") is None)
+check("e-postanın bir parçası 'görevde var' sayılmaz", R(T("li@okul.edu"), None, nd, "ali@okul.edu adresine yaz"))
+
+# Esc×2 onay beklerken: hem durur hem sonradan gelen "evet" yaptırmaz
+g.generate = lambda models, system, text, img, schema, timeout=45: (PLAN.pop(0), "sahte")  # 12. adım gerçeğini geri yüklemişti
+
+
+class EscOverlay(FakeOverlay):
+    def ask(self, text, cb):
+        def go():
+            core._halt(core._current)
+            cb(True)
+        threading.Thread(target=go).start()
+
+
+def scenario(plan, snap, overlay, task="deneme"):
+    did.clear()
+    PLAN[:] = plan
+    SNAP.clear()
+    SNAP.update(snap)
+    r = core.Run(id="s", task=task)
+    core._current = r
+    try:
+        return core._loop(r, overlay)
+    except core.Stopped:
+        return "stopped"
+    finally:
+        core._current, _fg[0] = None, 1
+
+
+send = {"window": {"title": "Uygulama", "process": "app"}, "focus": {"type": "Edit"},
+        "elements": [{"type": "Button", "name": "Gönder", "rect": [100, 100, 200, 140]}]}
+check("Esc×2 onayı iptal eder, geç gelen evet yaptırmaz",
+      scenario([A("click", element=1)], send, EscOverlay()) == "stopped" and not any(d[0] == "click" for d in did), did)
+
+
+class SwitchOverlay(FakeOverlay):
+    """Onay beklerken ekran değişir (başka pencere açılır), sonra evet gelir."""
+    def ask(self, text, cb):
+        SNAP["window"], SNAP["elements"] = {"title": "Banka", "process": "chrome"}, []
+        cb(True)
+
+
+scenario([A("click", element=1), A("done", summary="x")], send, SwitchOverlay())
+check("onay beklerken ekran değişirse eski yere tıklanmaz", not any(d[0] == "click" for d in did), did)
+
+# Şifre alanına klavyeyle de yazılmaz; model bozuk JSON verirse çökmez; aynı yerde takılırsa bırakır
+pw = {"window": {"title": "Giriş", "process": "app"}, "focus": {"type": "Edit", "password": True}, "elements": []}
+for k in ("ctrl+v", "a", "enter"):
+    res = scenario([A("key", keys=k)], pw, FakeOverlay())
+    check(f"şifre alanında {k} yok", not any(d[0] == "key" for d in did) and "Şifre" in res[1], (res, did))
+SAFE = {"window": {"title": "Uygulama", "process": "app"}, "focus": {"type": "Edit"},
+        "elements": [{"type": "Button", "name": "Sonraki", "rect": [100, 100, 200, 140]}]}
+res = scenario([["liste"], A("key", keys=["ctrl", "l"], then="x"), A("click", element="1"), A("done", summary="ok")], SAFE, FakeOverlay())
+check("bozuk model cevabı çökertmez", res == (True, "ok") and ("key", "ctrl+l") in did and any(d[0] == "click" for d in did), (res, did))
+res = scenario([A("click", element=1)] * 10, SAFE, FakeOverlay())
+check("aynı yerde takılırsa bırakır", not res[0] and sum(d[0] == "click" for d in did) == 2, (res, did))
+
+# Makro: başka pencere öndeyken oynamaz; öğrenirken sorulan adım yine sorulur; "1,5" ile "15" karışmaz
+def learn(plan, snap, task, answer=None):
+    did.clear()
+    PLAN[:] = plan
+    SNAP.clear()
+    SNAP.update(snap)
+    r = core.Run(id="l", task=task)
+    core._current = r
+    ok, _ = core._loop(r, FakeOverlay(answer))
+    core.macro_save(r)
+    core._current = None
+    return ok
+
+
+learn([A("key", keys="ctrl+a"), A("key", keys="backspace"), A("done", summary="ok")], {**SAFE, "elements": []}, "içeriği temizle")
+res = scenario([A("fail", summary="model baktı")], {"window": {"title": "Tez.docx - Word", "process": "WINWORD"}, "focus": {},
+                                                       "elements": []}, FakeOverlay(), task="İçeriği temizle!")
+check("makro başka pencerede oynamaz", res == (False, "model baktı") and not did, (res, did))
+learn([A("click", element=1, risk="confirm", risk_reason="her şeyi siler"), A("done", summary="ok")], SAFE, "arşivi hallet", True)
+res = scenario([], SAFE, FakeOverlay(False), task="arşivi hallet")
+check("makro, öğrenirken sorulan adımı yine sorar", not res[0] and not any(d[0] == "click" for d in did), (res, did))
+check("makro anahtarı sayıları karıştırmaz", core._task_key("1,5 saat ayarla") != core._task_key("15 saat ayarla")
+      and core._task_key("Işığı aç!") == core._task_key("ışığı aç"))
 
 print(f"\nHATALI: {bad}")
 sys.exit(1 if bad else 0)

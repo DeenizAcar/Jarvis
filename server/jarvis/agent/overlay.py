@@ -32,6 +32,7 @@ class Overlay:
 
     def __init__(self) -> None:
         self.cb: Callable[[bool], None] | None = None
+        self.ask_id = 0
         self.proc: subprocess.Popen | None = None
         try:
             exe = sys.executable.replace("python.exe", "pythonw.exe") if sys.executable.endswith("python.exe") \
@@ -59,9 +60,12 @@ class Overlay:
     def _read(self) -> None:
         for line in self.proc.stdout:  # type: ignore[union-attr]
             try:
-                ans = json.loads(line).get("answer")
-            except ValueError:
+                d = json.loads(line)
+                ans, ask_id = d.get("answer"), d.get("id")
+            except (ValueError, AttributeError):
                 continue
+            if ask_id != self.ask_id:
+                continue  # önceki soruya geç basılmış düğme: yeni soruyu cevaplamasın
             cb, self.cb = self.cb, None
             if cb is not None and ans is not None:
                 cb(bool(ans))
@@ -70,8 +74,9 @@ class Overlay:
         self._send(kind="status", text=text)
 
     def ask(self, text: str, on_answer: Callable[[bool], None]) -> None:
+        self.ask_id += 1
         self.cb = on_answer
-        self._send(kind="ask", text=text)
+        self._send(kind="ask", text=text, id=self.ask_id)
 
     def end_ask(self) -> None:
         self.cb = None
@@ -112,7 +117,7 @@ def _ui() -> None:
     threading.Thread(target=stdin_reader, daemon=True).start()
 
     def reply(v: bool) -> None:
-        sys.stdout.write(json.dumps({"answer": v}) + "\n")
+        sys.stdout.write(json.dumps({"answer": v, "id": asking.get("id")}) + "\n")
         sys.stdout.flush()
 
     prev = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 0
@@ -207,7 +212,7 @@ def _ui() -> None:
                         msg.configure(text=c.get("text", ""), fg=FG)
                         place()
                 elif kind == "ask":
-                    asking["on"] = True
+                    asking["on"], asking["id"] = True, c.get("id")
                     msg.configure(text="Onay gerekiyor: " + c.get("text", ""), fg="#ffd479")
                     buttons.pack(fill="x", padx=12, pady=(0, 10))
                     place()

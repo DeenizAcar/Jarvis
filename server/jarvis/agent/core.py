@@ -20,6 +20,8 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from jarvis.agent.risk import host_of as _host
+from jarvis.agent.risk import password_block, risk_of
 from jarvis.config import LOCAL_DIR, load_config
 
 log = logging.getLogger("jarvis.agent")
@@ -75,24 +77,6 @@ SCHEMA = {
     "required": ["thought", "action", "risk"],
 }
 
-# Model "none" dese de sorulacaklar: hedef öğenin adı / yazılan tuş.
-RISKY = re.compile(r"\b(gönder\w*|send|sil|silin|delete|kaldır\w*|remove|çöp|trash|öde\w*|pay|payment|satın|buy|"
-                   r"purchase|sipariş\w*|order|checkout|onayla\w*|confirm|yayınla\w*|publish|paylaş\w*|share|post|"
-                   r"submit|teslim\w*|upload|yükle|abone\w*|subscribe|unsubscribe|çıkış yap|sign out|log ?out|"
-                   r"hesabı|transfer|kalıcı)\b", re.I)
-RISKY_KEYS = {"delete", "del", "shift+delete", "shift+del", "ctrl+enter", "ctrl+return", "alt+s",
-              # 16 Ara test raporu (hata 3): komut çalıştırma, pencere/sekme kapatma
-              "win+r", "alt+f4", "ctrl+w", "ctrl+shift+w", "ctrl+f4", "ctrl+shift+delete", "win+x", "ctrl+shift+esc"}
-# Onay diyaloğu düğmeleri: silme/kapatma diyaloğunun "Evet"i RISKY'ye takılmıyordu.
-CONFIRM_BUTTONS = re.compile(r"^\s*(evet|tamam|ok|okay|yes|allow|izin ver|kabul( et)?|accept|agree|onay)\s*$", re.I)
-# Mesaj/e-posta uygulamaları: Enter (ya da yazılan metindeki satır sonu) gönderir.
-MESSAGING = re.compile(r"(gmail|outlook|mail|posta|whatsapp|mesaj|message|discord|telegram|teams|slack|instagram|"
-                       r"messenger|signal|twitter|x\.com)", re.I)
-# Ajanın onaysız açabileceği alan adları (alt alan adları dahil); dışındakiler sorulur.
-SAFE_DOMAINS = ("google.com", "youtube.com", "wikipedia.org", "github.com", "ieu.edu.tr", "spotify.com",
-                "stackoverflow.com", "microsoft.com", "bing.com", "duckduckgo.com")
-
-
 class Stopped(Exception):
     pass
 
@@ -114,9 +98,13 @@ class Run:
     last_kind: str = ""
     trace: list[dict] = field(default_factory=list)  # yapılan adımlar, makro olarak saklanmak üzere (C3)
     trace_ok: bool = True                            # koordinatla tıklandıysa makro saklanmaz
+    replayed: bool = False                           # öğrenilmiş makroyla başladı (başarısızsa makro unutulur)
+    repeat: tuple = ("", 0)                          # (son eylem + ekran izi, kaç kez üst üste)
 
 
 _lock = threading.Lock()
+_confirm_lock = threading.Lock()  # telefon + şerit + ses aynı anda cevap verebilir: ilk cevap geçerli
+UNTAGGED_MIN_AGE = 0.8            # "evet" (kimliksiz) bu kadar yeni bir soruya ait olamaz: önceki soruya söylenmişti
 _current: Run | None = None
 _last: Run | None = None
 
@@ -166,9 +154,19 @@ def stop() -> bool:
     r = running()
     if not r:
         return False
-    r.stop.set()
-    answer_confirm(None, False)
+    _halt(r)
     return True
+
+
+def _halt(run: Run) -> None:
+    """Durdurur VE bekleyen onayı "hayır"la kapatır (yoksa Esc×2'den sonra gelen "evet" adımı yaptırıyordu)."""
+    run.stop.set()
+    c = run.confirm
+    if c:
+        with _confirm_lock:
+            if c.get("answer") is None:
+                c["answer"] = False
+        c["event"].set()
 
 
 def pending_confirm() -> dict | None:
@@ -181,7 +179,12 @@ def answer_confirm(confirm_id: str | None, yes: bool) -> str:
     c = pending_confirm()
     if not c or (confirm_id and c["id"] != confirm_id):
         return "Bekleyen bir onay yok (süresi dolmuş ya da cevaplanmış olabilir)."
-    c["answer"] = bool(yes)
+    if yes and not confirm_id and time.monotonic() - c.get("at", 0.0) < UNTAGGED_MIN_AGE:
+        return "Yeni bir soru çıktı, onu duymadan onaylamış olma: tekrar \"evet\" de."
+    with _confirm_lock:
+        if c.get("answer") is not None:
+            return "Bu onay zaten cevaplandı."
+        c["answer"] = bool(yes)
     c["event"].set()
     return "Tamam, yapıyorum." if yes else "Tamam, yapmıyorum."
 
@@ -204,12 +207,14 @@ def _main(run: Run) -> None:
     from jarvis.agent import stopkeys
 
     overlay = ov.Overlay()
-    hook = stopkeys.EscTwice(run.stop.set)
+    hook = stopkeys.EscTwice(lambda: _halt(run))
     _log(run, event="start", task=run.task)
     try:
         ok, summary = _loop(run, overlay)
         if ok and not run.teach:
             macro_save(run)
+        elif run.replayed:
+            macro_forget(run.task)  # öğrenilen yol artık işe yaramıyor
     except Stopped:
         ok, summary = False, "Durdurdun, bıraktım."
     except Exception as e:  # noqa: BLE001
@@ -234,11 +239,12 @@ def _notify(run: Run, ok: bool, summary: str) -> None:
     (PC başındayken sonucu şerit gösterir)."""
     try:
         from jarvis.modules import pc
-        from jarvis.notify import fcm
+        from jarvis.notify import outbox
 
         if not run.from_phone and not pc.user_away():
             return
-        fcm.send("Jarvis: görev bitti" if ok else "Jarvis: görev durdu", f"{run.task}\n{summary}", "sistem")
+        outbox.push("Jarvis: görev bitti" if ok else "Jarvis: görev durdu", f"{run.task}\n{summary}", "sistem",
+                    ttl_hours=24)
     except Exception as e:  # noqa: BLE001 (telefon yoksa önemli değil)
         log.info("Ajan sonucu telefona gitmedi: %s", e)
 
@@ -270,77 +276,19 @@ def _point(act: dict, elems: list[dict], mon) -> tuple[int, int, dict | None] | 
     x, y = act.get("x"), act.get("y")
     if isinstance(x, int) and isinstance(y, int) and 0 <= x <= 1000 and 0 <= y <= 1000:
         px, py = mx + round(x / 1000 * mw), my + round(y / 1000 * mh)
-        hit = next((e for e in elems if e["rect"][0] <= px <= e["rect"][2] and e["rect"][1] <= py <= e["rect"][3]),
-                   None)
-        return px, py, hit
+        # En küçük öğe: bütün sayfayı kaplayan Document'in adı ("Gmail") tıklanan şeyi anlatmaz
+        hits = [e for e in elems if e["rect"][0] <= px <= e["rect"][2] and e["rect"][1] <= py <= e["rect"][3]
+                and e.get("type") != "Document"]
+        return px, py, min(hits, key=lambda e: (e["rect"][2] - e["rect"][0]) * (e["rect"][3] - e["rect"][1]),
+                           default=None)
     return None
-
-
-# İkinci denetim (Skydive raporu C4): yazılacak metindeki adres/e-posta/uzun numara görevde (ya da Deniz'in
-# eklediklerinde) geçmiyorsa ekrandaki bir yazıdan (enjeksiyon) gelmiş olabilir → sorulur.
-_FOREIGN = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|https?://\S+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/\S*)?|\+?\d[\d \-]{5,}\d", re.I)
-
-
-def _foreign_token(text: str, task: str) -> str | None:
-    have = re.sub(r"[\s\-]", "", task.lower())
-    for m in _FOREIGN.finditer(text or ""):
-        tok = m.group(0)
-        if re.sub(r"[\s\-]", "", tok.lower()).rstrip("/") not in have:
-            return tok
-    return None
-
-
-def risk_of(act: dict, target: dict | None, snap: dict, task: str | None = None) -> str | None:
-    """Sorulması gereken bir adımsa nedeni, değilse None. task: Deniz'in görevi + eklediği notlar (C4 denetimi)."""
-    a = act.get("action")
-    if act.get("risk") == "confirm":
-        return act.get("risk_reason") or act.get("thought") or "riskli adım"
-    name = (target or {}).get("name") or ""
-    if a in ("click", "double_click") and target and (RISKY.search(name) or CONFIRM_BUTTONS.match(name)):
-        return f"\"{name}\" düğmesine basmak"
-    keys = (act.get("keys") or "").lower().replace(" ", "").replace("windows+", "win+").replace("super+", "win+")
-    if a == "key" and keys in RISKY_KEYS:
-        return f"{act.get('keys')} tuşu"
-    title = ((snap.get("window") or {}).get("title") or "") + " " + ((snap.get("window") or {}).get("process") or "")
-    if a == "key" and keys in ("enter", "return") and MESSAGING.search(title):
-        return "mesaj/e-posta penceresinde Enter (gönderebilir)"
-    if a == "type" and task is not None:
-        tok = _foreign_token(act.get("text") or "", task)
-        if tok:
-            return f"görevde geçmeyen \"{tok[:40]}\" yazmak (ekrandaki bir yazıdan gelmiş olabilir)"
-    if a == "type" and re.search(r"[\r\n]", act.get("text") or ""):
-        # type_text satır sonunda Enter'a basar: sohbet/e-postada onaysız gönderim olurdu
-        return "satır sonu içeren metin yazmak (Enter'a basar, gönderebilir)"
-    if a == "open_url":
-        host = _host(act.get("text") or "")
-        if not host or not any(host == d or host.endswith("." + d) for d in _safe_domains()):
-            return f"{host or 'bilinmeyen'} adresini açmak"
-    return None
-
-
-def _safe_domains() -> set[str]:
-    """SAFE_DOMAINS + Jarvis'in "X'i aç" sitelerinin alan adları (www. olmadan)."""
-    from jarvis.modules import commands
-
-    hosts = {_host(u) for u in commands.SITES.values()}
-    return set(SAFE_DOMAINS) | {h.removeprefix("www.") for h in hosts if h}
-
-
-def _host(url: str) -> str:
-    from urllib.parse import urlsplit
-
-    url = url.strip()
-    if url and "://" not in url:
-        url = "https://" + url
-    try:
-        return (urlsplit(url).hostname or "").lower()
-    except ValueError:
-        return ""
 
 
 def _confirm(run: Run, overlay, text: str, timeout: float) -> bool:
-    c = {"id": uuid.uuid4().hex[:8], "text": text, "event": threading.Event(), "answer": None}
+    c = {"id": uuid.uuid4().hex[:8], "text": text, "event": threading.Event(), "answer": None, "at": time.monotonic()}
     run.confirm = c
+    if run.stop.is_set():
+        raise Stopped
     overlay.ask(text, lambda yes: answer_confirm(c["id"], yes))
     try:
         from jarvis.notify import fcm
@@ -352,10 +300,13 @@ def _confirm(run: Run, overlay, text: str, timeout: float) -> bool:
     _log(run, event="confirm_ask", text=text)
     c["event"].wait(timeout)
     overlay.end_ask()
-    yes = c["answer"] is True
-    if c["answer"] is None:
-        c["answer"] = False  # süre doldu = hayır
-    _log(run, event="confirm_answer", yes=yes)
+    with _confirm_lock:
+        yes = c["answer"] is True
+        if c["answer"] is None:
+            c["answer"] = False  # süre doldu = hayır
+    _log(run, event="confirm_answer", yes=yes and not run.stop.is_set())
+    if run.stop.is_set():
+        raise Stopped
     from jarvis.agent import winio
 
     if winio.last_pos is not None:  # şeritteki düğmeye fareyle basmak "devraldı" sayılmasın
@@ -383,9 +334,10 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
     try:
         macro = None if run.teach else macro_get(run.task)
         if macro:
+            run.replayed = True
             done = _replay(run, overlay, ui, macro, cfg)
             if done:
-                return True, "Bunu daha önce yapmıştım, aynı adımlarla yaptım."
+                return done
         for run.step in range(len(run.history) + 1, cfg.max_steps + 1):
             if run.stop.is_set():
                 raise Stopped
@@ -416,6 +368,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             tm["model"] = int((time.perf_counter() - t) * 1000)
             if run.stop.is_set():
                 raise Stopped
+            act = _clean(act)
             a = act.get("action")
             _log(run, event="plan", model=model, window=win.get("title"), action=act, ms=tm)
             overlay.status(f"Adım {run.step}: {act.get('thought', '')[:160]}")
@@ -423,6 +376,10 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
                               or (a == "done" and act.get("element"))):
                 return _show(run, overlay, act, elems, mon)
             if a == "done":
+                if not run.history and not act.get("summary"):  # hiçbir şey yapmadan, gördüğünü yazmadan "bitti"
+                    run.history.append("(\"done\" dedin ama hiçbir adım yapmadın ve ekranda ne gördüğünü yazmadın)")
+                    fails += 1
+                    continue
                 return True, act.get("summary") or "Bitti."
             if a in ("fail", "ask"):
                 return False, act.get("summary") or "Yapamadım."
@@ -437,22 +394,40 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
                         return False, "Hedefi bulamadım, bıraktım."
                     continue
                 target = pt[2]
-            if a == "type" and focus.get("password"):
-                return False, "Şifre alanına yazmam; giriş bilgisini sen gir, sonra tekrar söyle."
-            reason = risk_of(act, target, snap,
-                             run.task + " " + " ".join(h for h in run.history if h.startswith("(Deniz ekledi")))
+            if password_block(act, focus):
+                return False, PASSWORD_MSG
+            if _stuck(run, act, target, etext, win):
+                run.history.append(f"{run.step}. {a} {_brief(act, target)}: aynı eylemi ekran hiç değişmeden tekrarlıyorsun; "
+                                   "YAPILMADI, başka yol dene ya da fail de")
+                fails += 1
+                if fails >= 3:
+                    return False, "Aynı yerde takıldım, bıraktım."
+                continue
+            reason = risk_of(act, target, snap, _said(run))
             if reason:
                 if not _confirm(run, overlay, reason, cfg.confirm_timeout):
-                    if run.stop.is_set():
-                        raise Stopped
                     return False, f"Onay gelmedi, yapmadım: {reason}."
+                # Cevap dakikalar sonra gelebilir: onaylanan şey hâlâ orada mı?
+                moved = _recheck(run, ui, act, target, win, fg0, mon)
+                if moved is None:
+                    run.history.append(f"{run.step}. {a} {_brief(act, target)}: onay beklerken ekran değişti, YAPILMADI")
+                    continue
+                pt, target, focus = moved if pt else (None, target, moved[2])
+                if password_block(act, focus):
+                    return False, PASSWORD_MSG
+            elif a not in _NO_WINDOW and winio.foreground()[0] != fg0:
+                run.history.append(f"{run.step}. {a}: sen düşünürken öndeki pencere değişti, YAPILMADI")
+                continue
             if winio.user_moved():  # Deniz fareyi aldı (Skydive raporu B1): araya girme, sor
                 overlay.status("Fareyi oynattın: devraldın mı?")
                 if not _confirm(run, overlay, "Fareyi oynattın. Devam edeyim mi?", cfg.confirm_timeout):
-                    if run.stop.is_set():
-                        raise Stopped
                     return False, "Fareyi sen aldın, görevi bıraktım."
+                if a not in _NO_WINDOW:  # bu arada ekran değişmiş olabilir: eski planı uygulama, yeniden bak
+                    run.history.append(f"{run.step}. {a}: Deniz fareyi oynattı, ekrana yeniden bak")
+                    continue
             _narrate(run, act)
+            if run.stop.is_set():
+                raise Stopped
             t = time.perf_counter()
             note = _do(act, pt, mon, run)
             tm["act"] = int((time.perf_counter() - t) * 1000)
@@ -462,11 +437,12 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
                 run.trace.append({k: v for k, v in {
                     "action": a, "name": (target or {}).get("name"), "type": (target or {}).get("type"),
                     "text": act.get("text"), "keys": act.get("keys"), "scroll": act.get("scroll"),
-                    "then": act.get("then")}.items() if v not in (None, "", [])})
+                    "then": act.get("then"), "ask": reason, "proc": win.get("process"),
+                    "title": _title_key(win.get("title"))}.items() if v not in (None, "", [])})
             fails = 0 if note.startswith("ok") else fails + 1
             run.history.append(f"{run.step}. {a} {_brief(act, target)} → {note}")
-            if note.startswith("ok") and act.get("then"):
-                _sequence(run, act["then"], snap, fg0, mon, focus)
+            if note.startswith("ok") and act.get("then") and not run.teach and a not in ("open_app", "open_url"):
+                _sequence(run, act["then"], ui, fg0, mon)
             if fails >= 3:
                 return False, f"Üst üste başarısız oldum ({note}), bıraktım."
             # Sabit uyku yerine ekran oturana kadar (A2); step_delay = tavanın ölçeği (0 → beklemez, testler)
@@ -517,38 +493,125 @@ def _show(run: Run, overlay, act: dict, elems: list[dict], mon) -> tuple[bool, s
     return True, f"{text} (ekranda işaretledim)."
 
 
-def _sequence(run: Run, steps: list, snap: dict, fg0: int, mon, focus: dict) -> None:
-    """Modelin "then" listesindeki klavye adımları (C1). Pencere değişirse, adım riskliyse ya da başarısızsa durur;
-    kalan iş sonraki adımda yeniden planlanır (riskli adım orada sorulur)."""
+PASSWORD_MSG = "Şifre alanına yazmam; giriş bilgisini sen gir, sonra tekrar söyle."
+_NO_WINDOW = ("open_app", "open_url", "wait")  # öndeki pencereye bağlı olmayan eylemler
+
+
+def _said(run: Run) -> str:
+    """Deniz'in söyledikleri: görev + görev sırasında ekledikleri (yabancı adres denetimi buna bakar)."""
+    return run.task + " " + " ".join(h for h in run.history if h.startswith("(Deniz ekledi"))
+
+
+def _clean(act) -> dict:
+    """Model şemaya uymazsa (liste, sayı yerine yazı…) çökme: alanları beklenen türe çevirir."""
+    if not isinstance(act, dict):
+        return {"action": "geçersiz", "risk": "none", "thought": ""}
+    out = {k: act[k] for k in ("action", "text", "summary", "thought", "risk", "risk_reason") if act.get(k) is not None}
+    out = {k: v if isinstance(v, str) else str(v) for k, v in out.items()}
+    keys = act.get("keys")
+    if keys:
+        out["keys"] = "+".join(map(str, keys)) if isinstance(keys, list) else str(keys)
+    for k in ("element", "x", "y", "scroll"):
+        try:
+            if act.get(k) is not None:
+                out[k] = int(float(act[k]))
+        except (TypeError, ValueError, OverflowError):
+            pass
+    then = act.get("then")
+    if isinstance(then, dict):
+        then = [then]
+    if isinstance(then, list):
+        out["then"] = [{k: str(v) for k, v in t.items() if k in ("action", "text", "keys") and v is not None}
+                       for t in then if isinstance(t, dict)]
+    return out
+
+
+def _title_key(title) -> str:
+    """Pencere başlığının değişmeyen hali: okunmamış sayısı "(3)" ve kaydedilmedi yıldızı atılır."""
+    return re.sub(r"\s+", " ", re.sub(r"\(\d+\)|[*•●]", "", str(title or ""))).strip()
+
+
+def _stuck(run: Run, act: dict, target: dict | None, etext: str, win: dict) -> bool:
+    """Aynı eylem, ekran (öğeler + başlık) hiç değişmeden üçüncü kez mi isteniyor?"""
+    a = act.get("action")
+    if a in ("wait", "scroll"):
+        return False
+    sig = repr((a, (target or {}).get("name"), act.get("x"), act.get("y"), act.get("text"), act.get("keys"),
+                win.get("title"), hash(etext)))
+    last, n = run.repeat
+    run.repeat = (sig, n + 1 if sig == last else 1)
+    return run.repeat[1] >= 3
+
+
+def _recheck(run: Run, ui, act: dict, target: dict | None, win: dict, fg0: int, mon):
+    """Onaydan sonra: aynı pencere önde mi, hedef öğe hâlâ orada mı? Değilse None (yeniden planlanır).
+    Dönen: ((x, y, öğe) | None, öğe, odak)."""
     from jarvis.agent import winio
 
-    task = run.task + " " + " ".join(h for h in run.history if h.startswith("(Deniz ekledi"))
+    if act.get("action") in _NO_WINDOW:
+        return (0, 0, target), target, {}
+    if winio.foreground()[0] != fg0:  # Deniz cevabı HUD'dan/başka pencereden vermiş olabilir: geri getir
+        winio.bring_to_front(fg0)
+        if winio.foreground()[0] != fg0:
+            return None
+    snap = ui.snapshot()
+    now = snap.get("window") or {}
+    if _title_key(now.get("title")) != _title_key(win.get("title")):
+        return None
+    focus = snap.get("focus") or {}
+    if not target:
+        return _point(act, _elements_text(snap, mon)[1], mon), None, focus
+    same = [e for e in _elements_text(snap, mon)[1]
+            if e.get("name") == target.get("name") and e.get("type") == target.get("type")]
+    if not same:
+        return None
+    r0 = target["rect"]
+    e = min(same, key=lambda e: abs(e["rect"][0] - r0[0]) + abs(e["rect"][1] - r0[1]))
+    r = e["rect"]
+    return ((r[0] + r[2]) // 2, (r[1] + r[3]) // 2, e), e, focus
+
+
+def _sequence(run: Run, steps: list, ui, fg0: int, mon) -> bool:
+    """Modelin "then" listesindeki klavye adımları (C1). Pencere değişirse, adım riskliyse ya da başarısızsa durur;
+    kalan iş sonraki adımda yeniden planlanır (riskli adım orada sorulur). Odak ve başlık HER adımdan önce yeniden
+    okunur: Tab'dan sonra odak şifre alanına, Ctrl+2'den sonra pencere Gmail'e geçmiş olabilir. Tamamlandıysa True."""
+    from jarvis.agent import winio
+
     for i, sub in enumerate(steps[:4], start=2):
         if run.stop.is_set():
             raise Stopped
         sa = sub.get("action")
         if sa not in ("type", "key", "wait"):
-            break
+            return False
         if winio.foreground()[0] != fg0:
             run.history.append(f"{run.step}.{i} dizi durdu: öndeki pencere değişti")
-            break
-        if (sa == "type" and focus.get("password")) or risk_of(sub, None, snap, task):
+            return False
+        now = ui.focus() if sa != "wait" else {}
+        if sa != "wait" and (password_block(sub, now.get("focus")) or risk_of(sub, None, now, _said(run))):
             run.history.append(f"{run.step}.{i} dizi durdu: {sa} adımı onay istiyor, ayrıca planla")
-            break
+            return False
         note = _do(sub, None, mon, run)
         run.history.append(f"{run.step}.{i} {sa} {_brief(sub, None)} → {note}")
         _log(run, event="seq", action=sub, note=note)
         if not note.startswith("ok"):
-            break
+            return False
         time.sleep(0.12)
+    return True
 
 
 # ── Öğrenilmiş makrolar (Skydive raporu C3) ──────────────────────────────────────────────────────────────
 MACRO_KEY = "agent_macros"
 
 
+MACRO_VERSION = 2  # 2: adımla birlikte pencere (süreç + başlık) ve "sorulmuştu" bilgisi de saklanır
+
+
 def _task_key(task: str) -> str:
-    return re.sub(r"[^\w ]", "", task.lower().replace("I", "ı")).strip()
+    """Görevin anahtarı: noktalama farkı önemsiz, ama "1,5" ile "15", "a@b.com" ile "abcom" karışmamalı."""
+    from jarvis.router.intents import tr_lower
+
+    s = re.sub(r"[^\w\s.,:/@#%+\-]", "", tr_lower(task))
+    return re.sub(r"\s+", " ", re.sub(r"(?<!\w)[.,:\-]+|[.,:\-]+(?!\w)", " ", s)).strip()
 
 
 def _macros() -> dict:
@@ -562,7 +625,7 @@ def _macros() -> dict:
 
 def macro_get(task: str) -> list[dict] | None:
     m = _macros().get(_task_key(task))
-    return m["steps"] if m else None
+    return m["steps"] if m and m.get("v") == MACRO_VERSION else None
 
 
 def macro_save(run: Run) -> None:
@@ -572,7 +635,7 @@ def macro_save(run: Run) -> None:
     if not run.trace_ok or not run.trace or len(run.trace) > 12:
         return
     ms = _macros()
-    ms[_task_key(run.task)] = {"steps": run.trace, "at": datetime.now().isoformat(timespec="seconds")}
+    ms[_task_key(run.task)] = {"v": MACRO_VERSION, "steps": run.trace, "at": datetime.now().isoformat(timespec="seconds")}
     if len(ms) > 30:
         for k in sorted(ms, key=lambda k: ms[k]["at"])[: len(ms) - 30]:
             del ms[k]
@@ -587,12 +650,15 @@ def macro_forget(task: str) -> None:
         kv_set(MACRO_KEY, json.dumps(ms, ensure_ascii=False))
 
 
-def _replay(run: Run, overlay, ui, steps: list[dict], cfg) -> bool:
-    """Makroyu modelsiz oynatır. Öğe bulunamazsa/adım riskliyse/başarısızsa durur (False) ve model kaldığı
-    yerden devam eder; yapılanlar geçmişte kalır. Risk kapısı ve devretme denetimi aynen geçerli."""
+def _replay(run: Run, overlay, ui, steps: list[dict], cfg) -> tuple[bool, str] | None:
+    """Makroyu modelsiz oynatır. Pencere/öğe öğrenilenle aynı değilse ya da adım başarısızsa None döner ve model
+    kaldığı yerden devam eder; yapılanlar geçmişte kalır. Öğrenirken sorulmuş adım yine sorulur."""
     from jarvis.agent import winio
 
-    task = run.task
+    def miss(i: int, why: str) -> None:
+        run.history.append(f"(makro {i}. adımda durdu: {why}; modele döndüm)")
+        _log(run, event="macro_miss", step=i, why=why)
+
     for i, st in enumerate(steps, start=1):
         if run.stop.is_set():
             raise Stopped
@@ -605,30 +671,43 @@ def _replay(run: Run, overlay, ui, steps: list[dict], cfg) -> bool:
         act = {k: v for k, v in st.items() if k in ("action", "text", "keys", "scroll")}
         act["risk"] = "none"
         pt, target = None, None
+        win, focus = snap.get("window") or {}, snap.get("focus") or {}
+        if act["action"] not in _NO_WINDOW:
+            # Aynı sözler başka pencere öndeyken söylenmiş olabilir ("içeriği temizle" → açık tez belgesi)
+            if (win.get("process") or "") != st.get("proc", "") or \
+                    (not st.get("name") and _title_key(win.get("title")) != st.get("title", "")):
+                return miss(i, "önde başka bir pencere var")
         if st.get("name"):
-            idx = next((n for n, e in enumerate(elems, 1)
-                        if e.get("name") == st["name"] and e.get("type") == st.get("type")), None)
-            if idx is None:
-                run.history.append(f"(makro {i}. adımda saptı: \"{st['name']}\" ekranda yok; modele döndüm)")
-                _log(run, event="macro_miss", step=i, name=st["name"])
-                return False
-            act["element"] = idx
+            found = [n for n, e in enumerate(elems, 1)
+                     if e.get("name") == st["name"] and e.get("type") == st.get("type")]
+            if len(found) != 1:
+                return miss(i, f"\"{st['name']}\" ekranda " + ("yok" if not found else "birden çok"))
+            act["element"] = found[0]
             pt = _point(act, elems, mon)
             target = pt[2] if pt else None
-        if risk_of(act, target, snap, task) or winio.user_moved():
-            run.history.append(f"(makro {i}. adımda durdu: onay gerekiyor; modele döndüm)")
-            return False
+        if password_block(act, focus):
+            return False, PASSWORD_MSG
+        if winio.user_moved():
+            return miss(i, "Deniz fareyi oynattı")
+        reason = st.get("ask") or risk_of(act, target, snap, run.task)
+        if reason:
+            if not _confirm(run, overlay, reason, cfg.confirm_timeout):
+                return False, f"Onay gelmedi, yapmadım: {reason}."
+            moved = _recheck(run, ui, act, target, win, fg0, mon)
+            if moved is None:
+                return miss(i, "onay beklerken ekran değişti")
+            pt = moved[0] if pt else None
         note = _do(act, pt, mon, run)
         run.history.append(f"{i}. {act['action']} {_brief(act, target)} → {note} (makro)")
         _log(run, event="macro_step", step=i, action=act, note=note)
         if not note.startswith("ok"):
-            return False
+            return miss(i, note)
         run.trace.append(st)
-        if st.get("then"):
-            _sequence(run, st["then"], snap, fg0, mon, snap.get("focus") or {})
+        if st.get("then") and not _sequence(run, st["then"], ui, fg0, mon):
+            return miss(i, "ardındaki klavye adımları tamamlanmadı")
         if cfg.step_delay > 0:
             winio.settle(mon, cap=cfg.step_delay * 3, stop=run.stop.is_set)
-    return True
+    return True, "Bunu daha önce yapmıştım, aynı adımlarla yaptım."
 
 
 def _notes(run: Run) -> str:
@@ -658,6 +737,8 @@ def _do(act: dict, pt, mon, run: Run) -> str:
     from jarvis.modules import pc
 
     a = act.get("action")
+    if run.stop.is_set():
+        raise Stopped
     try:
         if a in ("click", "double_click", "right_click"):
             winio.click(pt[0], pt[1], "right" if a == "right_click" else "left", 2 if a == "double_click" else 1)
@@ -673,7 +754,9 @@ def _do(act: dict, pt, mon, run: Run) -> str:
             return f"ok: {name} açıldı" if name else "bulunamadı (başka ad dene ya da open_url)"
         elif a == "open_url":
             url = (act.get("text") or "").strip()
-            if url and not url.startswith(("http://", "https://")):
+            if not _host(url):
+                return "bu adres biçimi açılmaz (tam https adresi ver)"
+            if not url.lower().startswith(("http://", "https://")):
                 url = "https://" + url
             if not pc.open_url(url):
                 return "açılamadı"

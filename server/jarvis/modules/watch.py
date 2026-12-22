@@ -15,6 +15,7 @@ from jarvis.testguard import real_effect
 import ctypes
 import io
 import logging
+import re
 import threading
 import time
 import wave
@@ -51,8 +52,8 @@ def names() -> list[str]:
 def _match(sender: str) -> str | None:
     from jarvis.router.intents import tr_lower
 
-    s = tr_lower(sender)
-    return next((n for n in names() if tr_lower(n) in s), None)
+    s = tr_lower(sender)  # tam sözcük: "Nurgüzin" ya da "Güzinler Apt." eşleşmesin
+    return next((n for n in names() if re.search(rf"(?<!\w){re.escape(tr_lower(n))}(?!\w)", s)), None)
 
 
 class _WtsInfoEx1(ctypes.Structure):

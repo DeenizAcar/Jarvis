@@ -3,6 +3,8 @@ package com.deniz.jarvis.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,19 +19,27 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -53,6 +63,22 @@ fun JarvisRoot(vm: MainViewModel) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(vm.requestedTab) {
         vm.requestedTab?.let { pager.animateScrollToPage(tabToPage(it)); vm.requestedTab = null }
+    }
+    // Geri tuşu: önce Jarvis ekranına dön, oradaysan çıkış onayı sor
+    var askExit by rememberSaveable { mutableStateOf(false) }
+    val activity = LocalActivity.current
+    BackHandler {
+        if (pager.currentPage != PAGE_HUD && vm.paired) scope.launch { pager.animateScrollToPage(PAGE_HUD) } else askExit = true
+    }
+    if (askExit) {
+        val unsaved = vm.unsaved
+        AlertDialog(
+            onDismissRequest = { askExit = false },
+            title = { Text(if (unsaved != null) "Kaydetmeden çıkılsın mı?" else "Programdan çıkmak istiyor musunuz?") },
+            text = unsaved?.let { { Text("$it Programdan çıkmak istiyor musunuz?") } },
+            confirmButton = { TextButton(onClick = { askExit = false; activity?.finish() }) { Text("Çık") } },
+            dismissButton = { TextButton(onClick = { askExit = false }) { Text("Vazgeç") } },
+        )
     }
     Column(
         Modifier
@@ -169,8 +195,14 @@ private fun ConnectionDot(online: Boolean?, modifier: Modifier = Modifier) {
         false -> Color(0xFFC62828)
         null -> Color.Gray
     }
+    val label = when (online) {
+        true -> "PC bağlı"
+        false -> "PC bağlı değil"
+        null -> "PC bağlantısına bakılıyor"
+    }
     Box(
         modifier
+            .semantics { contentDescription = label }
             .size(10.dp)
             .clip(CircleShape)
             .background(color)

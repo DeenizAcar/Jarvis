@@ -2,6 +2,7 @@ package com.deniz.jarvis.ui
 
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,9 +29,10 @@ import org.json.JSONObject
 fun HudScreen(vm: MainViewModel) {
     var web by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }
+    var generation by remember { mutableStateOf(0) } // WebView süreci ölürse yeniden kurulur
 
     Box(Modifier.fillMaxSize()) {
-        AndroidView(
+        key(generation) { AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { context ->
                 WebView(context).apply {
@@ -39,12 +42,21 @@ fun HudScreen(vm: MainViewModel) {
                     settings.allowContentAccess = false
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) { ready = true }
+
+                        // Android bellek için WebView sürecini öldürünce uygulama da çökmesin
+                        override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                            ready = false
+                            if (web === view) web = null
+                            view?.destroy()
+                            generation++
+                            return true
+                        }
                     }
                     loadUrl("file:///android_asset/index.html")
                     web = this
                 }
             },
-        )
+        ) }
         // WebView dokunuşları yutmasın: üstte saydam bas-konuş katmanı.
         Box(Modifier.fillMaxSize().pushToTalk(vm, enabled = vm.paired && !vm.sending))
     }

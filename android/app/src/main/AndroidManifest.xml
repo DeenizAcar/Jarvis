@@ -5,6 +5,8 @@
     <!-- PC'yi uyandır (Wake-on-LAN): paketi Wi-Fi ağına bağlamak için ağ listesi okunur -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- SyncJob telefon yeniden başlayınca da sürsün -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Bas-konuş: ses sadece butona basılıyken kaydedilir ve PC'ye (Tailscale) gider -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Takvim (Aşama 4): tüm takvimler okunur, sadece PC'ye (Tailscale) gider. Yazma izni yok. -->
@@ -54,6 +56,17 @@
         <receiver
             android:name=".update.UpdateReceiver"
             android:exported="false" />
+
+        <!-- Bildirim düğmeleri (ajan onayı, paylaşım iptali): dışa kapalı -->
+        <receiver
+            android:name=".push.NotificationActionReceiver"
+            android:exported="false" />
+
+        <!-- 4 saatte bir: bildirim kaydı ve takvim PC'de güncel mi -->
+        <service
+            android:name=".push.SyncJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"

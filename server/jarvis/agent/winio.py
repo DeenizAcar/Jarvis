@@ -280,16 +280,32 @@ VK = {
 _EXTENDED = {0x2E, 0x2D, 0x24, 0x23, 0x21, 0x22, 0x25, 0x26, 0x27, 0x28, 0x5B}
 
 
+_ALIAS = {"control": "ctrl", "ctl": "ctrl", "strg": "ctrl", "windows": "win", "super": "win", "cmd": "win", "meta": "win",
+          "option": "alt", "return": "enter", "giriş": "enter", "escape": "esc", "del": "delete", "sil": "delete",
+          "ins": "insert", "pgup": "pageup", "pgdn": "pagedown", "boşluk": "space"}
+_MODS = ("ctrl", "alt", "shift", "win")
+
+
+def canon(combo) -> str:
+    """Tuş birleşiminin tek yazımı: takma adlar çözülür, değiştiriciler sabit sırada başa alınır.
+    "Return+Control" → "ctrl+enter", "f4 + alt" → "alt+f4". Risk kapısı ve gönderim aynı biçimi kullanır."""
+    if isinstance(combo, (list, tuple)):
+        combo = "+".join(str(c) for c in combo)
+    parts = [_ALIAS.get(p, p) for p in str(combo or "").lower().replace(" ", "").split("+") if p]
+    mods = [m for m in _MODS if m in parts]
+    return "+".join(mods + [p for p in parts if p not in _MODS])
+
+
 def parse_keys(combo: str) -> list[int]:
     """ "ctrl+l" → [VK_CONTROL, 'L']. Bilinmeyen tuş → ValueError."""
     out = []
-    for part in combo.lower().replace(" ", "").split("+"):
+    for part in canon(combo).split("+"):
         if part in VK:
             out.append(VK[part])
         elif len(part) == 1 and part.isascii() and part.isalnum():
             out.append(ord(part.upper()))
         else:
-            raise ValueError(f"Bilinmeyen tuş: {part}")
+            raise ValueError(f"Bilinmeyen tuş: {part or '(boş)'}")
     return out
 
 

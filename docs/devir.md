@@ -25,6 +25,20 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **BÜYÜK DENETİM (22-23 Ara, Deniz: "subagentlarla zorla test et, optimize et, eksikleri bul, yenilikler, aşırı detaylı raporlar"):**
+  5 subagent bitti (ajan güvenliği, sunucu, istemciler, yönlendirici, performans + araştırma). Bulguların çoğu DÜZELTİLDİ, testler geçiyor:
+  - Bildirim: `notify/outbox.py` giden kutusu (telefona ulaşamayan kaybolmaz), `notify/toast.py`; 18-22 Ara'da telefonun FCM kaydı düştüğü
+    için 25 okul bildirimi kaybolmuştu. **Deniz yapacak:** telefonda Tailscale aç → Jarvis'i aç → "Bildirim kaydını yenile" → APK 0.5.5.
+  - Hız: servis Görev Zamanlayıcı yüzünden DÜŞÜK öncelikle çalışıyordu → `prio.py`. Whisper internete çıkmadan açılır, en çok 2 deneme.
+    127.0.0.1 Tailscale'i beklemez. HUD: cümle bitince önden gönderim (380 ms), çizim shadowBlur'suz. Uygulama listesi/WoL arka planda.
+  - Yönlendirici: 678 cümlede doğru 506 → 650; çift "evet", "iptal" sonrası kapanma, 800 boşlukta donma, "bilgisayarda bir sorun var"ın
+    fareyi alması düzeldi. Birleşik komut önce denetlenir (`_planned`), sonra çalışır.
+  - Ajan: `agent/risk.py`. Konuşma metni `voice/speech_text.py`. Kalıcı hatırlatma (KV `timers`). Bozuk config/DB koruması.
+  - Yeni testler: test_speech, test_outbox, test_hud (node), genişleyen test_agent.
+  **KALAN:** test_router'a sıra/güvenlik vakaları; tüm testleri son kez çalıştır; servisi yeniden başlat (`jarvis-servis.ps1 durdur` +
+  `baslat`, Terminal paneli) ve canlı ölç (scratchpad perf/bench_live.py, bench_hud.py); raporları yaz (docs/denetim-2026-12/…), txt kopyası
+  İndirilenler'e; CLAUDE.md notları + test-listesi.md; commit + push. Ses/ışık denenmedi (gece).
+
 - **ÇALIŞMA KURALI (16 Ara ~20:35, Deniz):** "Ben demeden devam et; o 2 txt'deki (docs/test-raporu.md + docs/skydive-raporu.md)
   yapılacaklar bitene kadar sırayla devam et. 5 saatlik limit %95'e gelirse dur." → Her adımdan önce
   `mcp__ccd_session_mgmt__get_usage` ile 5 saatlik limite bak; %95 ise dur, durumu buraya yaz, commit + push.

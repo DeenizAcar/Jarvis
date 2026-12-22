@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
+import threading
 from datetime import timedelta
 
 from fastapi import Header, HTTPException, Request, status
@@ -18,6 +19,8 @@ from jarvis.storage.db import Device, PairingCode, now, select, session
 
 CODE_TTL = timedelta(minutes=5)
 MAX_ATTEMPTS = 5
+_pair_lock = threading.Lock()  # paralel istekler 5 deneme sınırını aşamasın, aynı kod iki kez kullanılamasın
+_SEEN_EVERY = timedelta(seconds=60)
 
 
 def _hash(value: str) -> str:
@@ -38,6 +41,11 @@ def new_pairing_code() -> str:
 
 def pair(code: str, device_name: str) -> str | None:
     """Kod doğruysa yeni cihaz kaydeder ve token döndürür; değilse None."""
+    with _pair_lock:
+        return _pair(code, device_name)
+
+
+def _pair(code: str, device_name: str) -> str | None:
     code = code.strip()
     with session() as s:
         pc = s.exec(
@@ -87,8 +95,10 @@ def require_device(request: Request, authorization: str | None = Header(default=
         device = s.exec(select(Device).where(Device.token_hash == token_hash)).first()
         if device is None:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Geçersiz token")
-        device.last_seen = now()
-        s.add(device)
-        s.commit()
-        s.refresh(device)
+        seen = device.last_seen
+        if seen is None or now() - seen.replace(tzinfo=now().tzinfo) > _SEEN_EVERY:
+            device.last_seen = now()  # her istekte değil, dakikada bir yazılır
+            s.add(device)
+            s.commit()
+            s.refresh(device)
         return device

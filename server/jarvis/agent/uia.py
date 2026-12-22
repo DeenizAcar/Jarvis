@@ -28,7 +28,11 @@ class Uia:
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), encoding="utf-8", errors="replace")
 
-    def snapshot(self, budget_ms: int = 2500, timeout: float = 8.0) -> dict:
+    def focus(self, timeout: float = 3.0) -> dict:
+        """Sadece öndeki pencere + odaktaki öğe (öğe listesi yok, hızlı): klavye dizisinin adımları arasında."""
+        return self.snapshot(timeout=timeout, cmd="focus")
+
+    def snapshot(self, budget_ms: int = 2500, timeout: float = 8.0, cmd: str = "snap") -> dict:
         with self.lock:
             if self.proc is None or self.proc.poll() is not None:
                 self._start()
@@ -39,7 +43,7 @@ class Uia:
                 result.append(self.proc.stdout.readline())  # type: ignore[union-attr]
 
             try:
-                self.proc.stdin.write(f"snap {budget_ms}\n")
+                self.proc.stdin.write(f"{cmd} {budget_ms}\n")
                 self.proc.stdin.flush()
             except OSError:
                 self.close()

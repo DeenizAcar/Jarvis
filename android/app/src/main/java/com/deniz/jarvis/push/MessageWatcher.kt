@@ -42,10 +42,23 @@ class MessageWatcher : NotificationListenerService() {
                 .onFailure { Log.w(TAG, "PC'ye ulaşılamadı: ${it.message}") }
                 .getOrNull()
             when {
-                spokenOnPc == null -> say(sender.substringBefore(":").substringBefore("(").trim() + " yazdı.")
+                // PC'nin tekrar susturması (cooldown) burada yok: art arda mesajlarda telefon durmadan konuşuyordu
+                spokenOnPc == null -> if (firstInAWhile(sender)) {
+                    say(sender.substringBefore(":").substringBefore("(").trim() + " yazdı.")
+                }
                 spokenOnPc.alert && spokenOnPc.spokenOn == "phone" -> say(spokenOnPc.text ?: "$sender yazdı.")
             }
         }
+    }
+
+    private val lastSaid = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private fun firstInAWhile(sender: String): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val last = lastSaid[sender]
+        if (last != null && now - last < LOCAL_COOLDOWN_MS) return false
+        lastSaid[sender] = now
+        return true
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -83,6 +96,7 @@ class MessageWatcher : NotificationListenerService() {
 
     companion object {
         private const val TAG = "MessageWatcher"
+        private const val LOCAL_COOLDOWN_MS = 5L * 60 * 1000
         private val TR = Locale.forLanguageTag("tr-TR")
         private val WHATSAPP = setOf("com.whatsapp", "com.whatsapp.w4b")
     }

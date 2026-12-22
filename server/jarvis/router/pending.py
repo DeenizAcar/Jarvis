@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 
-from jarvis.storage.db import kv_get, kv_set
+from jarvis.storage.db import kv_get, kv_set, kv_take
 
 KEY = "pending_question"
 TTL = timedelta(seconds=60)
@@ -23,24 +23,23 @@ def ask(kind: str, ttl: timedelta = TTL, **data) -> None:
     kv_set(KEY, json.dumps({"kind": kind, "data": data, "expires": (datetime.now() + ttl).isoformat()}))
 
 
+def _valid(raw: str | None) -> dict | None:
+    try:
+        p = json.loads(raw) if raw else None
+        return p if p and datetime.fromisoformat(p["expires"]) > datetime.now() else None
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def peek() -> dict | None:
     """Süresi dolmamış bekleyen soru ({"kind", "data"}) ya da None."""
-    raw = kv_get(KEY)
-    if not raw:
-        return None
-    p = json.loads(raw)
-    if datetime.fromisoformat(p["expires"]) <= datetime.now():
-        kv_set(KEY, None)
-        return None
-    return p
+    return _valid(kv_get(KEY))
 
 
 def take() -> dict | None:
-    """Bekleyen soruyu alır ve temizler."""
-    p = peek()
-    if p:
-        kv_set(KEY, None)
-    return p
+    """Bekleyen soruyu alır ve temizler. Aynı anda gelen iki "evet"ten yalnız biri alır (23 Ara: güç eylemi
+    200 denemenin 198'inde iki kez çalışıyordu)."""
+    return _valid(kv_take(KEY))
 
 
 def clear() -> None:

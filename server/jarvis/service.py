@@ -219,6 +219,10 @@ def main() -> int:
         return 0
 
     log.info("=== Jarvis servisi başladı (gözetmen pid %s) ===", os.getpid())
+    from jarvis.prio import normal_priority
+
+    if not normal_priority():  # sunucu ve claude bunu miras alır
+        log.warning("Süreç önceliği normale alınamadı; PC yoğunken Jarvis yavaş kalabilir.")
     job = _enter_kill_on_close_job()  # noqa: F841 — tanıtıcı süreç boyunca açık kalmalı
     if job is None:
         log.warning("Job nesnesi kurulamadı: gözetmen zorla öldürülürse sunucu yetim kalabilir.")

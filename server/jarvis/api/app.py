@@ -19,12 +19,12 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from jarvis import __version__
 from jarvis.auth import LOCAL_TOKEN, is_loopback, pair, require_device
-from jarvis.brain.claude_bridge import ClaudeBridge
+from jarvis.brain.claude_bridge import BrainReply, ClaudeBridge
 from jarvis.config import SERVER_DIR, load_config
 from jarvis.router.intents import route
 from jarvis.storage.db import Device, Message, kv_get, kv_set, select, session
@@ -35,12 +35,17 @@ _timing = logging.getLogger("jarvis.timing")
 async def lifespan(_app: FastAPI):
     scheduler = None
     if not os.environ.get("JARVIS_NO_SCHEDULER"):
+        from jarvis.modules import commands
         from jarvis.scheduler.jobs import start_scheduler
         scheduler = start_scheduler()
+        threading.Thread(target=commands.restore_timers, daemon=True, name="timers-restore").start()
         # Whisper modelini arka planda yükle: ilk sesli komut model yüklenmesini beklemesin.
         from jarvis.voice import stt
         threading.Thread(target=stt.warmup, daemon=True, name="whisper-warmup").start()
         threading.Thread(target=_brain_prewarm, daemon=True, name="claude-prewarm").start()
+        from jarvis.agent import apps
+        threading.Thread(target=apps.start_apps, daemon=True, name="apps-warmup").start()
+        _wol()
     yield
     if scheduler:
         scheduler.shutdown(wait=False)
@@ -96,6 +101,39 @@ def _brain_session_used(sid: str, prev: str | None) -> None:
 
 app = FastAPI(title="Jarvis", version=__version__, docs_url=None, redoc_url=None, openapi_url=None,
               lifespan=lifespan)
+
+
+
+class _BodyLimit:
+    """Gövde sınırı, kimlik denetiminden ÖNCE: FastAPI gövdeyi token'a bakmadan belleğe alıyor; sınırsız bir istek
+    belleği doldurabilirdi. Ses 10 MB, diğer her şey 2 MB (takvim senkronu ~300 KB)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD"):
+            return await self.app(scope, receive, send)
+        limit = MAX_AUDIO_BYTES if scope["path"].startswith(("/api/voice", "/api/stt")) else MAX_JSON_BYTES
+        declared = dict(scope["headers"]).get(b"content-length", b"0")
+        if declared.isdigit() and int(declared) > limit:
+            return await JSONResponse({"detail": "İstek çok büyük."}, 413)(scope, receive, send)
+        seen = 0
+
+        async def limited():
+            nonlocal seen
+            msg = await receive()
+            seen += len(msg.get("body") or b"")
+            if seen > limit:  # content-length yalan söylediyse ya da parça parça geliyorsa
+                raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "İstek çok büyük.")
+            return msg
+
+        await self.app(scope, limited, send)
+
+
+MAX_AUDIO_BYTES = 10 * 1024 * 1024  # ~10 dk AAC; bas-konuş için fazlasıyla yeter
+MAX_JSON_BYTES = 2 * 1024 * 1024
+app.add_middleware(_BodyLimit)
 
 _bridge: ClaudeBridge | None = None
 _brain_lock = asyncio.Lock()  # aynı anda tek claude -p süreci
@@ -196,16 +234,32 @@ def api_pair(body: PairIn) -> PairOut:
 
 
 # ── Kimlik doğrulamalı uç noktalar ──────────────────────────────────────────
-_wol_cache: dict | None = None
+_wol_cache: dict = {"at": -1e9, "info": None, "busy": False}
+WOL_TTL = 3600
 
 
 def _wol() -> dict | None:
-    """Ethernet MAC + yayın adresi (telefon saklar, PC uyurken sihirli paketi kendisi yollar)."""
-    global _wol_cache
-    if _wol_cache is None:
-        from jarvis.modules import pc
-        _wol_cache = pc.wol_info()
-    return _wol_cache
+    """Ethernet MAC + yayın adresi (telefon saklar, PC uyurken sihirli paketi kendisi yollar).
+    PowerShell'le okunuyor (yoğun PC'de 8-11 sn): istek bunu beklemez, arka planda tazelenir."""
+    if time.monotonic() - _wol_cache["at"] > WOL_TTL and not _wol_cache["busy"]:
+        _wol_cache["busy"] = True
+        threading.Thread(target=_wol_refresh, daemon=True, name="wol-info").start()
+    return _wol_cache["info"]
+
+
+def _wol_refresh() -> None:
+    from jarvis.modules import pc
+
+    try:
+        info = pc.wol_info()
+        _wol_cache["info"] = info or _wol_cache["info"]
+        # Bulunamadıysa (kablo takılı değil) 5 dakika sonra yeniden bak
+        _wol_cache["at"] = time.monotonic() - (0 if info else WOL_TTL - 300)
+    except Exception:  # noqa: BLE001
+        logging.getLogger("jarvis").exception("WoL bilgisi okunamadı")
+        _wol_cache["at"] = time.monotonic() - WOL_TTL + 300
+    finally:
+        _wol_cache["busy"] = False
 
 
 @app.get("/api/status")
@@ -218,6 +272,8 @@ def api_status(device: Device = Depends(require_device)) -> dict:
         "claude_session": kv_get(BRAIN_SESSION_KEY) is not None,
         "wol": _wol(),
         "watch": _watch_names(),
+        # False: PC'de bu telefonun bildirim kaydı yok (düşmüş) → uygulama yeniden kaydolur (APK 0.5.5+)
+        "push": bool(device.fcm_token) if device.id is not None else None,
     }
 
 
@@ -257,7 +313,7 @@ def api_publish_cancel(body: PublishCancelIn, device: Device = Depends(require_d
 
 
 class AgentConfirmIn(BaseModel):
-    confirm_id: str | None = Field(default=None, max_length=40)
+    confirm_id: str = Field(min_length=1, max_length=40)  # zorunlu: eski bildirim yeni soruyu onaylamasın
     answer: bool
 
 
@@ -304,21 +360,33 @@ async def _answer(text: str, device: Device) -> ChatOut:
     async with _brain_lock:
         sid = _brain_session()
         t1 = time.perf_counter()
-        reply = await bridge().ask(text, sid)
+        try:
+            reply = await bridge().ask(text, sid)
+        except Exception as e:  # noqa: BLE001 - claude.exe yok/bozuk: 500 yerine anlaşılır cevap
+            logging.getLogger("jarvis.chat").exception("Claude köprüsü hatası")
+            reply = BrainReply(ok=False, speak="Claude'a şu an ulaşamıyorum. Basit komutlar çalışıyor.",
+                               display=f"Claude'a ulaşılamadı ({type(e).__name__}). Basit komutlar çalışıyor.",
+                               error="bridge")
         _timing.info("Claude: %d ms (%s)", (time.perf_counter() - t1) * 1000, "ok" if reply.ok else reply.error)
         if reply.ok and reply.session_id:
             _brain_session_used(reply.session_id, sid)
     log = logging.getLogger("jarvis.chat")
     if reply.ok and reply.run:
         # Claude isteği Jarvis'in kendi komutuna çevirdi: yönlendirici yapar (log'dan yeni kalıp adayı çıkar)
-        r2 = await asyncio.to_thread(route, reply.run, phone)
+        # from_model: güç ve ekran görevi Deniz'in ağzından çıkmadı → PC'de önce sorulur
+        r2 = await asyncio.to_thread(route, reply.run, phone, True)
         log.info("Claude → komut %r: %s", reply.run, r2.intent if r2 else "eşleşmedi")
         if r2 is not None and r2.action is None:
             msg = _save(Message(device_id=device.id, role="jarvis", text=r2.display, speak=r2.speak,
                                 source="claude", intent=r2.intent))
             return ChatOut(id=msg.id, ok=True, speak=r2.speak, display=r2.display, source="claude",
                            intent=r2.intent, created_at=msg.created_at)
-    if reply.ok and reply.computer_task and not reply.run:
+        if not reply.computer_task and r2 is None:
+            # Eskiden "Tamam" deyip hiçbir şey yapmıyordu
+            said = f"Bunu yapacak bir komutum yok: {reply.run}."
+            msg = _save(Message(device_id=device.id, role="jarvis", text=said, speak=said, source="claude"))
+            return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", created_at=msg.created_at)
+    if reply.ok and reply.computer_task:
         from jarvis.agent import core as agent
 
         log.info("Claude → bilgisayar görevi: %s", reply.computer_task)
@@ -342,9 +410,6 @@ async def _answer(text: str, device: Device) -> ChatOut:
 
 
 # ── Ses (Aşama 3) ────────────────────────────────────────────────────────────
-MAX_AUDIO_BYTES = 10 * 1024 * 1024  # ~10 dk AAC; bas-konuş için fazlasıyla yeter
-
-
 async def _hear(request: Request, device: Device, vad: bool = True):
     """İstek gövdesindeki sesi yazıya çevirir (stt.Transcript)."""
     from jarvis.voice import stt
@@ -510,11 +575,20 @@ def api_messages(limit: int = 50, device: Device = Depends(require_device)) -> l
 
 @app.post("/api/devices/fcm")
 def api_fcm(body: FcmIn, device: Device = Depends(require_device)) -> dict:
+    if device.id is None:  # PC'deki HUD'un yerel anahtarı: kaydedilecek bir telefon yok
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Bildirim kaydı sadece telefondan yapılır.")
     with session() as s:
         row = s.get(Device, device.id)
+        changed = row.fcm_token != body.fcm_token
         row.fcm_token = body.fcm_token
         s.add(row)
         s.commit()
+    if changed:
+        logging.getLogger("jarvis.fcm").info("Telefon bildirim kaydını yeniledi (%s)", device.name)
+    from jarvis.notify import outbox
+
+    if outbox.pending():  # ulaşamadığım bildirimler şimdi gitsin
+        threading.Thread(target=outbox.flush, daemon=True, name="outbox-flush").start()
     return {"status": "ok"}
 
 

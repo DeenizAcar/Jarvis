@@ -5,6 +5,8 @@ Kanallar Android uygulamasındakilerle aynı olmalı: okul / takvim / sosyal / s
 
 from __future__ import annotations
 
+import logging
+import threading
 from dataclasses import dataclass
 
 from jarvis.config import load_config
@@ -12,7 +14,9 @@ from jarvis.storage.db import Device, select, session
 
 CHANNELS = ("okul", "takvim", "sosyal", "sistem")
 
+log = logging.getLogger("jarvis.fcm")
 _app = None
+_app_lock = threading.Lock()
 
 
 class NotifyError(RuntimeError):
@@ -21,15 +25,17 @@ class NotifyError(RuntimeError):
 
 def _firebase():
     global _app
-    if _app is None:
-        import firebase_admin
-        from firebase_admin import credentials
+    with _app_lock:  # iki iş parçacığı aynı anda başlatırsa ikincisi "zaten var" hatası alıyordu
+        if _app is None:
+            import firebase_admin
+            from firebase_admin import credentials
 
-        path = load_config().notify.service_account_path()
-        if not path.is_file():
-            raise NotifyError(f"Firebase hizmet hesabı dosyası yok: {path}")
-        _app = firebase_admin.initialize_app(credentials.Certificate(str(path)), name="jarvis")
-    return _app
+            path = load_config().notify.service_account_path()
+            if not path.is_file():
+                raise NotifyError(f"Firebase hizmet hesabı dosyası yok: {path}")
+            _app = firebase_admin.initialize_app(credentials.Certificate(str(path)), name="jarvis",
+                                                 options={"httpTimeout": 15})
+        return _app
 
 
 @dataclass
@@ -92,8 +98,13 @@ def _deliver(devices, messages, app) -> SendResult:
         for device, r in zip(devices, resp.responses):
             if not r.success and isinstance(r.exception, messaging.UnregisteredError):
                 row = s.get(Device, device.id)
-                row.fcm_token = None
-                s.add(row)
-                removed += 1
+                if row and row.fcm_token == device.fcm_token:  # bu sırada yenilendiyse yenisini silme
+                    row.fcm_token = None
+                    s.add(row)
+                    removed += 1
+                    log.warning("Telefonun bildirim kaydı geçersiz olmuş (%s), silindi. Telefon Jarvis'i açınca "
+                                "yeniden kaydolur; o zamana kadar bildirimler sırada bekler.", device.name)
+            elif not r.success:
+                log.warning("Bildirim %s cihazına gitmedi: %s", device.name, type(r.exception).__name__)
         s.commit()
     return SendResult(resp.success_count, resp.failure_count, removed)

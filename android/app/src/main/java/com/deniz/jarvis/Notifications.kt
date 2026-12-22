@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.deniz.jarvis.push.NotificationActionReceiver
 
 /** Bildirim kanalları (brief §7). PC tarafındaki jarvis/notify/fcm.py CHANNELS ile aynı olmalı. */
 object Notifications {
@@ -67,12 +68,11 @@ object Notifications {
             .setContentIntent(open)
             .setAutoCancel(true)
         if (action == "publish_cancel") {
-            val cancel = Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra("action", "publish_cancel")
-                .putExtra("publish_id", extras["publish_id"])
-                .putExtra("notif_id", notifId)
-            val pi = PendingIntent.getActivity(
+            val cancel = Intent(context, NotificationActionReceiver::class.java)
+                .setAction(NotificationActionReceiver.PUBLISH_CANCEL)
+                .putExtra(NotificationActionReceiver.EXTRA_ID, extras["publish_id"])
+                .putExtra(NotificationActionReceiver.EXTRA_NOTIF, notifId)
+            val pi = PendingIntent.getBroadcast(
                 context, notifId + 1, cancel,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
@@ -80,19 +80,19 @@ object Notifications {
         }
         if (action == "agent_confirm") {
             for ((label, yes) in listOf("Evet, yap" to true, "Hayır" to false)) {
-                val answer = Intent(context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    .putExtra("action", "agent_confirm")
-                    .putExtra("confirm_id", extras["confirm_id"])
-                    .putExtra("answer", yes)
-                    .putExtra("notif_id", notifId)
-                val pi = PendingIntent.getActivity(
+                val answer = Intent(context, NotificationActionReceiver::class.java)
+                    .setAction(NotificationActionReceiver.AGENT_CONFIRM)
+                    .putExtra(NotificationActionReceiver.EXTRA_ID, extras["confirm_id"])
+                    .putExtra(NotificationActionReceiver.EXTRA_YES, yes)
+                    .putExtra(NotificationActionReceiver.EXTRA_NOTIF, notifId)
+                val pi = PendingIntent.getBroadcast(
                     context, notifId + if (yes) 2 else 3, answer,
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
                 builder.addAction(0, label, pi)
             }
             builder.setPriority(NotificationCompat.PRIORITY_HIGH)
+            builder.setTimeoutAfter(120_000) // PC'de soru 120 sn sonra düşüyor: eski onay bildirimi ortada kalmasın
         }
         NotificationManagerCompat.from(context).notify(notifId, builder.build())
     }

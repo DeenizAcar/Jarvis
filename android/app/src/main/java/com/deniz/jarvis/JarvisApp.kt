@@ -3,6 +3,7 @@ package com.deniz.jarvis
 import android.app.Application
 import com.deniz.jarvis.data.JarvisApi
 import com.deniz.jarvis.data.Settings
+import com.deniz.jarvis.push.SyncJob
 
 class JarvisApp : Application() {
     lateinit var settings: Settings
@@ -15,5 +16,6 @@ class JarvisApp : Application() {
         Notifications.createChannels(this)
         settings = Settings(this)
         api = JarvisApi(settings)
+        runCatching { SyncJob.schedule(this) }
     }
 }

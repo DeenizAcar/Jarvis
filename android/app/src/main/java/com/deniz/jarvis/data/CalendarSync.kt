@@ -40,7 +40,7 @@ object CalendarSync {
     fun hasPermission(context: Context) =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    fun read(context: Context, now: Long = System.currentTimeMillis()): CalendarSyncRequest {
+    fun read(context: Context, now: Long = System.currentTimeMillis()): CalendarSyncRequest? {
         val start = now - DAY
         val end = now + 15 * DAY
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
@@ -58,7 +58,10 @@ object CalendarSync {
             CalendarContract.Instances.SELF_ATTENDEE_STATUS,
         )
         val events = mutableListOf<CalendarEventDto>()
-        context.contentResolver.query(uri, cols, null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
+        val cursor = runCatching {
+            context.contentResolver.query(uri, cols, null, null, "${CalendarContract.Instances.BEGIN} ASC")
+        }.getOrNull() ?: return null // okunamadı ≠ takvim boş
+        cursor.use { c ->
             while (c.moveToNext() && events.size < 2000) {
                 if (c.getInt(6) == CalendarContract.Events.STATUS_CANCELED) continue
                 if (c.getInt(7) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) continue
@@ -80,7 +83,7 @@ object CalendarSync {
         if (!hasPermission(context) || settings.token == null) return null
         val now = System.currentTimeMillis()
         if (!force && now - settings.lastCalendarSync < MIN_INTERVAL) return null
-        val body = withContext(Dispatchers.IO) { read(context, now) }
+        val body = withContext(Dispatchers.IO) { read(context, now) } ?: throw ApiException("takvim okunamadı.")
         api.calendarSync(body)
         settings.lastCalendarSync = now
         return body.events.size

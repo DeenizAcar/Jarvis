@@ -257,7 +257,7 @@ CASES = [
     ("kapıyı aç", None, None),            # uygulama değil → Claude
     ("pencereyi kapat", None, None),
     ("ışığı aç ve perdeyi kapat", None, None),  # "X aç ve Y": X uygulama değil → Claude
-    ("dur", None, None),                  # çalışan görev yokken
+    ("dur", "pc_guc", ("cancel",)),       # görev yokken de geri sayan kapatmayı durdurur
     # 16 Ara test raporu güvenlik düzeltmeleri (olumsuz vakalar)
     ("bilgisayarı kapat", "pc_guc_onay", None),
     ("saat kaç", "saat", None),

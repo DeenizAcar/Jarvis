@@ -9,10 +9,18 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
 object FcmRegistrar {
-    /** FCM token'ını alır, değiştiyse PC'ye bildirir. Kullanıcıya gösterilecek durumu döndürür. */
-    suspend fun sync(settings: Settings, api: JarvisApi, force: Boolean = false): String {
+    /**
+     * FCM token'ını alır, değiştiyse PC'ye bildirir. Kullanıcıya gösterilecek durumu döndürür.
+     * renew: PC kaydı silmiş (Google "bu token geçersiz" dedi). Eski token atılıp yenisi alınır; yoksa telefon
+     * "zaten gönderdim" deyip bir daha kaydolmuyordu (22 Ara: 5 günde 25 okul bildirimi böyle kayboldu).
+     */
+    suspend fun sync(settings: Settings, api: JarvisApi, force: Boolean = false, renew: Boolean = false): String {
         if (!BuildConfig.HAS_FIREBASE) return "Firebase henüz eklenmedi (google-services.json yok)."
         if (settings.token == null) return "Bildirimler için önce eşleştir."
+        if (renew) {
+            settings.sentFcmToken = null
+            withTimeoutOrNull(15_000) { dropToken() }
+        }
         val result = withTimeoutOrNull(30_000) { fetchToken() }
             ?: return "FCM token'ı alınamadı: 30 sn içinde cevap gelmedi."
         val token = result.getOrElse { e ->
@@ -23,6 +31,10 @@ object FcmRegistrar {
             settings.sentFcmToken = token
         }
         return "Bildirimler hazır."
+    }
+
+    private suspend fun dropToken(): Unit = suspendCancellableCoroutine { cont ->
+        FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener { cont.resume(Unit) }
     }
 
     private suspend fun fetchToken(): Result<String> = suspendCancellableCoroutine { cont ->

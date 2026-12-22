@@ -9,7 +9,7 @@ Ses: Windows ses tuşları (her basış %2).
 
 from __future__ import annotations
 
-from jarvis.testguard import real_effect
+from jarvis.testguard import real_effect, testing
 import difflib
 import logging
 import os
@@ -56,6 +56,10 @@ def _run(*args: str, timeout: int = 40) -> list[str]:
     if lines and lines[-1].startswith("ERR "):
         log.warning("spotify-ui %s: %s", args, lines[-1])
         raise SpotifyError(_human(lines[-1][4:]))
+    if r.returncode != 0 or (args[:1] in (("cal",), ("tus",)) and not lines):
+        # Betik yarıda öldüyse (politika, UIA hatası) eskiden "Çalıyor" deniyordu
+        log.warning("spotify-ui %s: çıkış %s, %s", args, r.returncode, r.stderr.decode("utf-8", "replace")[-300:])
+        raise SpotifyError("Spotify'a ulaşamadım.")
     return lines
 
 
@@ -152,6 +156,8 @@ def play(query: str, where: str | None = None, playlist_only: bool = False) -> R
         pass
     if playlist_only:
         return Result(False, f"“{query}” adında bir çalma listen yok.")
+    if testing():
+        return Result(True, f"{query} çalıyor.")
     os.startfile("spotify:search:" + urllib.parse.quote(query))  # noqa: S606
     time.sleep(3)
     before = set(playlists())

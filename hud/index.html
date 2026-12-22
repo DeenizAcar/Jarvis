@@ -19,7 +19,9 @@
   #text { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 20px 22px; text-align: center; pointer-events: none; }
   #state { font-size: 12px; letter-spacing: .32em; color: #6fd0ff; text-transform: uppercase; opacity: .85; }
   #heard { margin-top: 10px; font-size: 14px; color: #8aa3ba; min-height: 1.2em; }
-  #reply { margin: 6px auto 0; font-size: 17px; line-height: 1.35; max-width: 46em; min-height: 1.35em; }
+  #reply { margin: 6px auto 0; font-size: 17px; line-height: 1.35; max-width: 46em; min-height: 1.35em;
+           max-height: 30vh; overflow-y: auto; pointer-events: auto; touch-action: pan-y; white-space: pre-line;
+           -webkit-user-select: text; user-select: text; scrollbar-width: thin; scrollbar-color: #2b4a66 transparent; }
   #hint { margin-top: 10px; font-size: 12px; color: #5d7388; }
 </style>
 </head>
@@ -85,15 +87,36 @@
   const outerSegs = [[0.15, 0.85, 1], [1.25, 0.42, 2.6], [1.95, 1.2, 1], [3.45, 0.3, 2.9], [4.0, 1.25, 1], [5.55, 0.36, 2.3]];
   const tickNoise = Array.from({ length: 96 }, () => rnd());
 
+  // Işıma: shadowBlur yerine aynı yolun altına geniş, saydam iki vuruş. shadowBlur her karede ~120 bulanıklaştırma
+  // demekti: boşta bile bir işlemci çekirdeğinin 2 katı harcanıyordu (23 Ara ölçümü).
+  function stroke(width, color, alpha, glow) {
+    if (glow) {
+      ctx.lineWidth = width + glow * 1.1; ctx.strokeStyle = `rgba(${color},${alpha * 0.10})`; ctx.stroke();
+      ctx.lineWidth = width + glow * 0.45; ctx.strokeStyle = `rgba(${color},${alpha * 0.20})`; ctx.stroke();
+    }
+    ctx.lineWidth = width; ctx.strokeStyle = `rgba(${color},${alpha})`; ctx.stroke();
+  }
   function arc(r, a0, a1, width, color, alpha, glow) {
     ctx.beginPath(); ctx.arc(cx, cy, Math.max(r, 0.1), a0, a1);
-    ctx.lineWidth = width; ctx.strokeStyle = `rgba(${color},${alpha})`;
-    ctx.shadowBlur = glow || 0; ctx.shadowColor = `rgba(${color},0.9)`;
-    ctx.stroke();
+    stroke(width, color, alpha, glow);
   }
+  // Orta parıltı bir kez çizilir, sonra saydamlığı değiştirilerek basılır
+  const haloImg = document.createElement("canvas"); haloImg.width = haloImg.height = 256;
+  {
+    const h = haloImg.getContext("2d"), g = h.createRadialGradient(128, 128, 25.6, 128, 128, 128);
+    g.addColorStop(0, "rgba(40,110,170,1)"); g.addColorStop(1, "rgba(40,110,170,0)");
+    h.fillStyle = g; h.fillRect(0, 0, 256, 256);
+  }
+  // Parçacıklar 5 parlaklık kümesinde: kare başına 1300 yerine 6 renk değişimi
+  const BUCKETS = 5, order5 = Array.from({ length: BUCKETS + 1 }, () => []);
+  particles.forEach((p, i) => order5[p.big ? BUCKETS : Math.min(BUCKETS - 1, Math.floor((p.al - 0.25) / 0.55 * BUCKETS))].push(i));
+  const px = new Float32Array(particles.length), py = new Float32Array(particles.length);
+  const IDLE_MS = 1000 / 30;   // boşta 30 kare yeter; dinlerken/konuşurken ekranın hızında
 
   let last = performance.now();
   function frame(now) {
+    requestAnimationFrame(frame);
+    if (state === "idle" && now - last < IDLE_MS - 2 && mix.speaking + mix.listening + mix.thinking < 0.02) return;
     const dt = Math.min((now - last) / 1000, 0.05), t = now / 1000; last = now;
     for (const k in mix) mix[k] += ((state === k ? 1 : 0) - mix[k]) * Math.min(1, dt * 6);
     if (standalone && (micAn || outAn)) targetLevel = measureLevel();
@@ -108,12 +131,10 @@
     rot.field += dt * (0.03 + T * 0.25);
     rot.far += dt * 0.012;
 
-    ctx.shadowBlur = 0;
     ctx.fillStyle = "#0b131f"; ctx.fillRect(0, 0, W, H);
-    const halo = ctx.createRadialGradient(cx, cy, R * 0.3, cx, cy, R * 1.5);
-    halo.addColorStop(0, `rgba(40,110,170,${0.10 + breath * 0.04 + S * lv * 0.16 + L * lv * 0.10})`);
-    halo.addColorStop(1, "rgba(11,19,31,0)");
-    ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = Math.min(1, 0.10 + breath * 0.04 + S * lv * 0.16 + L * lv * 0.10);
+    ctx.drawImage(haloImg, cx - R * 1.5, cy - R * 1.5, R * 3, R * 3);
+    ctx.globalAlpha = 1;
     ctx.lineCap = "butt";
 
     // Uzak takımyıldızlar + noktalı yörünge
@@ -146,18 +167,17 @@
     arc(rOut * 0.955, 0, TAU, R * 0.004, BLUE, 0.28, 0);
 
     // Tik çizgileri: dinlerken mikrofon seviyesiyle uzar
-    ctx.shadowBlur = 6; ctx.shadowColor = `rgba(${BLUE},0.8)`;
     const N = tickNoise.length, rT = R * 0.885;
-    for (let i = 0; i < N; i++) {
-      const a = i / N * TAU + rot.ticks, major = i % 6 === 0;
-      const wob = 0.55 + 0.45 * Math.sin(t * 11 + i * 1.9 + tickNoise[i] * 6);
-      const len = R * ((major ? 0.062 : 0.04) + L * lv * 0.16 * wob * (0.5 + tickNoise[i]) + S * lv * 0.035 * wob);
+    for (const major of [false, true]) {
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * rT, cy + Math.sin(a) * rT);
-      ctx.lineTo(cx + Math.cos(a) * (rT - len), cy + Math.sin(a) * (rT - len));
-      ctx.lineWidth = major ? 2 : 1.3;
-      ctx.strokeStyle = `rgba(${BLUE},${(major ? 0.85 : 0.55) + L * lv * 0.3})`;
-      ctx.stroke();
+      for (let i = 0; i < N; i++) {
+        if ((i % 6 === 0) !== major) continue;
+        const a = i / N * TAU + rot.ticks, c = Math.cos(a), s = Math.sin(a);
+        const wob = 0.55 + 0.45 * Math.sin(t * 11 + i * 1.9 + tickNoise[i] * 6);
+        const len = R * ((major ? 0.062 : 0.04) + L * lv * 0.16 * wob * (0.5 + tickNoise[i]) + S * lv * 0.035 * wob);
+        ctx.moveTo(cx + c * rT, cy + s * rT); ctx.lineTo(cx + c * (rT - len), cy + s * (rT - len));
+      }
+      stroke(major ? 2 : 1.3, BLUE, Math.min(1, (major ? 0.85 : 0.55) + L * lv * 0.3), 5);
     }
 
     // Segmentli mavi yay
@@ -177,7 +197,9 @@
     for (let i = 0; i < 5; i++) {
       const a = ay + 1.25 + i * 0.2, on = 0.7 + 0.3 * Math.max(0, Math.sin(t * 6 - i * 1.1)) * (0.25 + T * 0.75);
       ctx.beginPath(); ctx.arc(cx + Math.cos(a) * R * 0.655, cy + Math.sin(a) * R * 0.655, R * 0.012, 0, TAU);
-      ctx.fillStyle = `rgba(${YELLOW},${on})`; ctx.shadowBlur = 8; ctx.shadowColor = `rgba(${YELLOW},0.9)`; ctx.fill();
+      ctx.fillStyle = `rgba(${YELLOW},${on})`; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + Math.cos(a) * R * 0.655, cy + Math.sin(a) * R * 0.655, R * 0.024, 0, TAU);
+      ctx.fillStyle = `rgba(${YELLOW},${on * 0.18})`; ctx.fill();
     }
 
     // İç halka: dinlerken/konuşurken seviyeyle atar
@@ -188,27 +210,25 @@
       const a = i * TAU / 4 + 0.5 - rot.outer * 0.6;
       arc(rI + R * 0.026, a, a + 0.16, R * 0.016, "150,226,255", 0.9, 6);
     }
-    ctx.shadowBlur = 0;
 
     // Parçacık alanı: konuşurken dışa itilir
     const rF = rI - R * 0.055;
     ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, rF + R * 0.012, 0, TAU); ctx.clip();
-    const pos = particles.map(p => {
-      const rr = Math.min(1, p.r * (1 + S * lv * 0.55 * (0.35 + p.r) - L * lv * 0.12) + Math.sin(t * p.sp + p.ph) * 0.012);
-      const a = p.a + rot.field + Math.sin(t * 0.3 + p.ph) * 0.03 + T * Math.sin(t * 3 + p.ph) * 0.05;
-      return [cx + Math.cos(a) * rr * rF, cy + Math.sin(a) * rr * rF];
-    });
-    ctx.strokeStyle = `rgba(${WHITE},0.09)`; ctx.lineWidth = 0.6; ctx.beginPath();
-    for (const [i, j] of links) { ctx.moveTo(pos[i][0], pos[i][1]); ctx.lineTo(pos[j][0], pos[j][1]); }
-    ctx.stroke();
     for (let i = 0; i < particles.length; i++) {
-      const p = particles[i], s = p.big ? 3.2 : 1.35;
-      ctx.fillStyle = `rgba(${WHITE},${p.big ? 0.85 : p.al * (0.7 + S * lv * 0.5 + L * lv * 0.3)})`;
-      ctx.fillRect(pos[i][0] - s / 2, pos[i][1] - s / 2, s, s);
+      const p = particles[i];
+      const rr = Math.min(1, p.r * (1 + S * lv * 0.55 * (0.35 + p.r) - L * lv * 0.12) + Math.sin(t * p.sp + p.ph) * 0.012) * rF;
+      const a = p.a + rot.field + Math.sin(t * 0.3 + p.ph) * 0.03 + (T > 0.01 ? T * Math.sin(t * 3 + p.ph) * 0.05 : 0);
+      px[i] = cx + Math.cos(a) * rr; py[i] = cy + Math.sin(a) * rr;
+    }
+    ctx.strokeStyle = `rgba(${WHITE},0.09)`; ctx.lineWidth = 0.6; ctx.beginPath();
+    for (const [i, j] of links) { ctx.moveTo(px[i], py[i]); ctx.lineTo(px[j], py[j]); }
+    ctx.stroke();
+    for (let b = 0; b <= BUCKETS; b++) {
+      const big = b === BUCKETS, s = big ? 3.2 : 1.35, al = 0.25 + (b + 0.5) / BUCKETS * 0.55;
+      ctx.fillStyle = `rgba(${WHITE},${big ? 0.85 : Math.min(1, al * (0.7 + S * lv * 0.5 + L * lv * 0.3))})`;
+      for (const i of order5[b]) ctx.fillRect(px[i] - s / 2, py[i] - s / 2, s, s);
     }
     ctx.restore();
-
-    requestAnimationFrame(frame);
   }
 
   // ── Dışa açık arayüz (telefon uygulaması bunu çağırır) ────────────────
@@ -223,10 +243,15 @@
   };
 
   // ── PC kipi: mikrofon + ses bu sayfada ────────────────────────────────
-  const TOKEN = window.JARVIS_TOKEN, standalone = !!TOKEN;
-  let audioCtx = null, micStream = null, micSrc = null, micAn = null, outAn = null;
-  let rec = null, chunks = [], recStart = 0, pressed = false, busy = false, playing = null, releaseTimer = 0;
+  let TOKEN = window.JARVIS_TOKEN;
+  const standalone = !!TOKEN;
+  let audioCtx = null, micStream = null, micOpening = null, micSrc = null, micAn = null, outAn = null;
+  let rec = null, chunks = [], recStart = 0, recDiscard = false, pressed = false, busy = false, playing = null, releaseTimer = 0;
+  let current = null;      // süren istek (Esc ile vazgeçilir)
+  let resay = null;        // tarayıcı sesi engellediyse: ilk tuşta/dokunuşta okunacak cevap
+  let leaving = false;     // sayfayı biz yeniliyoruz: çıkış onayı sorma
   const buf = new Uint8Array(1024);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   function measureLevel() {
     const an = state === "listening" ? micAn : state === "speaking" ? outAn : null;
@@ -237,60 +262,119 @@
     return Math.min(1, Math.sqrt(sum / buf.length) * 4.5);
   }
 
-  async function api(path, opts = {}) {
-    opts.headers = Object.assign({ Authorization: "Bearer " + TOKEN }, opts.headers);
-    const r = await fetch(path, opts);
-    // Servis yeniden başlayınca yerel anahtar değişir: sayfayı yenile, yeni anahtarı al.
-    if (r.status === 401 && standalone) { location.reload(); throw new Error("Yenileniyor…"); }
-    if (!r.ok) {
-      let d = "Hata: HTTP " + r.status;
-      try { d = (await r.json()).detail || d; } catch (_) {}
-      throw new Error(d);
+  async function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new AudioContext();
+      // Uyku, kulaklık çıkarma, sürücü sıfırlama sesi askıya alır: kendiliğinden sürdür
+      audioCtx.onstatechange = () => { if (audioCtx.state !== "running") audioCtx.resume().catch(() => {}); };
     }
-    return r;
+    if (audioCtx.state !== "running") { try { await Promise.race([audioCtx.resume(), sleep(1500)]); } catch (_) {} }
+    return audioCtx;
+  }
+
+  // Servis yeniden başlayınca yerel anahtar değişir. Eskiden sayfa yenileniyor ve o anki komut kayboluyordu:
+  // şimdi yeni anahtar sayfadan okunur, istek bir kez tekrarlanır, sayfa boşta kalınca tazelenir.
+  async function renewToken() {
+    try {
+      const html = await (await fetch("/hud", { cache: "no-store" })).text();
+      const m = html.match(/window\.JARVIS_TOKEN = "([^"]+)"/);
+      if (!m || m[1] === TOKEN) return false;
+      TOKEN = m[1];
+      setTimeout(refreshWhenIdle, 20000);
+      return true;
+    } catch (_) { return false; }
+  }
+  function refreshWhenIdle() {
+    if (busy || rec || playing || seg || music) { setTimeout(refreshWhenIdle, 5000); return; }
+    leaving = true; location.reload();
+  }
+
+  const NET = "Jarvis servisine ulaşamıyorum: kapalı ya da yeniden başlıyor. Birazdan tekrar dene.";
+  async function api(path, opts = {}, ms = 30000, again = true) {
+    const o = Object.assign({}, opts), timer = new AbortController();
+    o.headers = Object.assign({ Authorization: "Bearer " + TOKEN }, opts.headers);
+    const outer = opts.signal, stop = () => timer.abort();
+    if (outer) { if (outer.aborted) stop(); else outer.addEventListener("abort", stop); }
+    o.signal = timer.signal;
+    const id = setTimeout(stop, ms);
+    try {
+      const r = await fetch(path, o);
+      if (r.status === 401 && standalone && again && await renewToken()) return await api(path, opts, ms, false);
+      if (!r.ok) {
+        let d = "Hata: HTTP " + r.status;
+        try { d = (await r.json()).detail || d; } catch (_) {}
+        throw new Error(typeof d === "string" ? d : "Hata: HTTP " + r.status);
+      }
+      return r;
+    } catch (e) {
+      if (outer && outer.aborted) throw Object.assign(new Error("Vazgeçildi."), { canceled: true });
+      if (e.name === "AbortError") throw new Error("Jarvis cevap vermedi (zaman aşımı).");
+      if (e instanceof TypeError) throw new Error(NET);
+      throw e;
+    } finally { clearTimeout(id); if (outer) outer.removeEventListener("abort", stop); }
   }
 
   function stopAudio() {
-    if (playing) { playing.pause(); playing = null; if (state === "speaking") hud.setState("idle"); }
+    resay = null;
+    if (playing) playing.finish(true);
     stopMusic();
   }
+  // Esc: ne sürüyorsa bırak (ses, düşünen istek, kayıt)
+  function cancelAll() {
+    if (rec) { recDiscard = true; stopRec(); }
+    if (current) current.abort();
+    stopAudio();
+  }
 
-  const HINT = "Konuşmak için BOŞLUK tuşunu ya da halkayı basılı tut · Esc: sesi kes";
-  async function openMic() {
-    if (micStream) return;
-    // Tarayıcının gürültü bastırma / yankı önleme işlemleri kapalı: dizüstü mikrofon dizisinin kendi
-    // işlemesiyle üst üste binince konuşmayı bozuyor; Whisper ham sesi daha iyi anlıyor.
-    micStream = await navigator.mediaDevices.getUserMedia(
-      { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
-    const track = micStream.getAudioTracks()[0];
-    $("hint").textContent = HINT + " · Mikrofon: " + (track && track.label || "?");
+  const HINT = "Konuşmak için BOŞLUK tuşunu ya da halkayı basılı tut · Esc: vazgeç / sesi kes";
+  function openMic() {
+    if (micStream) return Promise.resolve();
+    // Aynı anda iki istek (açılış + tuş) iki mikrofon akışı açıp birini sızdırıyordu: tek söz paylaşılır
+    return micOpening = micOpening || (async () => {
+      try {
+        // Tarayıcının gürültü bastırma / yankı önleme işlemleri kapalı: dizüstü mikrofon dizisinin kendi
+        // işlemesiyle üst üste binince konuşmayı bozuyor; Whisper ham sesi daha iyi anlıyor.
+        const s = await navigator.mediaDevices.getUserMedia(
+          { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
+        micStream = s;
+        const track = s.getAudioTracks()[0];
+        if (track) track.onended = () => { if (micStream === s) micLost(); };   // kulaklık çıkarıldı / aygıt kapandı
+        if (!listenOn) $("hint").textContent = HINT + " · Mikrofon: " + (track && track.label || "?");
+      } finally { micOpening = null; }
+    })();
+  }
+  function dropMic() {
+    if (micStream) { const s = micStream; micStream = null; s.getTracks().forEach(t => t.stop()); }
+  }
+  let micTimer = 0;
+  function micLost() {   // aygıt değişti: dinlemeyi yeni varsayılan mikrofonla yeniden kur
+    if (rec) return;
+    stopListen(); dropMic();
+    clearTimeout(micTimer); micTimer = setTimeout(() => { if (listenOn) startListen(); }, 800);
   }
   // İzin daha önce verildiyse mikrofonu pencere öne gelince hazırla: ilk hece kaçmasın.
   async function prewarm() {
     try {
       const p = await navigator.permissions.query({ name: "microphone" });
-      if (p.state !== "granted" || micStream) return;
+      if (p.state !== "granted" || micStream || listenOn) return;
       await openMic();
       clearTimeout(releaseTimer); releaseTimer = setTimeout(closeMic, 60000);
     } catch (_) {}
   }
   function closeMic() {
-    if (lsNode) return;   // sürekli dinleme mikrofonu kullanıyor
-    if (micStream && !rec) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    if (lsNode || lsStarting || rec) return;   // sürekli dinleme ya da kayıt kullanıyor
+    dropMic();
   }
 
   async function startRec() {
     if (busy || rec || pressed) return;
     pressed = true; stopAudio(); clearTimeout(releaseTimer);
-    try {
-      audioCtx = audioCtx || new AudioContext();
-      await audioCtx.resume();
-      await openMic();
-    } catch (e) { pressed = false; hud.setCaption("", "Mikrofona izin vermen gerekiyor."); return; }
+    try { await ensureAudio(); await openMic(); }
+    catch (e) { pressed = false; hud.setCaption("", "Mikrofona izin vermen gerekiyor."); return; }
     if (!pressed) return;   // izin penceresi açıkken tuş bırakıldı
     micSrc = audioCtx.createMediaStreamSource(micStream);
     micAn = audioCtx.createAnalyser(); micAn.fftSize = 1024; micSrc.connect(micAn);
-    chunks = []; rec = new MediaRecorder(micStream);
+    chunks = []; recDiscard = false; rec = new MediaRecorder(micStream);
     rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     rec.onstop = onRecStop;
     rec.start(); recStart = performance.now();
@@ -304,33 +388,46 @@
 
   async function onRecStop() {
     const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
-    rec = null; if (micSrc) { micSrc.disconnect(); micSrc = null; } micAn = null;
+    rec = null; chunks = []; if (micSrc) { micSrc.disconnect(); micSrc = null; } micAn = null;
     // Mikrofonu bir süre açık tut (art arda komutlarda ilk hece kaçmasın), sonra bırak.
-    releaseTimer = setTimeout(closeMic, 60000);
+    clearTimeout(releaseTimer); releaseTimer = setTimeout(closeMic, 60000);
+    if (recDiscard) { hud.setState("idle"); hud.setCaption("", ""); return; }
     if (performance.now() - recStart < 500) { hud.setState("idle"); hud.setCaption("", "Konuşurken tuşu basılı tut."); return; }
-    busy = true; hud.setState("thinking");
-    const fill = filler();
-    try {
-      const r = await (await api("/api/voice", { method: "POST", body: blob, headers: { "Content-Type": "audio/webm" } })).json();
-      await fill();
-      hud.setCaption(r.heard || "", r.speak || r.display || "");
-      await speak(r.id, MUSIC_INTENTS.includes(r.intent));
-    } catch (e) { await fill(); hud.setCaption(null, e.message); hud.setState("idle"); }
-    busy = false;
+    await ask(null, sig => api("/api/voice", { method: "POST", body: blob, headers: { "Content-Type": "audio/webm" }, signal: sig }, 180000));
   }
+
+  // Bir komutun tüm yolu: istek → (gecikirse dolgu sesi) → yazı → ses. Ses alınamazsa cevabın yazısı ekranda kalır.
+  async function ask(heard, send, withMusic = false) {
+    busy = true; hud.setState("thinking");
+    if (heard != null) hud.setCaption(heard, "");
+    const ctl = current = new AbortController(), fill = filler();
+    try {
+      const r = await (await send(ctl.signal)).json();
+      await fill();
+      hud.setCaption(heard != null ? heard : r.heard || "", r.speak || r.display || "");
+      try { await speak(r.id, withMusic || MUSIC_INTENTS.includes(r.intent), ctl.signal); }
+      catch (e) { hud.setState("idle"); if (!e.canceled) $("hint").textContent = "Ses alınamadı: " + e.message; }
+    } catch (e) {
+      await fill(e.canceled); hud.setCaption(null, e.message); hud.setState("idle");
+    } finally { if (current === ctl) current = null; busy = false; }
+  }
+  const chat = text => sig => api("/api/chat", { method: "POST", body: JSON.stringify({ text }), signal: sig,
+                                                 headers: { "Content-Type": "application/json" } }, 180000);
 
   // Günaydın/sabah özetinin arkasında kısık müzik (telefondaki MainViewModel.MUSIC_INTENTS ile aynı).
   const MUSIC_INTENTS = ["gunaydin", "ozet_morning", "ozet_startup"];
   const MUSIC_VOLUME = 0.18;
-  let music = null, musicUrl = null;
+  let music = null, musicUrl = null, fadeId = 0;
+  // setInterval: pencere küçültülünce requestAnimationFrame durur; müzik hiç kısılmıyor, HUD da sağır kalıyordu
   function fadeMusic(a, to, ms, done) {
+    clearInterval(fadeId);
     const from = a.volume, t0 = performance.now();
-    (function step(now) {
-      if (music !== a) return;
-      const k = Math.min(1, (now - t0) / ms);
-      a.volume = from + (to - from) * k;
-      if (k < 1) requestAnimationFrame(step); else if (done) done();
-    })(t0);
+    fadeId = setInterval(() => {
+      if (music !== a) { clearInterval(fadeId); return; }
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      a.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+      if (k >= 1) { clearInterval(fadeId); if (done) done(); }
+    }, 40);
   }
   function stopMusic() { if (music) { music.pause(); music = null; } }
   async function startMusic() {
@@ -339,35 +436,47 @@
     } catch (_) { return false; }  // müzik dosyası yoksa sessizce müziksiz
     stopMusic();
     const a = new Audio(musicUrl); a.loop = true; a.volume = 0; music = a;
-    try { await a.play(); } catch (_) { music = null; return false; }
+    try { await a.play(); } catch (_) { if (music === a) music = null; return false; }
     fadeMusic(a, MUSIC_VOLUME, 1200);
     return true;
   }
 
-  async function speak(id, withMusic = false) {
-    audioCtx = audioCtx || new AudioContext();  // açılış özetinde henüz tuşa basılmamış olabilir
-    try { await audioCtx.resume(); } catch (_) {}
-    const audio = new Audio(URL.createObjectURL(await (await api("/api/tts/" + id)).blob()));
-    const src = audioCtx.createMediaElementSource(audio);
-    outAn = audioCtx.createAnalyser(); outAn.fftSize = 1024;
-    src.connect(outAn); outAn.connect(audioCtx.destination);  // müzik analizöre girmez: HUD sadece sese tepki verir
-    if (withMusic && await startMusic()) await new Promise(r => setTimeout(r, 1500));
-    const done = () => {
-      if (playing === audio) { playing = null; hud.setState("idle"); spokeEnd = performance.now(); }
-      URL.revokeObjectURL(audio.src);
-      if (music) { const m = music; fadeMusic(m, 0, 2500, () => { if (music === m) stopMusic(); }); }
-    };
-    audio.onended = audio.onerror = done;
-    playing = audio;
+  async function speak(id, withMusic = false, signal = undefined) {
+    await ensureAudio();  // açılış özetinde henüz tuşa basılmamış olabilir
+    const url = URL.createObjectURL(await (await api("/api/tts/" + id, { signal }, 60000)).blob());
+    const audio = new Audio(url), src = audioCtx.createMediaElementSource(audio), an = audioCtx.createAnalyser();
+    an.fftSize = 1024;
+    src.connect(an); an.connect(audioCtx.destination);  // müzik analizöre girmez: HUD sadece sese tepki verir
+    let over = false;
+    const me = { finish(cut) {      // bitti, hata verdi ya da kesildi: her yolda tek temizlik
+      if (over) return;
+      over = true; audio.onended = audio.onerror = null; audio.pause();
+      src.disconnect(); an.disconnect(); if (outAn === an) outAn = null;
+      URL.revokeObjectURL(url);
+      if (playing === me) { playing = null; spokeEnd = performance.now(); if (state === "speaking") hud.setState("idle"); }
+      if (music && !cut) { const m = music; fadeMusic(m, 0, 2500, () => { if (music === m) stopMusic(); }); }
+    } };
+    if (withMusic && await startMusic()) await sleep(1500);
+    if (signal && signal.aborted) { me.finish(true); stopMusic(); throw Object.assign(new Error("Vazgeçildi."), { canceled: true }); }
+    audio.onended = audio.onerror = () => me.finish(false);
+    playing = me; outAn = an;
     hud.setState("speaking");
     try { await audio.play(); }
-    catch (e) {  // autoplay reddi: onended hiç gelmez, eskiden dinleme Space/Esc'e kadar ölüyordu (16 Ara, hata 14)
-      done(); $("hint").textContent = "Ses çalınamadı (" + e.name + "); bir tuşa basınca açılır.";
+    catch (e) {  // otomatik ses engeli: cevap yazılı kalır, ilk tuşta/dokunuşta okunur
+      me.finish(false); hud.setState("idle");
+      if (e.name === "NotAllowedError") { resay = { id, withMusic }; $("hint").textContent = "Dinlemek için bir tuşa bas."; }
+      else if (e.name !== "AbortError") $("hint").textContent = "Ses çalınamadı (" + e.name + ").";
     }
   }
+  function resayNow() {
+    if (!resay || busy || playing) return false;
+    const r = resay; resay = null;
+    speak(r.id, r.withMusic).catch(() => {}); listenHint();
+    return true;
+  }
 
-  // ── Dolgu sesi: cevap ~1 sn içinde gelmezse "Bir bakayım." (Claude yolu 5-8 sn; 16 Ara) ──────────────
-  const FILLER_MS = 1000, fillerBlobs = [];
+  // ── Dolgu sesi: cevap gecikirse "Bir bakayım." (yerel komutlar ~20 ms, Claude 2-5 sn) ──────────────
+  const FILLER_MS = 550, fillerBlobs = [];
   async function loadFillers() {
     for (let i = 0; i < 3; i++) {
       try { fillerBlobs[i] = URL.createObjectURL(await (await api("/api/tts/phrase/" + i)).blob()); } catch (_) {}
@@ -384,9 +493,10 @@
       hud.setState("speaking");
       audio.play().then(null, () => { audio = null; ended = Promise.resolve(); });
     }, FILLER_MS);
-    return async () => {
+    return async (cut = false) => {
       clearTimeout(timer);
-      if (audio) { await Promise.race([ended, new Promise(r => setTimeout(r, 3000))]); hud.setState("thinking"); }
+      if (audio && cut) audio.pause();
+      else if (audio) { await Promise.race([ended, sleep(3000)]); hud.setState("thinking"); }
     };
   }
 
@@ -394,61 +504,114 @@
   // söylenenleri kabul eder (server/jarvis/voice/wake.py). Jarvis konuşurken/düşünürken dinlenmez (kendi sesi).
   // M tuşu aç/kapat (tercih hatırlanır).
   const LISTEN_KEY = "jarvis_listen", FOLLOW_MS = 8000, MIN_RMS = 0.006;
-  let listenOn = localStorage.getItem(LISTEN_KEY) !== "0", lsNode = null, spokeEnd = -1e9;
-  let pre = [], preLen = 0, seg = null, segLen = 0, voiced = 0, silent = 0, floor = 0.004, segPeak = 0, listenFails = 0;
+  const END_MS = 800;      // bu kadar sessizlik = cümle bitti
+  const EARLY_MS = 380;    // bu kadar sessizlikte Whisper'a ÖNDEN gönder; konuşma sürerse sonucu at (bekleme ~0,4 sn kısalır)
+  let listenOn = localStorage.getItem(LISTEN_KEY) !== "0", lsNode = null, lsSrc = null, lsMute = null, lsStarting = null, lsModule = false;
+  let spokeEnd = -1e9, lastFrame = 0;
+  let pre = [], preLen = 0, seg = null, voiced = 0, floor = 0.004, listenFails = 0;
+  const hist = new Float32Array(96); let histN = 0;   // son ~4 sn'nin ses düzeyleri
 
   function listenHint() {
-    $("hint").textContent = (listenOn ? "Dinliyorum: \"Jarvis, …\" diye başla" : "Sürekli dinleme kapalı")
-      + " · M: dinlemeyi aç/kapat · BOŞLUK basılı: bas-konuş · Esc: sesi kes";
+    $("hint").textContent = (listenOn ? "Dinliyorum: \"Jarvis, …\" diye başla" : "Sürekli dinleme kapalı, mikrofon kapalı")
+      + " · M: dinlemeyi aç/kapat · BOŞLUK basılı: bas-konuş · Esc: vazgeç / sesi kes";
   }
 
-  async function startListen() {
-    if (lsNode || !listenOn) return;
-    try {
-      audioCtx = audioCtx || new AudioContext();
-      await audioCtx.resume();
-      await openMic();
-    } catch (e) { $("hint").textContent = "Sürekli dinleme için mikrofon izni gerekiyor (bir tuşa bas)."; return; }
+  function startListen() {
+    if (lsNode || !listenOn) return Promise.resolve();
+    return lsStarting = lsStarting || buildListen().finally(() => { lsStarting = null; });
+  }
+  async function buildListen() {
+    try { await ensureAudio(); await openMic(); }
+    catch (e) {
+      $("hint").textContent = e.name === "NotFoundError" ? "Mikrofon bulamadım; takılınca kendiliğinden dinlerim."
+        : "Sürekli dinleme için mikrofon izni gerekiyor (bir tuşa bas).";
+      return;
+    }
     if (audioCtx.state !== "running") { $("hint").textContent = "Dinlemeyi başlatmak için bir tuşa bas."; return; }
-    const code = "class L extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}" +
-      "process(i){const c=i[0]&&i[0][0];if(c){this.b.push(c.slice(0));this.n+=c.length;if(this.n>=2048){" +
-      "const o=new Float32Array(this.n);let k=0;for(const a of this.b){o.set(a,k);k+=a.length}" +
-      "this.port.postMessage(o,[o.buffer]);this.b=[];this.n=0}}return true}}registerProcessor('jarvis-listen',L)";
-    await audioCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "application/javascript" })));
-    const src = audioCtx.createMediaStreamSource(micStream);
+    if (!lsModule) {
+      const code = "class L extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}" +
+        "process(i){const c=i[0]&&i[0][0];if(c){this.b.push(c.slice(0));this.n+=c.length;if(this.n>=2048){" +
+        "const o=new Float32Array(this.n);let k=0;for(const a of this.b){o.set(a,k);k+=a.length}" +
+        "this.port.postMessage(o,[o.buffer]);this.b=[];this.n=0}}return true}}registerProcessor('jarvis-listen',L)";
+      const u = URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
+      try { await audioCtx.audioWorklet.addModule(u); lsModule = true; } finally { URL.revokeObjectURL(u); }
+    }
+    if (!listenOn || !micStream) return;   // bu sırada M'ye basıldı ya da aygıt gitti
+    lsSrc = audioCtx.createMediaStreamSource(micStream);
     lsNode = new AudioWorkletNode(audioCtx, "jarvis-listen");
-    const mute = audioCtx.createGain(); mute.gain.value = 0;   // işlenmesi için grafa bağlı olmalı, ses çıkmaz
-    src.connect(lsNode); lsNode.connect(mute); mute.connect(audioCtx.destination);
-    lsNode.port.onmessage = e => onFrames(e.data);
+    lsMute = audioCtx.createGain(); lsMute.gain.value = 0;   // işlenmesi için grafa bağlı olmalı, ses çıkmaz
+    lsSrc.connect(lsNode); lsNode.connect(lsMute); lsMute.connect(audioCtx.destination);
+    lastFrame = performance.now();
+    lsNode.port.onmessage = e => { lastFrame = performance.now(); onFrames(e.data); };
     clearTimeout(releaseTimer);
     listenHint();
+  }
+  function stopListen() {
+    if (!lsNode) return;
+    lsNode.port.onmessage = null;
+    for (const n of [lsSrc, lsNode, lsMute]) try { n.disconnect(); } catch (_) {}
+    lsNode = lsSrc = lsMute = null; dropSeg();
+  }
+  function dropSeg() {
+    if (seg && seg.early) seg.early.ctl.abort();
+    seg = null; pre = []; preLen = 0; voiced = 0;
+  }
+
+  // Ortam gürültüsü = son 4 sn'nin en sessiz beşte biri. Konuşurken de izlenir: eskiden vantilatör/müzik gibi
+  // sürekli bir ses başlayınca taban donuyor, HUD durmadan 15 sn'lik parçalar gönderiyordu.
+  function trackFloor(rms) {
+    hist[histN++ % hist.length] = rms;
+    if (histN < 12 || histN % 6) return;
+    const s = Float32Array.from(hist.subarray(0, Math.min(histN, hist.length))).sort();
+    floor = Math.max(0.0006, s[Math.floor(s.length * 0.2)]);
   }
 
   function onFrames(f) {
     const sr = audioCtx.sampleRate, ms = f.length / sr * 1000;
     // Jarvis konuşurken, düşünürken, müzik çalarken ve bas-konuş sırasında dinleme (kendi sesini duymasın)
-    if (!listenOn || busy || rec || playing || music || performance.now() - spokeEnd < 600) {
-      seg = null; pre = []; preLen = 0; voiced = 0; return;
-    }
+    if (!listenOn || busy || rec || playing || music || performance.now() - spokeEnd < 600) { dropSeg(); return; }
     let sum = 0;
     for (let i = 0; i < f.length; i++) sum += f[i] * f[i];
     const rms = Math.sqrt(sum / f.length);
+    trackFloor(rms);
     if (!seg) {
       pre.push(f); preLen += f.length;
       while (preLen > sr * 0.5) preLen -= pre.shift().length;   // ilk hece kaçmasın
-      if (rms > Math.max(floor * 3, MIN_RMS)) {
-        voiced += ms;
-        if (voiced >= 120) { seg = pre; segLen = preLen; pre = []; preLen = 0; silent = 0; segPeak = rms; }
-      } else { voiced = 0; floor = floor * 0.97 + rms * 0.03; }   // ortam gürültüsünü izle
+      if (rms <= Math.max(floor * 3, MIN_RMS)) { voiced = 0; return; }
+      voiced += ms;
+      if (voiced < 120) return;
+      // Takip penceresi cümlenin BAŞINDA ölçülür: 7. saniyede başlayan uzun cümle de sayılsın
+      seg = { parts: pre, n: preLen, peak: rms, silent: 0, early: null, tries: 0,
+              follow: performance.now() - spokeEnd - voiced < FOLLOW_MS };
+      pre = []; preLen = 0; voiced = 0;
       return;
     }
-    seg.push(f); segLen += f.length; segPeak = Math.max(segPeak, rms);
-    silent = rms < Math.max(floor * 2, MIN_RMS * 0.7) ? silent + ms : 0;
-    if (silent >= 800 || segLen > sr * 15) {
-      const parts = seg, n = segLen; seg = null; voiced = 0;
-      // Hiç belirgin konuşma yoksa (en yüksek düzey zayıf) Whisper'a gitmez
-      if (n > sr * 0.5 && segPeak >= Math.max(MIN_RMS * 2.5, floor * 5)) sendSegment(parts, n, sr);
+    seg.parts.push(f); seg.n += f.length; seg.peak = Math.max(seg.peak, rms);
+    if (rms < Math.max(floor * 2, MIN_RMS * 0.7)) seg.silent += ms;
+    else {
+      seg.silent = 0;
+      if (seg.early) { seg.early.ctl.abort(); seg.early = null; }   // konuşma sürüyor: önden gönderilen eksik kaldı
     }
+    // Hiç belirgin konuşma yoksa (en yüksek düzey zayıf) Whisper'a gitmez
+    const speech = seg.n > sr * 0.5 && seg.peak >= Math.max(MIN_RMS * 2.5, floor * 4);
+    if (speech && !seg.early && seg.tries < 3 && seg.silent >= EARLY_MS && seg.silent < END_MS) {
+      seg.tries++; seg.early = hear(seg);
+    }
+    if (seg.silent >= END_MS || seg.n > sr * 15) {
+      const s = seg; seg = null; voiced = 0;
+      if (speech) handle(s.early || hear(s));
+    }
+  }
+
+  // Parçayı yazıya çevirtir (komut ÇALIŞTIRMAZ); {ctl, result}
+  function hear(s) {
+    const ctl = new AbortController();
+    const body = wav16k(s.parts.slice(), s.n, audioCtx.sampleRate);
+    const result = api("/api/voice/listen?follow=" + (s.follow ? 1 : 0),
+                       { method: "POST", body, headers: { "Content-Type": "audio/wav" }, signal: ctl.signal }, 30000)
+      .then(r => r.json());
+    result.catch(() => {});   // atılan ön gönderimin hatası sayılmaz
+    return { ctl, result };
   }
 
   function wav16k(parts, n, sr) {
@@ -470,35 +633,25 @@
     return new Blob([buf], { type: "audio/wav" });
   }
 
-  async function sendSegment(parts, n, sr) {
-    const follow = performance.now() - spokeEnd < FOLLOW_MS;
+  async function handle(h) {
     let r;
-    try {
-      r = await (await api("/api/voice/listen?follow=" + (follow ? 1 : 0),
-                           { method: "POST", body: wav16k(parts, n, sr), headers: { "Content-Type": "audio/wav" } })).json();
-    } catch (e) {
+    try { r = await h.result; }
+    catch (e) {
       // Eskiden yutuluyordu: servis kapalıyken/STT 503 verirken HUD "Dinliyorum" yazıp hiçbir şey duymuyordu (hata 15)
       listenFails++;
       $("hint").textContent = "Dinleme hatası: " + e.message + (listenFails > 1 ? " (" + listenFails + ". kez)" : "");
       return;
     }
     if (listenFails) { listenFails = 0; listenHint(); }
-    if (!r.addressed || busy || rec) return;
-    busy = true; hud.setState("thinking"); hud.setCaption(r.heard || "", "");
-    const fill = filler();
-    try {
-      const c = await (await api("/api/chat", { method: "POST", body: JSON.stringify({ text: r.command }),
-                                                headers: { "Content-Type": "application/json" } })).json();
-      await fill();
-      hud.setCaption(r.heard || "", c.speak || c.display || "");
-      await speak(c.id, MUSIC_INTENTS.includes(c.intent));
-    } catch (e) { await fill(); hud.setCaption(null, e.message); hud.setState("idle"); }
-    busy = false;
+    if (!r.addressed || busy || rec || playing) return;
+    await ask(r.heard || "", chat(r.command));
   }
 
   function toggleListen() {
     listenOn = !listenOn; localStorage.setItem(LISTEN_KEY, listenOn ? "1" : "0");
-    seg = null; if (listenOn) startListen(); listenHint();
+    if (listenOn) startListen();
+    else { stopListen(); closeMic(); }   // kapalıysa mikrofon gerçekten kapansın (Windows'taki mikrofon simgesi de söner)
+    listenHint();
   }
 
   if (standalone) {
@@ -506,44 +659,43 @@
     prewarm(); window.addEventListener("focus", prewarm);
     loadFillers();
     window.addEventListener("keydown", e => {
-      if (e.code === "Space" && !e.repeat) { e.preventDefault(); startRec(); }
-      if (e.code === "Escape") stopAudio();
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.code === "Escape") { cancelAll(); return; }
+      if (resayNow()) { if (e.code === "Space") e.preventDefault(); return; }
+      if (e.code === "Space") { e.preventDefault(); if (!e.repeat) startRec(); }
       if (e.code === "KeyM" && !e.repeat) toggleListen();
-      if (listenOn && !lsNode) startListen();   // ses motoru tuşla açılabildiyse
+      else if (listenOn && !lsNode) startListen();   // ses motoru tuşla açılabildiyse
     });
     window.addEventListener("pointerdown", () => { if (listenOn && !lsNode) startListen(); });
     if (listenOn) startListen(); else listenHint();
     window.addEventListener("keyup", e => { if (e.code === "Space") { e.preventDefault(); stopRec(); } });
-    cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); startRec(); });
+    cv.addEventListener("pointerdown", e => { if (resayNow()) return; cv.setPointerCapture(e.pointerId); startRec(); });
     cv.addEventListener("pointerup", stopRec);
     cv.addEventListener("pointercancel", stopRec);
     window.addEventListener("blur", stopRec);
+
+    // Kulaklık takıldı/çıkarıldı: yeni varsayılan mikrofona geç
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener)
+      navigator.mediaDevices.addEventListener("devicechange", () => { clearTimeout(micTimer); micTimer = setTimeout(micLost, 600); });
+    // Bekçi: uykudan dönüşte ses akışı sessizce ölebiliyor; 5 sn kare gelmediyse baştan kur
+    setInterval(() => {
+      if (!listenOn || rec || lsStarting) return;
+      if (!lsNode) startListen();
+      else if (performance.now() - lastFrame > 5000) micLost();
+    }, 5000);
+
+    // Çıkış onayı (tarayıcı kendi metniyle "Siteden çıkılsın mı?" diye sorar; metni sayfa belirleyemez)
+    window.addEventListener("beforeunload", e => { if (!leaving) { e.preventDefault(); e.returnValue = "Programdan çıkmak istiyor musunuz?"; } });
 
     // Oturum açılışı (servis #greet ile açar): sesli açılış özeti. Hash hemen silinir ki sayfa
     // yenilenince (ör. servis yeniden başlayınca) özet tekrar okunmasın.
     if (location.hash === "#greet") {
       history.replaceState(null, "", location.pathname);
-      (async () => {
-        busy = true; hud.setState("thinking"); hud.setCaption("", "Günün özeti hazırlanıyor…");
-        let id = null;
-        try {
-          const r = await (await api("/api/briefing", { method: "POST", body: JSON.stringify({ kind: "startup" }),
-                                                      headers: { "Content-Type": "application/json" } })).json();
-          id = r.id;
-          hud.setCaption("", r.speak || "");
-          await speak(id, true);
-        } catch (e) {
-          hud.setState("idle");
-          if (e.name === "NotAllowedError" && id) {  // tarayıcı otomatik sesi engelledi: Enter'la oku
-            hud.setCaption(null, "Özeti dinlemek için Enter'a bas.");
-            const once = ev => { if (ev.key === "Enter") { window.removeEventListener("keydown", once); speak(id, true).catch(() => {}); } };
-            window.addEventListener("keydown", once);
-          } else {
-            hud.setCaption(null, e.message);
-          }
-        }
-        busy = false;
-      })();
+      ask("", sig => {
+        hud.setCaption("", "Günün özeti hazırlanıyor…");
+        return api("/api/briefing", { method: "POST", body: JSON.stringify({ kind: "startup" }), signal: sig,
+                                      headers: { "Content-Type": "application/json" } }, 60000);
+      }, true);
     }
   }
 

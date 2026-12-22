@@ -11,6 +11,7 @@ API anahtarı keyring'de (`elevenlabs_api_key`); log'a ve hata mesajına yazılm
 
 from __future__ import annotations
 
+import functools
 import asyncio
 import hashlib
 import json
@@ -29,6 +30,7 @@ from jarvis.storage.db import kv_get, kv_set
 log = logging.getLogger("jarvis.tts")
 CACHE_DIR = LOCAL_DIR / "tts_cache"
 CACHE_MAX_FILES = 400
+MIN_AUDIO = 256         # bayt: bundan kısa "mp3" boş/bozuktur, önbelleğe girmez
 API = "https://api.elevenlabs.io/v1"
 MIME = "audio/mpeg"
 _USAGE_TTL = 600        # sn: kullanım bilgisi bu kadar süre bellekte tutulur
@@ -66,10 +68,10 @@ class Speech:
 
 
 def clean(text: str) -> str:
-    """Sesli okunmayacak işaretleri temizler (markdown, link)."""
-    t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
-    t = re.sub(r"[*_`#>]+", "", t)
-    return re.sub(r"\s+", " ", t).strip()
+    """Sesli okunmayacak biçimleme işaretlerini temizler (markdown, link)."""
+    from jarvis.voice.speech_text import strip_markup
+
+    return strip_markup(text)
 
 
 # ── Önbellek ─────────────────────────────────────────────────────────────────
@@ -81,18 +83,36 @@ def _cache_path(engine: str, cfg: VoiceConfig, text: str):
 
 
 def _cache_put(path, audio: bytes) -> None:
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(audio)
-    files = sorted(CACHE_DIR.glob("*.mp3"), key=lambda p: p.stat().st_mtime)
-    for old in files[:-CACHE_MAX_FILES]:
-        old.unlink(missing_ok=True)
+    """Önbelleğe yazar. Disk doluysa/dosya kilitliyse sadece loglar: üretilmiş (parası ödenmiş) ses yine çalınır.
+    Geçici dosya + yer değiştirme: yarım yazılmış mp3 önbellekte kalıp hep bozuk çalmasın."""
+    if len(audio) < MIN_AUDIO:
+        return
+    tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp.write_bytes(audio)
+        tmp.replace(path)
+        files = sorted(CACHE_DIR.glob("*.mp3"), key=lambda p: p.stat().st_mtime)
+        for old in files[:-CACHE_MAX_FILES]:
+            old.unlink(missing_ok=True)
+    except OSError as e:
+        log.warning("Ses önbelleğe yazılamadı: %s", e)
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def _cache_get(path) -> bytes | None:
-    if path.is_file():
+    try:
+        audio = path.read_bytes()
+        if len(audio) < MIN_AUDIO:  # boş/bozuk kayıt: yeniden üret
+            path.unlink(missing_ok=True)
+            return None
         path.touch()  # sık kullanılanlar silinmesin
-        return path.read_bytes()
-    return None
+        return audio
+    except OSError:
+        return None
 
 
 # ── ElevenLabs ───────────────────────────────────────────────────────────────
@@ -122,7 +142,9 @@ def elevenlabs_usage(force: bool = False) -> dict | None:
     key = get_secret("elevenlabs_api_key")
     if not key:
         return None
-    if not force and _usage is not None and time.monotonic() - _usage_at < _USAGE_TTL:
+    # Okunamadıysa da (None) bir süre yeniden sorma: her cümle 10 sn'lik zaman aşımını beklemesin
+    ttl = _USAGE_TTL if _usage is not None else _FAIL_COOLDOWN
+    if not force and _usage_at and time.monotonic() - _usage_at < ttl:
         return _usage
     try:
         d = json.loads(_request("/user/subscription", key, timeout=10))
@@ -145,9 +167,9 @@ def _over_quota(cfg: VoiceConfig, extra_chars: int) -> bool:
     if kv_get(_QUOTA_NOTIFIED_KEY) != period:
         kv_set(_QUOTA_NOTIFIED_KEY, period)
         try:
-            from jarvis.notify import fcm
+            from jarvis.notify import outbox
 
-            fcm.send("ElevenLabs kotası dolmak üzere",
+            outbox.push("ElevenLabs kotası dolmak üzere",
                      f"Aylık kredinin %{int(cfg.quota_switch_ratio * 100)}'ı kullanıldı "
                      f"({u['used']}/{u['limit']}). Dönem sonuna kadar yedek sesle konuşacağım.", "sistem")
         except Exception as e:
@@ -162,6 +184,8 @@ def _elevenlabs(text: str, cfg: VoiceConfig, key: str) -> bytes:
     if cfg.elevenlabs_speed != 1.0:
         payload["voice_settings"] = {"speed": cfg.elevenlabs_speed}
     audio = _request(f"/text-to-speech/{cfg.elevenlabs_voice_id}?output_format=mp3_44100_128", key, payload)
+    if len(audio) < MIN_AUDIO:
+        raise TtsError("ElevenLabs boş ses döndürdü.")
     if _usage is not None:
         _usage["used"] += len(text)  # bir sonraki okumaya kadar yaklaşık takip
     return audio
@@ -226,6 +250,7 @@ def synthesize(text: str) -> Speech:
 ENVELOPE_FPS = 30
 
 
+@functools.lru_cache(maxsize=32)
 def envelope(audio: bytes) -> list[float]:
     """Sesin kare başına (30 fps) yüksekliği, 0..1. HUD konuşma animasyonu için."""
     import io

@@ -22,7 +22,16 @@ class Player(private val context: Context) {
         .build()
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
         .setAudioAttributes(attrs)
+        .setOnAudioFocusChangeListener { change ->
+            if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                stop()
+                onInterrupted?.invoke()
+            }
+        }
         .build()
+
+    /** Arama gelince ya da başka uygulama sesi alınca (konuşma zaten durdurulmuştur). */
+    var onInterrupted: (() -> Unit)? = null
 
     /** Medya sesi tamamen kısıksa true (kullanıcıya söylemek için). */
     fun isMuted(): Boolean = audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0

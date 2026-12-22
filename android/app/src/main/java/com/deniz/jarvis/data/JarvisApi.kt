@@ -11,6 +11,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -76,7 +77,12 @@ data class ApkInfo(
 data class WolDto(val mac: String, val broadcast: String)
 
 @Serializable
-data class StatusDto(val wol: WolDto? = null, val watch: List<String>? = null)
+data class StatusDto(
+    val wol: WolDto? = null,
+    val watch: List<String>? = null,
+    /** PC'de bu telefonun bildirim (FCM) kaydı duruyor mu. false = yeniden kaydol (22 Ara: kayıt düşmüştü). */
+    val push: Boolean? = null,
+)
 
 @Serializable
 data class WatchRequest(val sender: String)
@@ -163,6 +169,21 @@ data class AttendanceDto(
 
 class ApiException(message: String, val status: Int = 0) : Exception(message)
 
+private const val UNREACHABLE = "PC'ye ulaşılamıyor. PC açık mı, Tailscale bağlı mı?"
+
+/** Ayarlar'da yazılan PC adresini denetler: (düzgün adres, null) ya da (null, hata). */
+fun checkServerUrl(input: String): Pair<String?, String?> {
+    val typed = input.trim().trimEnd('/')
+    if (typed.isEmpty()) return null to "Adres boş olamaz."
+    val url = (if ("://" in typed) typed else "http://$typed").toHttpUrlOrNull()
+        ?: return null to "Bu adres geçerli değil. Örnek: http://100.119.168.10:8765"
+    // Şifresiz http yalnız Tailscale adreslerine açık (res/xml/network_security_config.xml)
+    if (!url.isHttps && url.host != "100.119.168.10" && url.host != "ts.net" && !url.host.endsWith(".ts.net")) {
+        return null to "http yalnız PC'nin Tailscale adresiyle (100.119.168.10 ya da …ts.net) çalışır."
+    }
+    return url.toString().trimEnd('/') to null
+}
+
 /** PC servisiyle konuşur (Tailscale üzerinden). */
 class JarvisApi(private val settings: Settings) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -212,14 +233,15 @@ class JarvisApi(private val settings: Settings) {
     /** APK'yı dosyaya indirir; progress 0..1 */
     suspend fun downloadApk(target: java.io.File, progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
         val response = try {
-            client.newCall(Request.Builder().url(settings.serverUrl + "/apk").build()).execute()
+            client.newCall(builder("/apk").build()).execute()
         } catch (e: IOException) {
-            throw ApiException("PC'ye ulaşılamıyor. PC açık mı, Tailscale bağlı mı?")
+            throw ApiException(UNREACHABLE)
         }
         response.use {
             if (!it.isSuccessful) throw ApiException("APK indirilemedi: HTTP ${it.code}", it.code)
             val body = it.body ?: throw ApiException("APK boş geldi.")
-            val total = body.contentLength().coerceAtLeast(1)
+            val expected = body.contentLength()
+            val total = expected.coerceAtLeast(1)
             var done = 0L
             body.byteStream().use { input ->
                 target.outputStream().use { out ->
@@ -233,6 +255,7 @@ class JarvisApi(private val settings: Settings) {
                     }
                 }
             }
+            if (expected > 0 && done != expected) throw ApiException("APK yarım indi, tekrar dene.")
         }
     }
 
@@ -304,6 +327,9 @@ class JarvisApi(private val settings: Settings) {
         return Speech(bytes, engine)
     }
 
+    /** Cevap gecikince çalınan kısa dolgu sesi ("Bir bakayım."). */
+    suspend fun filler(n: Int): ByteArray = raw("/api/tts/phrase/$n", null, true).first
+
     /** Cevap sesinin kare başına yüksekliği (HUD konuşma animasyonu). */
     suspend fun ttsEnvelope(messageId: Long): Envelope =
         call("/api/tts/$messageId/envelope", null, Envelope.serializer())
@@ -313,24 +339,31 @@ class JarvisApi(private val settings: Settings) {
 
     /** Cevap gövdesi + X-Jarvis-TTS başlığı. */
     private suspend fun raw(path: String, body: okhttp3.RequestBody?, auth: Boolean): Pair<ByteArray, String?> = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(settings.serverUrl + path)
+        val request = builder(path)
         if (body != null) request.post(body)
         if (auth) {
             val token = settings.token ?: throw ApiException("Önce Ayarlar'dan PC ile eşleştir.", 401)
             request.header("Authorization", "Bearer $token")
         }
-        val response = try {
-            client.newCall(request.build()).execute()
-        } catch (e: IOException) {
-            throw ApiException("PC'ye ulaşılamıyor. PC açık mı, Tailscale bağlı mı?")
-        }
-        response.use {
-            val bytes = it.body?.bytes() ?: ByteArray(0)
-            if (!it.isSuccessful) {
-                throw ApiException(detail(bytes.decodeToString()) ?: "Hata: HTTP ${it.code}", it.code)
+        // Gövde okunurken de kopabilir (Wi-Fi ↔ mobil geçişi): IOException uygulamayı çökertmesin.
+        try {
+            client.newCall(request.build()).execute().use {
+                val bytes = it.body?.bytes() ?: ByteArray(0)
+                if (!it.isSuccessful) {
+                    throw ApiException(detail(bytes.decodeToString()) ?: "Hata: HTTP ${it.code}", it.code)
+                }
+                bytes to it.header("X-Jarvis-TTS")
             }
-            bytes to it.header("X-Jarvis-TTS")
+        } catch (e: IOException) {
+            throw ApiException(UNREACHABLE)
         }
+    }
+
+    /** Kayıtlı adres bozuksa (eski sürümde yazılmış olabilir) çökmek yerine söyler. */
+    private fun builder(path: String): Request.Builder = try {
+        Request.Builder().url(settings.serverUrl + path)
+    } catch (e: IllegalArgumentException) {
+        throw ApiException("PC adresi geçersiz. Ayarlar → PC adresi'nden düzelt.")
     }
 
     private fun detail(text: String): String? = runCatching {

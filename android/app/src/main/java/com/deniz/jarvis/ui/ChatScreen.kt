@@ -13,6 +13,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import com.deniz.jarvis.R
 import androidx.compose.foundation.clickable
@@ -46,9 +48,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,9 +61,8 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun ChatScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
-    var input by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
-    val send: () -> Unit = { if (vm.send(input)) input = "" }
+    val send: () -> Unit = { if (vm.send(vm.draft)) vm.draft = "" }
 
     LaunchedEffect(vm.items.size, vm.sending) {
         val count = vm.items.size + if (vm.sending) 1 else 0
@@ -119,8 +117,8 @@ fun ChatScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                 )
             } else {
                 OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
+                    value = vm.draft,
+                    onValueChange = { vm.draft = it },
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("Jarvis'e yaz…") },
                     maxLines = 4,
@@ -128,7 +126,7 @@ fun ChatScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                     keyboardActions = KeyboardActions(onSend = { send() }),
                 )
             }
-            if (input.isNotBlank() && !vm.recording) {
+            if (vm.draft.isNotBlank() && !vm.recording) {
                 IconButton(onClick = { send() }, enabled = vm.paired && !vm.sending) {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gönder")
                 }
@@ -145,7 +143,13 @@ fun ChatScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
 fun Modifier.pushToTalk(vm: MainViewModel, enabled: Boolean): Modifier {
     val context = LocalContext.current
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    return pointerInput(enabled) {
+    // TalkBack basılı tutamaz: çift dokunuş kaydı başlatır, bir daha dokununca gönderir
+    return semantics {
+        onClick(label = if (vm.recording) "Kaydı bitir ve gönder" else "Konuşmaya başla") {
+            if (vm.recording) vm.finishRecording() else if (enabled) vm.startRecording()
+            true
+        }
+    }.pointerInput(enabled) {
         if (!enabled) return@pointerInput
         detectTapGestures(onPress = {
             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -157,8 +161,12 @@ fun Modifier.pushToTalk(vm: MainViewModel, enabled: Boolean): Modifier {
             // Kısa bekleme: yana kaydırma (sayfa geçişi) ya da dokunup bırakma kayıt başlatmasın.
             if (kotlinx.coroutines.withTimeoutOrNull(150) { tryAwaitRelease() } != null) return@detectTapGestures
             vm.startRecording()
-            val released = tryAwaitRelease()
-            vm.finishRecording(cancel = !released)
+            var released = false
+            try {
+                released = tryAwaitRelease()
+            } finally { // ekran dönerse/sayfa kapanırsa hareket yarıda kesilir: mikrofon açık kalmasın
+                vm.finishRecording(cancel = !released)
+            }
         })
     }
 }

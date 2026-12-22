@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import subprocess
+import threading
 import time
 
 log = logging.getLogger("jarvis.agent")
@@ -41,10 +42,31 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+_scan_lock = threading.Lock()
+
+
 def start_apps() -> dict[str, str]:
-    """{normalize ad: AppID}"""
-    if time.monotonic() - _cache["at"] < 3600 and _cache["apps"]:
+    """{normalize ad: AppID}. Liste eskiyse eldeki hemen döner, arkada tazelenir (PowerShell 1,7 sn: saatte bir
+    "X aç" bunu bekliyordu)."""
+    if _cache["apps"]:
+        if time.monotonic() - _cache["at"] > 3600 and _scan_lock.acquire(blocking=False):
+            def refresh() -> None:
+                try:
+                    _scan()
+                finally:
+                    _scan_lock.release()
+            threading.Thread(target=refresh, daemon=True, name="apps-refresh").start()
         return _cache["apps"]
+    with _scan_lock:
+        # Az önce denendiyse (okunamadı) her cümlede 20 sn beklenmesin
+        if not _cache["apps"] and time.monotonic() - _cache.get("tried", -1e9) > 60:
+            _cache["tried"] = time.monotonic()
+            _scan()
+    return _cache["apps"]
+
+
+@real_effect({})
+def _scan() -> dict[str, str]:
     try:
         out = subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command",
@@ -162,7 +184,7 @@ def _windows() -> list[tuple[int, str, str]]:
     return found
 
 
-@real_effect(None)
+@real_effect(("", []))
 def _close_targets(spoken: str) -> tuple[str, list]:
     hit = resolve(spoken)
     names = {hit[0]} if hit else set()

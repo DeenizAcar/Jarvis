@@ -56,7 +56,8 @@ switch ($Komut) {
         # Interactive: sadece oturum acikken, kullanicinin kendi hesabiyla (keyring okunabilsin). Yukseltilmis degil.
         $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
         $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-            -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)
+            -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) `
+            -Priority 4  # varsayilan 7 = dusuk islemci/disk onceligi (servis yine de kendini normale alir: prio.py)
         Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal `
             -Settings $settings -Description 'Jarvis PC servisi (oturum acilinca, pencere-siz)' -Force | Out-Null
         Write-Host "Gorev kuruldu: '$TaskName' -> kullanici $user, oturum acilinca."

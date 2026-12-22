@@ -40,10 +40,9 @@ def announce_if_new() -> None:
         return
     if info["version_code"] <= int(last):
         return
-    try:
-        from jarvis.notify.fcm import send
-        send("Jarvis güncellemesi hazır", f"Sürüm {info['version_name']}. Dokun ve güncelle.", "sistem",
-             {"action": "update"})
-        kv_set("apk_announced", str(info["version_code"]))
-    except Exception as e:
-        log.warning("Güncelleme bildirimi gönderilemedi: %s", e)
+    from jarvis.notify import outbox
+
+    # Telefona ulaşılamıyorsa sırada bekler (eskiden her dakika yeniden deneyip log dolduruyordu)
+    outbox.push("Jarvis güncellemesi hazır", f"Sürüm {info['version_name']}. Dokun ve güncelle.", "sistem",
+                {"action": "update"}, ttl_hours=24 * 30, replace=True)
+    kv_set("apk_announced", str(info["version_code"]))

@@ -231,13 +231,30 @@ def show_desktop() -> None:
 
 
 # --- Zamanlayıcı / hatırlatma ----------------------------------------------------------------------------
-_timers: list[dict] = []  # {"at": datetime, "text": str, "timer": threading.Timer}; servis kapanınca kaybolur
+# Kalıcı (KV `timers`): servis/PC yeniden başlarsa hatırlatma kaybolmaz. {"at": datetime, "text", "from_phone", "timer"}
+_timers: list[dict] = []
+_timer_lock = threading.RLock()
+_TIMER_KEY = "timers"
+LATE_LIMIT = timedelta(hours=12)  # bundan eski kaçırılmış hatırlatma artık söylenmez
+
+
+def _persist() -> None:
+    from jarvis.storage.db import kv_set
+
+    rows = [{"at": i["at"].isoformat(), "text": i["text"], "from_phone": bool(i.get("from_phone"))} for i in _timers]
+    kv_set(_TIMER_KEY, json.dumps(rows, ensure_ascii=False) if rows else None)
 
 
 def _fire(item: dict) -> None:
-    if item in _timers:
+    with _timer_lock:
+        if item not in _timers:
+            return  # iptal edildi ya da tick_timers daha önce çaldı
         _timers.remove(item)
+        _persist()
     text = item["text"]
+    late = datetime.now() - item["at"]
+    if late > timedelta(minutes=2):  # PC uyuyordu ya da kapalıydı
+        text = f"Saat {item['at']:%H:%M} hatırlatması, o sırada kapalıydım. {text}"
     from jarvis.modules import pc
 
     away = pc.user_away()
@@ -250,30 +267,68 @@ def _fire(item: dict) -> None:
         log.exception("Hatırlatma PC'de okunamadı")
     if not away and not item.get("from_phone"):
         return  # PC başında: sesli söylemek yeter, telefona bildirim gereksiz
-    try:
-        from jarvis.notify import fcm
+    from jarvis.notify import outbox
 
-        fcm.send("Jarvis hatırlatıyor", text, "sistem")
-    except Exception as e:  # noqa: BLE001
-        log.info("Hatırlatma telefona gitmedi: %s", e)
+    outbox.push("Jarvis hatırlatıyor", text, "sistem", ttl_hours=12)
 
 
-def add_timer(seconds: int, text: str, from_phone: bool = False) -> datetime:
-    at = datetime.now() + timedelta(seconds=seconds)
-    item = {"at": at, "text": text, "from_phone": from_phone}
-    t = threading.Timer(seconds, _fire, args=(item,))
+def _arm(item: dict) -> None:
+    t = threading.Timer(max(0.0, (item["at"] - datetime.now()).total_seconds()), _fire, args=(item,))
     t.daemon = True
     item["timer"] = t
     _timers.append(item)
     t.start()
-    return at
+
+
+def add_timer(seconds: int, text: str, from_phone: bool = False) -> datetime:
+    item = {"at": datetime.now() + timedelta(seconds=seconds), "text": text, "from_phone": from_phone}
+    with _timer_lock:
+        _arm(item)
+        _persist()
+    return item["at"]
+
+
+def restore_timers() -> int:
+    """Servis açılınca: kayıtlı hatırlatmaları yeniden kurar; kapalıyken vakti geçenler (12 saate kadar) hemen söylenir."""
+    from jarvis.storage.db import kv_get
+
+    try:
+        rows = json.loads(kv_get(_TIMER_KEY) or "[]")
+    except ValueError:
+        rows = []
+    n = 0
+    with _timer_lock:
+        for r in rows:
+            try:
+                item = {"at": datetime.fromisoformat(r["at"]), "text": str(r["text"]), "from_phone": bool(r.get("from_phone"))}
+            except (KeyError, ValueError, TypeError):
+                continue
+            if datetime.now() - item["at"] > LATE_LIMIT:
+                continue
+            _arm(item)
+            n += 1
+        _persist()
+    if n:
+        log.info("%d hatırlatma geri yüklendi", n)
+    return n
+
+
+def tick_timers() -> None:
+    """Uyku sırasında threading.Timer'ın saati durur: uyanınca vakti geçmişleri bu çalar (dakikada bir)."""
+    with _timer_lock:
+        due = [i for i in _timers if datetime.now() - i["at"] > timedelta(seconds=5)]
+    for i in due:
+        i["timer"].cancel()
+        _fire(i)
 
 
 def cancel_timers() -> int:
-    n = len(_timers)
-    for item in list(_timers):
-        item["timer"].cancel()
-    _timers.clear()
+    with _timer_lock:
+        n = len(_timers)
+        for item in _timers:
+            item["timer"].cancel()
+        _timers.clear()
+        _persist()
     return n
 
 

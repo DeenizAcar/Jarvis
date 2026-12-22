@@ -14,7 +14,9 @@ from jarvis.storage.db import kv_get
 
 def start_scheduler() -> BackgroundScheduler:
     cfg = load_config().school
-    s = BackgroundScheduler(timezone="Europe/Istanbul")
+    # Uykudan uyanınca kaçan işler bir kez (en çok 10 dk geç) çalışsın; aynı iş üst üste binmesin
+    s = BackgroundScheduler(timezone="Europe/Istanbul",
+                            job_defaults={"misfire_grace_time": 600, "coalesce": True, "max_instances": 1})
     # Okul (brief §5.1-5.2): gece yok
     if cfg.learn_minutes:  # ödevler çabuk haber verilsin (OBS'den sık; OBS güvenlik kodlu, seyrek kalır)
         s.add_job(lambda: school.checked("learn", school.check_learn), "cron", hour=cfg.active_hours,
@@ -53,6 +55,8 @@ def start_scheduler() -> BackgroundScheduler:
         # PC sabah biraz geç açıldıysa da (1 saate kadar) gönder; günde bir kez.
         s.add_job(lambda: school._safe(briefing.send_morning), "cron", hour=h, minute=m, id="morning",
                   misfire_grace_time=3600, coalesce=True)
+        # PC özet saatinde uyuyor olup sonra uyandıysa (cron'un 1 saatlik toleransı da geçtiyse) 3 saate kadar telafi
+        s.add_job(lambda: school._safe(briefing.catch_up), "interval", minutes=10, id="morning_catchup")
         # Servis özet saatinden SONRA başladıysa (PC soğuk açıldı) cron işi ertesi güne kurulur, misfire tolerans
         # işe yaramaz (16 Ara test raporu, hata 7). 3 saate kadar: önce takvim senkronu iste, 2 dk sonra gönder.
         now = datetime.now()
@@ -86,5 +90,24 @@ def start_scheduler() -> BackgroundScheduler:
               next_run_time=datetime.now() + timedelta(seconds=30))
     # Yeni APK derlendiyse telefona haber ver (yerel dosya kontrolü, ağa çıkmaz)
     s.add_job(app_update.announce_if_new, "interval", minutes=1, id="apk_update")
+    # Telefona ulaşamayan bildirimler: kayıt yenilenince hemen (api_fcm), ayrıca 5 dakikada bir denenir
+    from jarvis.modules import commands
+    from jarvis.notify import outbox
+    s.add_job(lambda: school._safe(outbox.flush), "interval", minutes=5, id="outbox")
+    s.add_job(lambda: school._safe(commands.tick_timers), "interval", minutes=1, id="timers")
+    s.add_job(lambda: school._safe(_prune_logs), "interval", hours=24, id="prune",
+              next_run_time=datetime.now() + timedelta(minutes=5))
     s.start()
     return s
+
+
+KEEP_RUNS = 300
+
+
+def _prune_logs() -> None:
+    """Bilgisayar ajanının görev günlükleri sınırsız birikmesin: en yeni 300 kalır."""
+    from jarvis.agent.core import RUNS_DIR
+
+    files = sorted(RUNS_DIR.glob("*.jsonl"), key=lambda p: p.name)
+    for p in files[:-KEEP_RUNS]:
+        p.unlink(missing_ok=True)

@@ -6,9 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.deniz.jarvis.BuildConfig
+import com.deniz.jarvis.Notifications
 import com.deniz.jarvis.data.ApkInfo
+import com.deniz.jarvis.data.Envelope
 import com.deniz.jarvis.data.PanelDto
+import com.deniz.jarvis.data.StatusDto
 import com.deniz.jarvis.data.WakeOnLan
+import com.deniz.jarvis.data.checkServerUrl
 import com.deniz.jarvis.update.Updater
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,8 +26,11 @@ import com.deniz.jarvis.push.FcmRegistrar
 import com.deniz.jarvis.voice.Player
 import com.deniz.jarvis.voice.Recorder
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class ChatItem(
     val key: Long,
@@ -42,11 +49,17 @@ data class ChatItem(
 /** Arkasında müzik çalınan cevaplar (PC'deki hud/index.html ile aynı liste). */
 val MUSIC_INTENTS = setOf("gunaydin", "ozet_morning", "ozet_startup")
 
+private const val MAX_RECORD_MS = 60_000L
+/** STT + yerel komut genelde bundan kısa sürer; geçtiyse soru Claude'a gitmiştir. */
+private const val FILLER_AFTER_MS = 1_800L
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val jarvis = app as JarvisApp
     private val api = jarvis.api
     private val settings = jarvis.settings
     private var nextKey = 0L
+    private val recorder = Recorder(app)
+    private val player = Player(app)
 
     val items = mutableStateListOf<ChatItem>()
     var sending by mutableStateOf(false)
@@ -72,17 +85,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var serverUrl by mutableStateOf(settings.serverUrl)
         private set
 
+    /** Ekranda mıyız (Activity onStart/onStop). Arka planda PC yoklanmaz. */
+    private val foreground = MutableStateFlow(true)
+
+    fun setForeground(on: Boolean) {
+        foreground.value = on
+        if (!on) finishRecording(cancel = true) // ekran kapanınca/uygulamadan çıkınca mikrofon açık kalmasın
+    }
+
     init {
+        player.onInterrupted = { speakingKey = null }
         viewModelScope.launch {
+            var misses = 0
             while (isActive) {
+                foreground.first { it }
                 val was = online
                 online = api.health()
                 vpnUp = vpnActive()
-                if (online == true && was != true) {
-                    wakeStatus = null
-                    learnWol()
+                if (online == true) {
+                    misses = 0
+                    if (was != true) onBackOnline()
+                } else misses++
+                // Kapalı PC'yi sürekli yoklama: 5, 10, 20, en çok 30 sn. Ekrana dönünce hemen bakılır.
+                val wait = if (online == true) 15_000L else (5_000L shl (misses - 1).coerceIn(0, 3)).coerceAtMost(30_000L)
+                withTimeoutOrNull(wait) {
+                    foreground.first { !it }
+                    foreground.first { it }
                 }
-                delay(if (online == true) 15_000 else 5_000)
             }
         }
         checkUpdate()
@@ -95,17 +124,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** PC'ye yeniden ulaşıldı: PC'de olan biteni al, bildirim kaydı düştüyse kendiliğinden yenile. */
+    private suspend fun onBackOnline() {
+        wakeStatus = null
+        if (!paired) return
+        val status = runCatching { api.status() }.getOrNull()
+        learnWol(status)
+        if (status?.push == false) syncPush(force = true, renew = true)
+        loadHistory()
+    }
+
     fun loadHistory() {
         viewModelScope.launch {
             runCatching { api.messages() }.onSuccess { list ->
+                if (sending || recording || speakingKey != null) return@onSuccess // süren konuşmayı bozma
+                // PC'ye hiç gitmemiş son mesajlar (bağlantı yokken yazılan + hata balonu) listede kalsın
+                val unsent = if (items.lastOrNull()?.failed == true) items.takeLastWhile { it.serverId == null } else emptyList()
                 items.clear()
                 list.forEach {
                     items += ChatItem(nextKey++, it.role == "user", it.text, it.source, it.source == "error",
                         serverId = it.id.takeIf { _ -> it.role != "user" })
                 }
+                items += unsent
             }
         }
     }
+
+    /** Sohbet kutusundaki taslak; gönderilemezse geri konur. */
+    var draft by mutableStateOf("")
 
     /** Gönderildiyse true (giriş kutusu ancak o zaman temizlenir). */
     fun send(text: String): Boolean {
@@ -119,6 +165,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 items += ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id, music = r.intent in MUSIC_INTENTS)
             } catch (e: ApiException) {
                 showError(e)
+                if (e.status == 0 && draft.isBlank()) draft = t // PC'ye ulaşmadı: yeniden yazmak zorunda kalma
             } finally {
                 sending = false
             }
@@ -136,8 +183,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ── Ses (Aşama 3): bas-konuş ve cevabı sesli çalma ──
-    private val recorder = Recorder(app)
-    private val player = Player(app)
     var recording by mutableStateOf(false)
         private set
     /** Kayıt sırasındaki anlık ses seviyesi, 0..1. */
@@ -159,9 +204,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         recording = true
         viewModelScope.launch {
+            var left = MAX_RECORD_MS
             while (recording) {
                 micLevel = recorder.level()
                 delay(80)
+                left -= 80
+                if (left <= 0) finishRecording() // buton takılı kalırsa sonsuza kadar kaydetme
             }
             micLevel = 0f
         }
@@ -180,9 +228,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val placeholder = ChatItem(nextKey++, fromUser = true, text = "🎤 …")
         items += placeholder
         sending = true
+        val filler = startFiller()
         viewModelScope.launch {
             try {
                 val r = api.voice(file)
+                filler.cancel()
+                withTimeoutOrNull(2_500) { while (fillerPlaying) delay(40) } // dolgu cümlesi bitsin, üst üste binmesin
                 replace(placeholder.key) { it.copy(text = r.heard ?: "🎤") }
                 lastHeard = r.heard ?: ""
                 lastReply = r.speak
@@ -193,10 +244,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 items.removeAll { it.key == placeholder.key }
                 if (e.status == 422) voiceHint = e.message else showError(e)
             } finally {
+                filler.cancel()
                 sending = false
                 file.delete()
             }
         }
+    }
+
+    // ── Dolgu sesi: cevap gecikirse (Claude) "Bir bakayım." (PC'deki HUD ile aynı üç cümle, bir kez iner) ──
+    private val fillers = mutableMapOf<Int, ByteArray>()
+    private var fillerPlaying = false
+
+    private fun startFiller() = viewModelScope.launch {
+        delay(FILLER_AFTER_MS)
+        val n = (0..2).random()
+        val bytes = fillers[n] ?: runCatching { api.filler(n) }.getOrNull()?.also { fillers[n] = it } ?: return@launch
+        if (!sending) return@launch
+        fillerPlaying = true
+        player.play(bytes) { fillerPlaying = false }
     }
 
     /** Bir cevabı seslendirir; aynı balon çalıyorsa durdurur. */
@@ -210,9 +275,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         speakingKey = item.key
         viewModelScope.launch {
             try {
+                // Zarf sadece HUD animasyonu için: ses onu beklemeden başlar, zarf gelince animasyona katılır.
+                var env: Envelope? = null
+                launch { env = runCatching { api.ttsEnvelope(id) }.getOrNull() }
                 val speech = api.tts(id)
-                // Zarf sadece HUD animasyonu için; alınamazsa ses yine çalar.
-                val env = runCatching { api.ttsEnvelope(id) }.getOrNull()
                 if (speakingKey != item.key) return@launch // bu arada durduruldu
                 replace(item.key) { it.copy(voice = speech.engine) }
                 if (player.isMuted()) voiceHint = "Telefonun medya sesi kapalı; ses tuşuyla aç."
@@ -232,8 +298,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 playing = speakingKey == item.key
                 while (speakingKey == item.key) {
                     val pos = player.positionMs()
-                    speechLevel = if (env == null || pos < 0) 0f
-                    else env.levels.getOrElse(pos * env.fps / 1000) { 0f }
+                    val e = env
+                    speechLevel = if (e == null || pos < 0) 0f else e.levels.getOrElse(pos * e.fps / 1000) { 0f }
                     delay(33)
                 }
                 speechLevel = 0f
@@ -294,6 +360,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 syncCalendar(force = true)
             } catch (e: ApiException) {
                 pairStatus = e.message
+            } catch (e: java.security.GeneralSecurityException) {
+                pairStatus = "Anahtar telefonda saklanamadı (Android Keystore). Telefonu yeniden başlatıp yeni kodla dene."
             }
         }
     }
@@ -307,10 +375,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pushStatus = "Bildirimler için önce eşleştir."
     }
 
-    fun updateServerUrl(url: String) {
-        settings.serverUrl = url
+    /** Ayarlar'daki adres kutusunun taslağı ve hatası. */
+    var urlDraft by mutableStateOf(settings.serverUrl)
+    var urlError by mutableStateOf<String?>(null)
+        private set
+    val urlDirty: Boolean
+        get() = urlDraft.trim().trimEnd('/') != serverUrl
+
+    /** Bozuk adres kaydedilmez (eskiden kaydedilip her açılışta uygulamayı çökertiyordu). */
+    fun saveServerUrl() {
+        val (good, error) = checkServerUrl(urlDraft)
+        urlError = error
+        if (good == null) return
+        settings.serverUrl = good
         serverUrl = settings.serverUrl
+        urlDraft = serverUrl
         online = null
+    }
+
+    /** Çıkarken kaybolacak bir şey var mı (çıkış onayında söylenir). */
+    val unsaved: String?
+        get() = when {
+            draft.isNotBlank() -> "Yazdığın mesaj henüz gönderilmedi."
+            urlDirty -> "PC adresindeki değişikliği kaydetmedin."
+            else -> null
+        }
+
+    var canNotify by mutableStateOf(Notifications.canPost(app))
+        private set
+
+    fun refreshPermissions() {
+        canNotify = Notifications.canPost(getApplication())
     }
 
     // ── PC'yi uyandır (Aşama 5, Wake-on-LAN) ──
@@ -322,9 +417,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         get() = settings.watchNames.joinToString(", ")
 
     /** PC açıkken ağ kartı adresini öğren: PC uyuyunca lazım olacak. */
-    private suspend fun learnWol() {
-        if (!paired) return
-        val status = runCatching { api.status() }.getOrNull() ?: return
+    private fun learnWol(status: StatusDto?) {
+        if (status == null) return
         status.watch?.let { settings.watchNames = it.toSet() }
         val wol = status.wol ?: return
         settings.wolMac = wol.mac
@@ -373,26 +467,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 panelLoading = false
             }
-        }
-    }
-
-    /** "N dk sonra paylaşılacak" bildirimindeki İptal (V5). */
-    fun cancelPublish(id: String?) {
-        val ctx = getApplication<Application>()
-        viewModelScope.launch {
-            val msg = runCatching { api.publishCancel(id).message }
-                .getOrElse { "Paylaşım iptal edilemedi: ${it.message}. \"Paylaşımı iptal et\" demeyi dene." }
-            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
-        }
-    }
-
-    /** Bilgisayar ajanının riskli adım onayı (bildirimdeki Evet/Hayır). */
-    fun agentConfirm(id: String?, answer: Boolean) {
-        val ctx = getApplication<Application>()
-        viewModelScope.launch {
-            val msg = runCatching { api.agentConfirm(id, answer).message }
-                .getOrElse { "Cevap PC'ye ulaşmadı: ${it.message}. \"Evet\" ya da \"hayır\" demeyi dene." }
-            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -511,8 +585,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startUpdate() {
-        val info = update ?: run { checkUpdate(announce = true); return }
         if (updateProgress != null) return
+        val info = update ?: run {
+            // "Güncelleme hazır" bildirimine dokunuldu ama sürüm bilgisi henüz gelmedi: öğren, sonra devam et
+            viewModelScope.launch {
+                updateStatus = "Sürüm bilgisi alınıyor…"
+                runCatching { api.latestApk() }
+                    .onSuccess { latest ->
+                        if (latest.versionCode > BuildConfig.VERSION_CODE) {
+                            update = latest
+                            startUpdate()
+                        } else updateStatus = "Jarvis güncel (${BuildConfig.VERSION_NAME})."
+                    }
+                    .onFailure { updateStatus = it.message }
+            }
+            return
+        }
         val ctx = getApplication<Application>()
         if (!Updater.canInstall(ctx)) {
             needsInstallPermission = true
@@ -535,10 +623,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun syncPush(force: Boolean = false) {
+    fun syncPush(force: Boolean = false, renew: Boolean = false) {
         viewModelScope.launch {
             pushStatus = try {
-                FcmRegistrar.sync(settings, api, force)
+                FcmRegistrar.sync(settings, api, force, renew)
             } catch (e: ApiException) {
                 "Bildirim kaydı başarısız: ${e.message}"
             }

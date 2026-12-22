@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -206,9 +207,21 @@ private fun PanelCard(title: String, updatedAt: String?, content: @Composable Co
 
 @Composable
 fun ObsLoginDialog(vm: MainViewModel) {
-    var code by remember { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    var askClose by rememberSaveable { mutableStateOf(false) }
+    val close = { if (code.isNotBlank()) askClose = true else vm.closeObsLogin() }
+    if (askClose) {
+        AlertDialog(
+            onDismissRequest = { askClose = false },
+            title = { Text("Kaydetmeden çıkılsın mı?") },
+            text = { Text("Yazdığın güvenlik kodu gönderilmedi; OBS girişi yapılmayacak.") },
+            confirmButton = { TextButton(onClick = { askClose = false; vm.closeObsLogin() }) { Text("Çık") } },
+            dismissButton = { TextButton(onClick = { askClose = false }) { Text("Vazgeç") } },
+        )
+        return
+    }
     AlertDialog(
-        onDismissRequest = { vm.closeObsLogin() },
+        onDismissRequest = { close() },
         title = { Text("OBS güvenlik kodu") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -234,7 +247,7 @@ fun ObsLoginDialog(vm: MainViewModel) {
                 Text("Giriş")
             }
         },
-        dismissButton = { TextButton(onClick = { vm.closeObsLogin() }) { Text("İptal") } },
+        dismissButton = { TextButton(onClick = { close() }) { Text("İptal") } },
     )
 }
 

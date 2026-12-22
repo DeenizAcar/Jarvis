@@ -7,18 +7,13 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 class JarvisMessagingService : FirebaseMessagingService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     override fun onNewToken(token: String) {
         val app = application as JarvisApp
-        scope.launch { runCatching { FcmRegistrar.sync(app.settings, app.api) } }
+        // Bu metot arka plan iş parçacığında çalışır ve bitince servis kapanabilir: beklemeden dönülürse istek
+        // yarıda kesiliyordu. PC kapalıysa SyncJob / uygulama açılışı yeniden dener.
+        runBlocking { withTimeoutOrNull(15_000) { runCatching { FcmRegistrar.sync(app.settings, app.api) } } }
     }
 
     /** Uygulama açıkken gelen bildirimi kendimiz gösteririz; arka plandayken sistem gösterir. */
@@ -38,10 +33,5 @@ class JarvisMessagingService : FirebaseMessagingService() {
         val body = message.notification?.body ?: message.data["body"] ?: return
         val extras = message.data.filterKeys { it == "message_id" || it == "publish_id" || it == "confirm_id" }
         Notifications.show(this, message.data["channel"], title, body, message.data["action"], extras)
-    }
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
     }
 }

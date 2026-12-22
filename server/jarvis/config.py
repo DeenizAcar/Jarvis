@@ -5,9 +5,12 @@
 
 from __future__ import annotations
 
+import copy
+import logging
 import os
+import threading
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
@@ -259,29 +262,87 @@ class Config:
     briefing: BriefingConfig = field(default_factory=BriefingConfig)
 
 
-def load_config(path: Path = CONFIG_PATH) -> Config:
-    if not path.exists():
-        return Config()
-    raw = tomllib.loads(path.read_text(encoding="utf-8"))
+log = logging.getLogger("jarvis.config")
+_SECTIONS = {"server": ServerConfig, "brain": BrainConfig, "notify": NotifyConfig, "school": SchoolConfig,
+             "voice": VoiceConfig, "briefing": BriefingConfig, "pc": PcConfig, "watch": WatchConfig,
+             "spotify": SpotifyConfig, "youtube": YouTubeConfig, "tiktok": TikTokConfig,
+             "production": ProductionConfig, "publish": PublishConfig, "agent": AgentConfig}
+# Ayar okunamazsa bunlar açık kalmasın: dışarıya bir şey yapan ya da fareyi alan parçalar
+_OFF_WHEN_BROKEN = ("production", "publish", "youtube", "tiktok", "agent")
+LAST_GOOD = DATA_DIR / "config.last-good.toml"
+_cache: dict[Path, tuple[tuple, Config]] = {}
+_cache_lock = threading.Lock()
+_warned: set[str] = set()
+
+
+def _warn_once(msg: str) -> None:
+    if msg not in _warned:
+        _warned.add(msg)
+        log.error("%s", msg)
+
+
+def _build(raw: dict) -> Config:
     if os.environ.get("JARVIS_NO_SCHEDULER") == "1":
         # Test ortamı: yerel config'te açık olsa da gerçek üretim (claude -p) ve paylaşım ASLA başlamasın
         # (14 Kas: test_router onayı gerçek bir üretimi tetikledi). Testler kendi sahte cfg'lerini verir.
         for sec in ("production", "publish", "agent"):
-            raw[sec] = {**raw.get(sec, {}), "enabled": False}
-    return Config(
-        server=ServerConfig(**raw.get("server", {})),
-        brain=BrainConfig(**raw.get("brain", {})),
-        notify=NotifyConfig(**raw.get("notify", {})),
-        school=SchoolConfig(**raw.get("school", {})),
-        voice=VoiceConfig(**raw.get("voice", {})),
-        briefing=BriefingConfig(**raw.get("briefing", {})),
-        pc=PcConfig(**raw.get("pc", {})),
-        watch=WatchConfig(**raw.get("watch", {})),
-        spotify=SpotifyConfig(**raw.get("spotify", {})),
-        modes=raw.get("modes", {}),
-        youtube=YouTubeConfig(**raw.get("youtube", {})),
-        tiktok=TikTokConfig(**raw.get("tiktok", {})),
-        production=ProductionConfig(**raw.get("production", {})),
-        publish=PublishConfig(**raw.get("publish", {})),
-        agent=AgentConfig(**raw.get("agent", {})),
-    )
+            raw[sec] = {**(raw.get(sec) or {}), "enabled": False}
+    parts = {}
+    for name, cls in _SECTIONS.items():
+        values = raw.get(name) or {}
+        if not isinstance(values, dict):
+            _warn_once(f"config.toml: [{name}] bölüm olmalı; varsayılanlar kullanılıyor.")
+            values = {}
+        known = {f.name for f in fields(cls)}
+        for k in values.keys() - known:  # yanlış yazılmış ayar servisi çökertmesin
+            _warn_once(f"config.toml: [{name}] {k} diye bir ayar yok, yok sayıldı.")
+        parts[name] = cls(**{k: v for k, v in values.items() if k in known})
+    return Config(modes=raw.get("modes") or {}, **parts)
+
+
+def _read(path: Path) -> dict:
+    return tomllib.loads(path.read_text(encoding="utf-8-sig"))  # Not Defteri BOM ekleyebilir
+
+
+def load_config(path: Path = CONFIG_PATH) -> Config:
+    """Ayarlar. Dosya değişmedikçe bellekten gelir (her komutta 5-10 kez çağrılıyor). Dosya bozuksa (yarım kayıt,
+    yazım hatası) servis çökmez: son okunabilen ayarlar kullanılır, o da yoksa güvenli varsayılanlar."""
+    try:
+        st = path.stat()
+    except OSError:
+        return _build({})
+    stamp = (st.st_mtime_ns, st.st_size, os.environ.get("JARVIS_NO_SCHEDULER"))
+    with _cache_lock:
+        hit = _cache.get(path)
+        if hit and hit[0] == stamp:
+            return copy.deepcopy(hit[1])  # çağıran (testler) değiştirirse ortak kopya bozulmasın
+        try:
+            cfg = _build(_read(path))
+        except (OSError, ValueError, TypeError) as e:  # TOMLDecodeError ve UnicodeDecodeError da ValueError
+            _warn_once(f"config.toml okunamadı, son çalışan ayarlar kullanılıyor: {e}")
+            if hit:
+                cfg = hit[1]
+            else:
+                try:
+                    raw = _read(LAST_GOOD) if path == CONFIG_PATH else {}
+                except (OSError, ValueError):
+                    raw = {}
+                if not raw:
+                    raw = {sec: {"enabled": False} for sec in _OFF_WHEN_BROKEN}
+                cfg = _build(raw)
+        else:
+            if path == CONFIG_PATH and not os.environ.get("JARVIS_NO_SCHEDULER"):
+                _keep_good(path)
+        _cache[path] = (stamp, cfg)
+        return copy.deepcopy(cfg)
+
+
+def _keep_good(path: Path) -> None:
+    """Çalışan ayarların kopyası (veri klasöründe, git dışında): açılışta dosya bozuksa buradan devam edilir."""
+    try:
+        data = path.read_bytes()
+        if not LAST_GOOD.is_file() or LAST_GOOD.read_bytes() != data:
+            LAST_GOOD.parent.mkdir(parents=True, exist_ok=True)
+            LAST_GOOD.write_bytes(data)
+    except OSError as e:
+        log.warning("Ayar kopyası saklanamadı: %s", e)

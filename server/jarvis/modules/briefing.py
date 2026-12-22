@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime, timedelta
 
+from jarvis.config import load_config
 from jarvis.modules import calendar as cal
 from jarvis.storage.db import Message, kv_get, kv_set, session
 
@@ -178,13 +179,31 @@ def send_morning(force: bool = False) -> Message | None:
     if not force and kv_get("briefing_sent") == today:
         return None
     msg = save("morning")
-    from jarvis.notify.fcm import send
+    kv_set("briefing_sent", today)  # telefona ulaşamasa da bugünün özeti hazır: her denemede yenisi üretilmesin
+    from jarvis.notify import outbox
 
     body = msg.speak.removeprefix("Günaydın Deniz.").strip() or msg.speak
-    send("Günaydın Deniz ☀️", body[:400], "takvim", {"action": "briefing", "message_id": str(msg.id)})
-    kv_set("briefing_sent", today)
-    log.info("Sabah özeti gönderildi (mesaj %s)", msg.id)
+    lost = outbox.push_many([("Günaydın Deniz ☀️", body[:400])], "takvim",
+                            {"action": "briefing", "message_id": str(msg.id)}, ttl_hours=6)
+    log.info("Sabah özeti %s (mesaj %s)", "sırada bekliyor: telefona ulaşılamıyor" if lost else "gönderildi", msg.id)
     return msg
+
+
+CATCH_UP = timedelta(hours=3)
+
+
+def catch_up(now: datetime | None = None) -> Message | None:
+    """Özet saatinde PC uyuyorduysa uyanınca gönderir (3 saate kadar). Zamanlayıcı 10 dakikada bir bakar."""
+    now = now or datetime.now()
+    when = load_config().briefing.morning_time
+    if not when:
+        return None
+    h, m = (int(x) for x in when.split(":"))
+    start = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    # İlk 5 dakikayı asıl işe bırak (önce takvim senkronu, sonra özet)
+    if not (start + timedelta(minutes=5) <= now <= start + CATCH_UP) or kv_get("briefing_sent") == now.date().isoformat():
+        return None
+    return send_morning()
 
 
 def request_calendar_sync() -> None:

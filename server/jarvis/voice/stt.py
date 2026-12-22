@@ -71,11 +71,23 @@ def _load(device: str):
     started = time.monotonic()
     if device == "cuda":
         _add_cuda_dlls()
-    model = WhisperModel(cfg.stt_model, device=device,
-                         compute_type="float16" if device == "cuda" else "int8",
-                         download_root=str(MODELS_DIR))
+    kw = {"device": device, "compute_type": "float16" if device == "cuda" else "int8", "download_root": str(MODELS_DIR)}
+    try:
+        # Model diskteyse internete hiç çıkma: her açılışta HuggingFace'e soruluyordu, ağ yokken/yavaşken bekletiyor
+        # ve bir kez "Server disconnected" yüzünden CPU'ya düşürmüştü (23 Ara, servis logu).
+        model = WhisperModel(cfg.stt_model, local_files_only=True, **kw)
+    except Exception as e:  # noqa: BLE001 - LocalEntryNotFoundError sınıfı sürüme göre değişiyor
+        if not _missing_locally(e):
+            raise
+        log.info("Whisper modeli diskte yok, indiriliyor (%s)", type(e).__name__)
+        model = WhisperModel(cfg.stt_model, **kw)
     log.info("Whisper yüklendi: %s / %s (%.1f sn)", cfg.stt_model, device, time.monotonic() - started)
     return model
+
+
+def _missing_locally(e: Exception) -> bool:
+    return any(k in type(e).__name__ for k in ("LocalEntryNotFound", "FileNotFound", "RepositoryNotFound")) or \
+        any(k in str(e).lower() for k in ("local_files_only", "snapshot folder", "cannot find", "unable to open file"))
 
 
 def _ensure(force_cpu: bool = False):
@@ -111,7 +123,9 @@ def _decode(data: bytes):
 
 
 # Whisper'ın sessiz/gürültülü kayıtta uydurduğu bilinen cümleler (YouTube altyazılarından ezber).
-_HALLUCINATIONS = ("izlediğiniz için teşekkür", "altyazı m.k", "abone olmayı unutmayın", "bir sonraki videoda")
+_HALLUCINATIONS = ("izlediğiniz için teşekkür", "altyazı m.k", "altyazı mk", "abone olmayı unutmayın", "abone olmayı",
+                   "bir sonraki videoda", "beğenmeyi ve abone", "kanalıma abone", "videoyu beğen", "altyazılar",
+                   "çeviri ve altyazı", "seslendiren", "dinlediğiniz için teşekkür")
 # Ortalama log-olasılık bunun altındaysa Whisper emin değil: uydurma metni komut diye çalıştırma
 # (yanlış anlaşılan cümle Claude'a gidip kota harcamasın), "anlayamadım" de.
 MIN_AVG_LOGPROB = -1.0
@@ -124,6 +138,9 @@ def _run(model, pcm, vad: bool = True) -> tuple[str, float]:
     segments, _info = model.transcribe(
         pcm, language="tr", beam_size=5, vad_filter=vad,
         condition_on_previous_text=False, hotwords=HOTWORDS,
+        # Varsayılan 6 sıcaklıkla yeniden dener: anlaşılmayan 3 sn'lik bir parça 21 sn sürmüş, bu sırada gerçek komutlar
+        # beklemişti. İki deneme yeter: 27 kayıtlık karşılaştırmada metin 26'sında aynı, güven farkı yok (23 Ara).
+        temperature=[0.0, 0.2],
     )
     segments = list(segments)
     text = " ".join(s.text.strip() for s in segments).strip()

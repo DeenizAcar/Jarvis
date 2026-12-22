@@ -70,27 +70,50 @@ def recent_events(hours: int = 24, now: datetime | None = None) -> list[dict]:
     return [e for e in (_load("school_events") or []) if e["at"] >= cutoff]
 
 
-def _notify(title: str, body: str, data: dict | None = None) -> None:
-    try:
-        from jarvis.notify.fcm import send
-        send(title, body, "okul", data)
-    except Exception as e:  # bildirim gitmese de kontrol devam etsin
-        log.warning("Bildirim gönderilemedi: %s", e)
+def _notify_all(events: list[tuple[str, str]], data: dict | None = None, ttl_hours: float = 24 * 7) -> None:
+    """Telefona gider; gidemeyen kaybolmaz (giden kutusunda bekler, PC'de de görünür)."""
+    if events:
+        from jarvis.notify import outbox
+
+        outbox.push_many(events, "okul", data, ttl_hours)
 
 
 class EmptyPage(RuntimeError):
     """Sayfa boş/bakımda geldi: görüntü saklanmaz (yoksa düzelince her şey "yeni" diye bildirilirdi)."""
 
 
-def _guard_empty(source: str, old: dict | None, new: dict, keys: tuple[str, ...]) -> None:
-    """Önceden dolu olan liste(ler) birden boşaldıysa hata say (16 Ara test raporu, hata 13).
-    Notlar dönem içinde kaybolmaz; hepsi birden boşsa sayfa büyük olasılıkla bakımda."""
-    if not old:
-        return
-    if old.get("grades") and not new.get("grades"):
-        raise EmptyPage(f"{source}: not listesi boş geldi (önceki {len(old['grades'])})")
-    if any(old.get(k) for k in keys) and not any(new.get(k) for k in keys):
+EMPTY_ACCEPT = timedelta(hours=36)  # liste bu kadar süre boş kalırsa gerçekten boştur (yeni dönem)
+
+
+def _guard_empty(source: str, old: dict | None, new: dict, keys: tuple[str, ...], now: datetime | None = None) -> None:
+    """Önceden dolu olan listeler birden boşaldıysa (bakım, yarım sayfa) eskisini korur.
+
+    - Hepsi boşsa: EmptyPage (görüntü saklanmaz).
+    - Sadece biri boşsa: o liste eski haliyle taşınır; yoksa düzelince hepsi "Yeni ödev" diye bildirilirdi.
+    - Boşluk 36 saat sürerse kabul edilir: dönem değişince notlar gerçekten boşalıyor ve eski kural
+      kontrolü sonsuza dek "sayfa boş" diye durduruyordu (23 Ara denetimi)."""
+    now = now or datetime.now()
+    since: dict = _load("empty_since") or {}
+    before = dict(since)
+    empty = [k for k in keys if old and old.get(k) and not new.get(k)]
+    for k in keys:
+        if k not in empty:
+            since.pop(f"{source}:{k}", None)
+    fresh = []
+    for k in empty:
+        at = since.setdefault(f"{source}:{k}", now.isoformat(timespec="seconds"))
+        if now - datetime.fromisoformat(at) < EMPTY_ACCEPT:
+            fresh.append(k)
+        else:
+            log.info("%s: %s listesi %s'den beri boş, artık böyle kabul ediliyor", source, k, at)
+            since.pop(f"{source}:{k}", None)
+    if since != before:
+        _store("empty_since", since)
+    if fresh and not any(new.get(k) for k in keys):
         raise EmptyPage(f"{source}: sayfa boş geldi")
+    for k in fresh:
+        log.warning("%s: %s listesi boş geldi, öncekini koruyorum (%d öğe)", source, k, len(old[k]))
+        new[k] = old[k]
 
 
 # ── IEULearn ─────────────────────────────────────────────────────────────────
@@ -103,8 +126,7 @@ def check_learn(notify: bool = True) -> dict:
         _store("learn_snapshot", new)
         _record(events)
     if notify:
-        for title, body in events:
-            _notify(title, body)
+        _notify_all(events)
     return {"events": events, "first_run": old is None}
 
 
@@ -127,7 +149,11 @@ def diff_learn(old: dict, new: dict) -> list[tuple[str, str]]:
 
 def learn_snapshot(max_age_min: int = 30) -> dict | None:
     """Son görüntü; eskiyse tazeler (sohbet ve panel için)."""
+    from jarvis.testguard import testing
+
     snap = _load("learn_snapshot")
+    if testing() and learn_mod.fetch_snapshot.__module__ == learn_mod.__name__:
+        return snap  # testler gerçek IEULearn'e bağlanmasın (23 Ara: boş test veritabanı gerçek ödevleri çekti)
     if snap is None or datetime.now() - datetime.fromisoformat(snap["fetched_at"]) > timedelta(minutes=max_age_min):
         try:
             check_learn()
@@ -241,8 +267,7 @@ def check_reminders(now: datetime | None = None) -> list[tuple[str, str]]:
                 sent.update(f"{it['id']}:{lbl}" for lbl, _ in REMINDERS[i:])
                 break
     _store("reminders_sent", sorted(sent))
-    for title, body in out:
-        _notify(title, body)
+    _notify_all(out, ttl_hours=24)  # hatırlatma bir günden eskiyse anlamı kalmaz
     return out
 
 
@@ -303,8 +328,8 @@ def _obs_expired() -> None:
     first_time = kv_get("obs_session") != "expired"
     kv_set("obs_session", "expired")
     if first_time:
-        _notify("OBS oturumu kapandı", "Notları kontrol edebilmem için güvenlik kodunu gir: Jarvis → Panel.",
-                {"action": "obs_login"})
+        _notify_all([("OBS oturumu kapandı", "Notları kontrol edebilmem için güvenlik kodunu gir: Jarvis → Panel.")],
+                    {"action": "obs_login"})
 
 
 def obs_start_login() -> tuple[bytes, str]:
@@ -342,8 +367,7 @@ def check_obs(notify: bool = True) -> dict:
         _obs_expired()
         return {"skipped": "expired"}
     if notify:
-        for title, body in events:
-            _notify(title, body)
+        _notify_all(events)
     return {"events": events, "first_run": old is None}
 
 
@@ -410,25 +434,23 @@ def checked(name: str, fn) -> None:
          else log.exception)(
             "%s kontrolü başarısız (%d. kez): %s", name, state["count"], e)
         if state["count"] >= FAIL_LIMITS.get(name, FAIL_LIMIT) and not state["notified"]:
-            try:
-                from jarvis.notify.fcm import send
-                send(f"{_SITE[name]} kontrol edilemiyor",
-                     f"Üst üste {state['count']} kontrol başarısız oldu. Son hata: {state['last_error'][:120]}",
-                     "sistem")
-                state["notified"] = True
-            except Exception as ne:
-                log.warning("Bildirim gönderilemedi: %s", ne)
+            from jarvis.notify import outbox
+
+            outbox.push(f"{_SITE[name]} kontrol edilemiyor",
+                        f"Üst üste {state['count']} kontrol başarısız oldu. Son hata: {state['last_error'][:120]}",
+                        "sistem", ttl_hours=48, replace=True)
+            state["notified"] = True
         _store(key, state)
         return
     if isinstance(res, dict) and res.get("skipped"):  # ör. OBS oturumu kapalı: ne hata ne düzelme sayılır
         return
     if state["count"]:
         if state["notified"]:
-            try:
-                from jarvis.notify.fcm import send
-                send(f"{_SITE[name]} yine çalışıyor", "Kontroller tekrar başarılı.", "sistem")
-            except Exception as ne:
-                log.warning("Bildirim gönderilemedi: %s", ne)
+            from jarvis.notify import outbox
+
+            outbox.drop(f"{_SITE[name]} kontrol edilemiyor")  # hiç ulaşmadıysa ikisini birden yollamanın anlamı yok
+            outbox.push(f"{_SITE[name]} yine çalışıyor", "Kontroller tekrar başarılı.", "sistem", ttl_hours=24,
+                        replace=True)
         _store(key, {"count": 0, "notified": False})
 
 

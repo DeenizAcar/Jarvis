@@ -28,12 +28,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.deniz.jarvis.BuildConfig
-import com.deniz.jarvis.Notifications
 
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
     val context = LocalContext.current
-    var url by rememberSaveable { mutableStateOf(vm.serverUrl) }
     var code by rememberSaveable { mutableStateOf("") }
 
     Column(
@@ -81,12 +79,20 @@ fun SettingsScreen(vm: MainViewModel) {
 
         Section("Bildirimler") {
             Text(
-                if (Notifications.canPost(context)) "Bildirim izni: verildi"
-                else "Bildirim izni: verilmedi (Android ayarlarından Jarvis'e izin ver)"
+                if (vm.canNotify) "Bildirim izni: verildi"
+                else "Bildirim izni: verilmedi. İzin olmadan ödev, not ve hatırlatma bildirimleri görünmez."
             )
+            if (!vm.canNotify) {
+                Button(onClick = {
+                    context.startActivity(
+                        android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    )
+                }) { Text("Bildirim iznini aç") }
+            }
             Text(vm.pushStatus)
             if (vm.paired) {
-                OutlinedButton(onClick = { vm.syncPush(force = true) }) { Text("Bildirim kaydını yenile") }
+                OutlinedButton(onClick = { vm.syncPush(force = true, renew = true) }) { Text("Bildirim kaydını yenile") }
             }
         }
 
@@ -107,9 +113,11 @@ fun SettingsScreen(vm: MainViewModel) {
 
         Section("PC adresi") {
             OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
+                value = vm.urlDraft,
+                onValueChange = { vm.urlDraft = it },
                 singleLine = true,
+                isError = vm.urlError != null,
+                supportingText = vm.urlError?.let { { Text(it) } },
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
@@ -118,8 +126,8 @@ fun SettingsScreen(vm: MainViewModel) {
                 style = MaterialTheme.typography.bodySmall,
             )
             Button(
-                onClick = { vm.updateServerUrl(url) },
-                enabled = url.trim().trimEnd('/') != vm.serverUrl,
+                onClick = { vm.saveServerUrl() },
+                enabled = vm.urlDirty,
             ) { Text("Kaydet") }
         }
 

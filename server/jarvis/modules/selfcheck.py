@@ -20,7 +20,7 @@ def _checks() -> list[tuple[str, bool, str]]:
     from jarvis.voice import stt
     dev = stt._device
     out.append(("Whisper", dev == "cuda", "Whisper ekran kartında" if dev == "cuda"
-                else f"Whisper işlemcide (yavaş)" if dev else "Whisper henüz yüklenmedi"))
+                else "Whisper işlemcide (yavaş)" if dev else "Whisper henüz yüklenmedi"))
 
     from jarvis.secrets import get_secret
     n = sum(1 for k in ("claude_oauth_token", "claude_oauth_token_2") if get_secret(k))
@@ -38,7 +38,18 @@ def _checks() -> list[tuple[str, bool, str]]:
         fcm = load_config().notify.service_account_path().exists()
     except Exception:  # noqa: BLE001
         fcm = False
-    out.append(("Bildirim", fcm, "telefon bildirimi hazır" if fcm else "Firebase anahtarı yok: bildirim gitmez"))
+    from jarvis.notify import outbox
+
+    # Anahtar dosyasının varlığı yetmez: 18-22 Ara'da telefonun kaydı düşmüştü, burada "hazır" yazıyordu
+    reg, wait = outbox.phone_registered(), len(outbox.pending())
+    if not fcm:
+        text = "Firebase anahtarı yok: bildirim gitmez"
+    elif not reg:
+        text = "telefonun bildirim kaydı yok: telefonda Tailscale'i ve Jarvis'i aç" + \
+            (f" ({wait} bildirim bekliyor)" if wait else "")
+    else:
+        text = f"{wait} bildirim telefona ulaşamadı, sırada" if wait else "telefon bildirimi hazır"
+    out.append(("Bildirim", fcm and reg and not wait, text))
 
     from sqlmodel import Session, select
 
