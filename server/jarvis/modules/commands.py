@@ -21,7 +21,7 @@ from pathlib import Path
 log = logging.getLogger("jarvis.commands")
 
 # --- Siteler ---------------------------------------------------------------------------------------------
-# Söylenen ad (normalize, eksiz) → adres. Uygulaması kurulu olsa da web'i açılır (WhatsApp Web: Güzin acil ile aynı).
+# Söylenen ad (normalize, eksiz) → adres. Uygulaması kurulu olsa da web'i açılır.
 SITES: dict[str, str] = {
     "gmail": "https://mail.google.com", "mail": "https://mail.google.com", "e posta": "https://mail.google.com",
     "mailim": "https://mail.google.com", "whatsapp": "https://web.whatsapp.com", "instagram": "https://www.instagram.com",
@@ -259,10 +259,10 @@ def _fire(item: dict) -> None:
 
     away = pc.user_away()
     try:
-        from jarvis.modules import watch
+        from jarvis.modules import pc_voice
 
-        if watch.session_unlocked():
-            watch.speak_on_pc(text)
+        if pc_voice.session_unlocked():
+            pc_voice.speak_on_pc(text)
     except Exception:  # noqa: BLE001
         log.exception("Hatırlatma PC'de okunamadı")
     if not away and not item.get("from_phone"):

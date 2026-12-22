@@ -1,4 +1,4 @@
-"""Bakım + Güzin acil testi (ağ, ses ve bildirim sahte; geçici veri klasörü).
+"""Bakım testi (ağ, ses ve bildirim sahte; geçici veri klasörü).
 
     uv run python tests/test_maintenance.py
 """
@@ -65,39 +65,6 @@ for _ in range(3):
 check("obs: 3 hatada bildirim (eşik değişmedi)", len(sent) == 1)
 school.checked("obs", lambda: None)
 sent.clear()
-
-# ── Güzin acil ──
-from jarvis.modules import pc, watch  # noqa: E402
-
-cfg = config.load_config()
-cfg.watch.open_after_seconds = 1
-cfg.watch.names = ["Güzin"]
-watch.load_config = lambda *a, **k: cfg
-opened, spoken = [], []
-pc.open_url = lambda u, monitor=None: opened.append(u) or True
-pc.windows_of = lambda exes: []
-watch.speak_on_pc = lambda t: spoken.append(t) or True
-watch.session_unlocked = lambda: True
-watch.set_enabled(True)
-
-check("başkası duyurulmaz", not watch.incoming("Ahmet")["alert"])
-r = watch.incoming("GÜZİN")
-check("Güzin → PC'de duyuru", r["alert"] and r["spoken_on"] == "pc" and spoken == ["Güzin yazdı."])
-check("5 dk içinde tekrar duyurulmaz", not watch.incoming("Güzin")["alert"])
-time.sleep(1.5)
-check("bakılmazsa WhatsApp Web açılır", opened == [watch.WHATSAPP_WEB])
-watch._last_alert.clear()
-opened.clear()
-watch.incoming("Güzin")
-check("telefonda bakılınca iptal", watch.seen("Güzin"))
-time.sleep(1.5)
-check("iptalden sonra açılmaz", opened == [])
-watch.session_unlocked = lambda: False
-watch._last_alert.clear()
-check("PC kilitliyse telefon söyler", watch.incoming("Güzin")["spoken_on"] == "phone")
-watch.set_enabled(False)
-watch._last_alert.clear()
-check("kapalıyken duyuru yok", not watch.incoming("Güzin")["alert"])
 
 # ── OBS: oturum düşünce gelen "Yönlendirme Yapılıyor" sayfası = oturum kapalı (14 Kas) ──
 from jarvis.modules.obs import ObsClient  # noqa: E402

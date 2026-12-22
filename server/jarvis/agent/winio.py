@@ -32,6 +32,10 @@ for _f, _res, _args in [
     ("SetForegroundWindow", wintypes.BOOL, [wintypes.HWND]),
     ("IsIconic", wintypes.BOOL, [wintypes.HWND]),
     ("ShowWindow", wintypes.BOOL, [wintypes.HWND, ctypes.c_int]),
+    ("IsWindowVisible", wintypes.BOOL, [wintypes.HWND]),
+    ("GetWindowRect", wintypes.BOOL, [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]),
+    ("GetWindowLongW", wintypes.LONG, [wintypes.HWND, ctypes.c_int]),
+    ("GetWindowThreadProcessId", wintypes.DWORD, [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]),
 ]:
     getattr(user32, _f).restype = _res
     getattr(user32, _f).argtypes = _args
@@ -81,6 +85,56 @@ def foreground() -> tuple[int, str]:
     if hwnd:
         user32.GetWindowTextW(hwnd, buf, n + 1)
     return hwnd, buf.value
+
+
+def _process_name(hwnd: int) -> str:
+    """"chrome.exe"; okunamazsa (yönetici penceresi) ""."""
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    h = k32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ""
+    try:
+        buf, n = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+        return buf.value.rsplit("\\", 1)[-1] if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)) else ""
+    finally:
+        k32.CloseHandle(h)
+
+
+def windows() -> list[dict]:
+    """Görünen üst düzey pencereler, üstten alta: {hwnd, title, process, rect (sol, üst, sağ, alt), layered}."""
+    dwm = ctypes.WinDLL("dwmapi")
+    out: list[dict] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(hwnd, _):
+        if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
+            return True
+        n = user32.GetWindowTextLengthW(hwnd)
+        if not n:
+            return True
+        cloaked = wintypes.DWORD()
+        dwm.DwmGetWindowAttribute(wintypes.HWND(hwnd), 14, ctypes.byref(cloaked), 4)  # başka sanal masaüstünde / askıda
+        if cloaked.value:
+            return True
+        buf = ctypes.create_unicode_buffer(n + 1)
+        user32.GetWindowTextW(hwnd, buf, n + 1)
+        r = wintypes.RECT()  # 9 = gölgesiz gerçek çerçeve
+        if dwm.DwmGetWindowAttribute(wintypes.HWND(hwnd), 9, ctypes.byref(r), ctypes.sizeof(r)) != 0:
+            user32.GetWindowRect(hwnd, ctypes.byref(r))
+        if r.right - r.left > 1 and r.bottom - r.top > 1:
+            out.append({"hwnd": hwnd, "title": buf.value, "process": _process_name(hwnd),
+                        "rect": (r.left, r.top, r.right, r.bottom),
+                        "layered": bool(user32.GetWindowLongW(hwnd, -20) & 0x80000)})  # WS_EX_LAYERED: saydam olabilir
+        return True
+
+    user32.EnumWindows(each, 0)
+    return out
 
 
 def active_monitor() -> tuple[int, int, int, int]:

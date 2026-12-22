@@ -92,7 +92,6 @@ def _help(_: str) -> RouterReply:
         "- Spotify (PC'de): \"omagad listemi çal\", \"<sanatçı ya da şarkı> çal\", \"müziği durdur\", \"sonraki şarkı\", "
         "\"sesi yüzde 40 yap\", \"ne çalıyor\"\n"
         "- Modlar: \"oyun modu\", \"iyi geceler\" (sessiz profil), \"günaydın\", \"güzin film\", \"güzin oyun\"\n"
-        "- \"güzin acil modu\" / \"güzin acil kapat\": Güzin yazınca haber veririm\n"
         "- \"neden konuları\": Neden? serisi için konu adayları; \"üçüncüyü yap\" onaylar ve videoyu ürettirir\n"
         "- \"üretim ne durumda\", \"sıradaki videoyu yap\", \"üretimi tekrar dene\": video üretimi\n"
         "- \"paylaşımı iptal et\", \"paylaşım ne durumda\", \"paylaşımı tekrar dene\": video paylaşımı\n"
@@ -691,19 +690,6 @@ _MUSIC: dict[str, re.Pattern] = {
     # "kapıyı çal", "telefonumu çal" müzik değil (16 Ara test raporu, hata 11)
     "cal": re.compile(rf"^(spotifyda |spotifydan )?(?P<q>.+?){_NEREDE} çal$"),
 }
-
-_ACIL = re.compile(r"^güzin acil( modu(nu)?)?( (?P<s>aç|başlat|açık|kapat|kapalı|durdur))?$")
-
-
-def _acil(t: str) -> RouterReply:
-    from jarvis.modules import watch
-
-    s = _ACIL.match(t).group("s") or "aç"
-    on = s not in ("kapat", "kapalı", "durdur")
-    watch.set_enabled(on)
-    return _say("guzin_acil", "Güzin acil açık: Güzin yazınca haber vereceğim." if on
-                else "Güzin acil kapalı.")
-
 
 _KONU = re.compile(r"^(neden (konuları|için konu(lar)?( öner)?|serisi(ne|nin)? (konu|konuları)( öner)?)"
                    r"|yeni (video )?konular(ı)?( neler)?|konu önerileri(ni)?( (söyle|oku|ver))?)$")
@@ -1371,7 +1357,6 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("iptal", _IPTAL, _iptal),
     ("dur", _DUR, _dur),
     ("belirsiz", _BELIRSIZ, _belirsiz),
-    ("guzin_acil", _ACIL, _acil),
     ("konu", _KONU, _konu),
     ("konu_sec", _KONU_SEC, _konu_sec),
     ("konu_liste", re.compile(r"^(onaylanan|onayladığım|sıradaki|bekleyen) (neden )?konular(ım)?( neler| hangileri)?$"),
@@ -1524,7 +1509,7 @@ _THEN = re.compile(r" ?(?:,|;|\bve\b|\bardından\b|(?<!dakika )(?<!saniye )(?<!s
 MAX_PARTS = 5
 # Parça olabilecek niyetler: ne yapacağı kalıptan belli, tek adımlı olanlar (ajan, Claude'luk işler değil)
 _PARCA = {"saat", "tarih", "odev", "odev_ac", "devamsizlik", "not", "takvim", "ozet", "iyi_geceler", "ekran_kapat", "pc_guc", "mod",
-          "guzin_acil", "youtube", "isik", "ses", "hava", "zamanlayici", "saat_hatirlat", "zaman_iptal", "ekran_goruntusu",
+          "youtube", "isik", "ses", "hava", "zamanlayici", "saat_hatirlat", "zaman_iptal", "ekran_goruntusu",
           "masaustu", "ayar", "ara", "git", "uygulama_kapat", "tesekkur"}
 
 

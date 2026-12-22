@@ -40,11 +40,6 @@ class Settings(context: Context) {
         get() = prefs.getString("wol_broadcast", null)
         set(value) = prefs.edit { putString("wol_broadcast", value) }
 
-    /** "Güzin acil": WhatsApp'ta izlenen adlar (PC'den, /api/status → watch). */
-    var watchNames: Set<String>
-        get() = prefs.getStringSet("watch_names", null) ?: setOf("Güzin")
-        set(value) = prefs.edit { putStringSet("watch_names", value) }
-
     val deviceName: String
         get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 }

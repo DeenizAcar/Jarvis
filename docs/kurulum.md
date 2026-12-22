@@ -219,12 +219,7 @@ Konumdaki tüm ışıklar ("Deniz Oda"). Oturum kilitliyken çalışmaz.
   CurseForge, WPS, Xbox, Steam penceresi). Liste `config.toml` `[modes.guzin_film]` ile değiştirilir.
   Kaydedilmemiş işi olan uygulama "kaydet?" diye sorar (zorla kapatılmaz).
 - **"Güzin oyun"**: Discord yan, Steam ana, ışık %100.
-- **"Güzin acil"** (varsayılan açık; "güzin acil kapat" / "güzin acil modu"): telefonda WhatsApp'ta Güzin'den
-  bildirim gelince PC açıksa (kilitli değilse) PC hoparlöründen, değilse telefondan "Güzin yazdı" der.
-  2 dk içinde telefonda bildirim açılmaz/kaldırılmazsa PC'de WhatsApp Web açılır (PC kilitliyse açılmaz).
-  5 dk boyunca tekrar haber vermez. **Kurulum:** telefonda Jarvis → Ayarlar → "Bildirim erişimini aç" →
-  Jarvis'i işaretle (APK 0.5.1+). Sadece gönderenin adına bakılır; mesaj içeriği okunmaz/gönderilmez.
-  Ayar: `[watch]` (names, open_after_seconds, cooldown_seconds).
+- "Güzin acil" ("Güzin yazdı" uyarısı) 23 Ara'da kaldırıldı (APK 0.5.6).
 
 ### Control Center profili
 `scripts\control-center-profil.ps1 durum|performance|entertainment|quiet`. Uygulamanın API'si yok;

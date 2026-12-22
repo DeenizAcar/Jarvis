@@ -10,7 +10,7 @@ from jarvis.router.intents import normalize as _norm
 _raw = _sp.run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress"],
                capture_output=True, timeout=40).stdout
 apps._cache["apps"] = {_norm(a["Name"]): a["AppID"] for a in _json.loads(_raw.decode("utf-8", "replace"))}
-from jarvis.modules import pc, spotify, topics, youtube, school, commands, smartthings, watch, briefing, social, production, publish, selfcheck
+from jarvis.modules import pc, spotify, topics, youtube, school, commands, smartthings, briefing, social, production, publish, selfcheck
 from jarvis.router import intents, pending
 def _boom(*a, **k): raise RuntimeError("SIDE EFFECT BLOCKED %r" % (a[:1],))
 subprocess.run = subprocess.Popen = _boom
@@ -34,7 +34,6 @@ topics.todays = lambda today=None: ["Süt neden kesilir?", "Deniz neden tuzludur
 topics.desktop = lambda: pathlib.Path(tempfile.mkdtemp())
 school.open_on_pc = lambda urls, limit=6: calls.append(("open_homework", len(urls))) or len(urls)
 briefing.build = lambda kind: ("özet", "özet")
-watch.set_enabled = lambda on: calls.append(("watch", on))
 production.on_approved = lambda: "x"
 production.run_due = lambda: (calls.append(("produce",)) or True, "üretim")
 production.retry_failed = lambda: 0

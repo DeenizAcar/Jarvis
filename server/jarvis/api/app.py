@@ -271,33 +271,16 @@ def api_status(device: Device = Depends(require_device)) -> dict:
         "device": device.name,
         "claude_session": kv_get(BRAIN_SESSION_KEY) is not None,
         "wol": _wol(),
-        "watch": _watch_names(),
+        "watch": [],  # APK 0.5.5 ve öncesi: izlenecek kimse yok ("Güzin yazdı" uyarısı 23 Ara'da kaldırıldı)
         # False: PC'de bu telefonun bildirim kaydı yok (düşmüş) → uygulama yeniden kaydolur (APK 0.5.5+)
         "push": bool(device.fcm_token) if device.id is not None else None,
     }
 
 
-def _watch_names() -> list[str]:
-    from jarvis.modules import watch
-    return watch.names() if watch.enabled() else []
-
-
-class WatchIn(BaseModel):
-    sender: str = Field(min_length=1, max_length=200)  # sadece bildirim başlığı (gönderen), içerik değil
-
-
 @app.post("/api/watch/message")
-def api_watch_message(body: WatchIn, device: Device = Depends(require_device)) -> dict:
-    """Telefon: izlenen kişiden WhatsApp bildirimi geldi. Duyuru PC'de yapıldıysa spoken_on = "pc"."""
-    from jarvis.modules import watch
-    return watch.incoming(body.sender)
-
-
-@app.post("/api/watch/seen")
-def api_watch_seen(body: WatchIn, device: Device = Depends(require_device)) -> dict:
-    """Telefon: o bildirim açıldı ya da kaldırıldı → PC'de WhatsApp Web açılmasın."""
-    from jarvis.modules import watch
-    return {"cancelled": watch.seen(body.sender)}
+def api_watch_message(device: Device = Depends(require_device)) -> dict:
+    """APK 0.5.5 ve öncesi için: cevap alamazsa "Güzin yazdı"yı telefon kendisi söylüyordu. 0.5.6 kurulunca silinebilir."""
+    return {"alert": False, "spoken_on": None}
 
 
 class PublishCancelIn(BaseModel):

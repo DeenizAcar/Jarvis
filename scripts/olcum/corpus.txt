@@ -247,8 +247,8 @@ mod|oyun modu|('mode', 'oyun')
 mod|oyun modunu aç|('mode', 'oyun')
 mod|oyun moduna geç|('mode', 'oyun')
 mod|güzin film|('mode'
-guzin_acil|güzin acil modu
-guzin_acil|güzin acil modunu kapat
+-|güzin acil modu
+-|güzin acil modunu kapat
 konu|neden konuları
 uretim_durum|üretim ne durumda
 uretim_baslat|sıradaki videoyu yap

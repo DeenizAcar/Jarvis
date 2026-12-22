@@ -96,21 +96,6 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        Section("Önemli mesajlar (Güzin acil)") {
-            val granted = androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context)
-                .contains(context.packageName)
-            Text(
-                if (granted) "Bildirim erişimi: verildi. WhatsApp'ta ${vm.watchNames} yazınca haber veririm."
-                else "WhatsApp'ta Güzin yazınca haber verebilmem için bildirim erişimi gerekiyor. " +
-                    "Sadece gönderenin adına bakarım; mesajı okumam, kaydetmem."
-            )
-            if (!granted) {
-                Button(onClick = {
-                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                }) { Text("Bildirim erişimini aç") }
-            }
-        }
-
         Section("PC adresi") {
             OutlinedTextField(
                 value = vm.urlDraft,

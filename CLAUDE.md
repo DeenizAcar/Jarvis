@@ -29,7 +29,7 @@ LOCALAPPDATA/Masaüstü'ne yazma Terminal panelinden) bu dosyada da geçerli say
   Center profilleri, APK 0.5.0). 13 Kas testi: oyun modu + "YouTube …" çalıştı, güç komutları Whisper
   duyuşları ("Bilgisayarı kilitli", "Seri Uyut") yüzünden tutmuyordu → 14 Kas gecesi düzeltildi + uyku için
   SeShutdownPrivilege açılıyor. Aynı gece: Spotify API yerine arayüz otomasyonu (Deniz'in kararı),
-  Güzin modları (film/oyun/acil, SmartThings ışık), APK 0.5.1, bakım (yedek + hata bildirimi), Neden? konu
+  Güzin modları (film/oyun, SmartThings ışık), APK 0.5.1, bakım (yedek + hata bildirimi), Neden? konu
   adayları. **Aşama 5 commit'lendi (14 Kas).** Telefonla yapılacak testler: `docs/test-listesi.md`.
   **Kuyruk 3 = V1 istatistik:** 14 Kas gecesi YouTube kısmı + A/B oy sayımı yazıldı ve commit'lendi (sahte verili
   testler geçti, servis yeni kodla canlı). **14 Kas sabahı iki kanal bağlandı** (proje "Jarvis YouTube", Testing modu,
@@ -227,12 +227,11 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   orana göre tıklama + okunan değerle düzeltme; ışık kapalıysa önce ActionButton Invoke). Azaltma ve kapalıdan
   açma çalışıyor; artırmada tıklama her zaman tutmuyordu → 16 Ara: önce tutamaç sürüklenir, sonra tıklamayla düzeltilir.
   Okunan seviye hedeften >4 farklıysa `set_level` False, Jarvis gerçek seviyeyi söyler (`smartthings.last_level`).
-- **Güzin acil** (`modules/watch.py`, Android `push/MessageWatcher.kt` NotificationListenerService): sadece
-  gönderen adı gelir; PC kilitli değilse PC hoparlöründen (`winsound`, TTS mp3 → wav), değilse telefon
-  Android TTS. 2 dk sonra WhatsApp Web (`/api/watch/seen` iptal eder).
+- **"Güzin yazdı" uyarısı (Güzin acil) 23 Ara'da Deniz'in isteğiyle kaldırıldı** (PC + telefon, APK 0.5.6). Geri ekleme/önerme. `modules/pc_voice.py`
+  = PC hoparlöründen söyleme + kilit durumu. `/api/watch/message` boş cevabı sadece APK ≤0.5.5 içindir; telefon 0.5.6 olunca sil.
 - **PowerShell betikleri:** değişken adları büyük/küçük harf ayırmaz (`$C` = `$c`); iki kez bu yüzden bozuldu.
 - **Testler:** `uv run python tests/test_router.py` (kalıplar, yan etkiler sahte) ve `tests/test_maintenance.py`
-  (yedek, okul hata bildirimi, Güzin acil). Yeni kalıp eklerken test_router'a satır ekle. Ses/ışık gece denenmez.
+  (yedek, okul hata bildirimi). Yeni kalıp eklerken test_router'a satır ekle. Ses/ışık gece denenmez.
 - **Bakım:** veritabanı yedeği `data/backups/jarvis-<tarih>.db` (son 7, `storage/backup.py`, 6 saatte bir bakılır);
   IEULearn/OBS kontrolü üst üste 3 kez başarısızsa tek "sistem" bildirimi, düzelince "yine çalışıyor" (`school.checked`).
 - **Neden? konu adayları** (`modules/topics.py`, V3'ün ilk parçası): YouTube/Google otomatik tamamlama
@@ -399,6 +398,9 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   (Claude'un `run`'ı) güç ve ajan için her zaman sorar. `pending.take()` atomik (`kv_take`): iki "evet"ten biri alır. Yeni kalıpta
   `scripts/olcum/run_corpus.py` ile olumsuz cümleleri de dene.
 - **Ajan kapısı** `agent/risk.py` (saf fonksiyonlar): yeni riskli düğme/adres/tuş oraya, vakası `test_agent.py`'ye.
+- **Ajan gizlilik kapısı** `agent/privacy.py` (23 Ara, Deniz'in kararı): Gemini'ye görüntü SADECE `privacy.look()` ile gider. Önde banka/ödeme,
+  şifre yöneticisi, şifre ya da kart alanı, e-Devlet varsa hiçbir şey gitmez ve görev durur; arkadaki hassas pencere karartılır. Tarayıcıda
+  karar adresle (`uia-durum.ps1` `Get-Page`), sayfa okunamazsa gönderilmez. Ek kelime: `[agent] private_words`. Vaka: `test_privacy.py`.
 - **Konuşma metni** `voice/speech_text.py` (yüzde, para, tarih, C#, tablo); vaka: `test_speech.py`.
 - **Hatırlatmalar kalıcı** (KV `timers`). **Ayar** bozulursa `data/config.last-good.toml` kullanılır. **Learn** boş sayfayı 36 saat kabul etmez.
 - **HUD:** cümle bitince 380 ms'de önden STT (`EARLY_MS`), 800 ms'de bitiş (`END_MS`). `shadowBlur` KULLANMA (kare 13 kat pahalı).

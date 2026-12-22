@@ -67,13 +67,6 @@ control_center = true              # modların "profile" adımı Control Center 
 # say = "Ders modu hazır."
 # steps = [{ profile = "quiet" }, { url = "https://learn.ieu.edu.tr", monitor = "ana" }, { spotify = "lofi" }]
 
-# "Güzin acil": WhatsApp'ta bu adlardan biri yazınca haber ver, 2 dk bakılmazsa PC'de WhatsApp Web aç
-[watch]
-enabled = true
-names = ["Güzin"]
-open_after_seconds = 120
-cooldown_seconds = 300
-
 [school]
 check_hours = "8,11,14,17,20,23"   # IEULearn/OBS kontrol saatleri (gece yok)
 active_hours = "8-23"              # hatırlatma ve OBS "canlı tut" saatleri

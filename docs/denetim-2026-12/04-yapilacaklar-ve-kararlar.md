@@ -39,8 +39,8 @@
 | 4 | Telefon: hızlı ayar kutusu ve yan tuş (yan tuşta Gemini'nin yerine geçer) | Kutu evet, yan tuş dene |
 | 5 | Widget için ek kütüphane | Evet |
 | 6 | Paylaşılan fotoğrafın Google'a (Gemini) gitmesi | Sadece sen paylaşınca |
-| 7 | Ajan banka/şifre yöneticisi penceresindeyken ekran görüntüsü Gemini'ye gitsin mi? | **Hayır**, engelleyelim |
-| 8 | Güzin duyurusu telefon sessizdeyken konuşsun mu? | Hayır, titreşim yeter |
+| 7 | Ajan banka/şifre yöneticisi penceresindeyken ekran görüntüsü Gemini'ye gitsin mi? | ✅ Karar: engelle. **Yapıldı** (23 Ara, `agent/privacy.py`) |
+| 8 | Güzin duyurusu telefon sessizdeyken konuşsun mu? | ✅ Uyarı tamamen kaldırıldı (23 Ara, APK 0.5.6) |
 | 9 | Anlamsal yönlendirici modeli (e5-small) | Önce gölge modda |
 | 10 | FreyaTTS denemesi (~1,5 GB ekran kartı belleği) | Sonra |
 | 11 | Ses kimliği | Sonra; asla tek başına yetki değil |
@@ -49,7 +49,7 @@
 
 | Öncelik | İş |
 |---|---|
-| 1 | Hassas pencerelerde ekran görüntüsünü kesmek (karar 7) |
+| ✅ | Hassas pencerelerde ekran görüntüsünü kesmek (karar 7): yapıldı |
 | 2 | Işık, Spotify ve ajan için ortak fare kilidi |
 | 3 | Ses akışı ve sürekli açık PowerShell (hız raporu 2.5) |
 | 4 | Whisper'ın "konuşma yok" olasılığını kullanmak |
@@ -61,7 +61,7 @@
 
 ## 4.5 Önerdiğim sıra
 
-1. **Bu hafta:** 4.1 ve 4.2, sonra gizlilik kapısı, hassas pencere engeli, "not al", gecikmeli komut.
+1. **Bu hafta:** 4.1 ve 4.2, sonra gizlilik kapısı, ~~hassas pencere engeli~~ ✅, "not al", gecikmeli komut.
 2. **Sonraki:** söz kesme, oyun yöneticisi, Claude Code köprüsü.
 3. **Şubat'tan önce:** ders programı PDF'i, IEULearn duyuruları (yeni dönem başlıyor).
 4. **Sonra:** widget, hızlı ayar kutusu, paylaş.

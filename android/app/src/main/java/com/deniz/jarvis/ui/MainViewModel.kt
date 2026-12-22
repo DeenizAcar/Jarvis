@@ -413,13 +413,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var wakeStatus by mutableStateOf<String?>(null)
         private set
-    val watchNames: String
-        get() = settings.watchNames.joinToString(", ")
 
     /** PC açıkken ağ kartı adresini öğren: PC uyuyunca lazım olacak. */
     private fun learnWol(status: StatusDto?) {
         if (status == null) return
-        status.watch?.let { settings.watchNames = it.toSet() }
         val wol = status.wol ?: return
         settings.wolMac = wol.mac
         settings.wolBroadcast = wol.broadcast

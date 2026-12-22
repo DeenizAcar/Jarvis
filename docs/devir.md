@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **23 Ara gece (Deniz: "engelle, Güzin yazdı uyarısını kaldır, en son release"):** (1) `agent/privacy.py`: banka/şifre penceresi öndeyken
+  Gemini'ye hiçbir şey gitmez, arkadaki karartılır (`test_privacy.py`). (2) "Güzin yazdı" uyarısı PC + telefondan kalktı (`watch.py` → `pc_voice.py`,
+  APK 0.5.6). Güzin film/oyun modları duruyor. (3) GitHub release `v0.5.6` + APK. **Bekleyen Deniz:** Tailscale'i düzeltip telefona 0.5.6 kurmak,
+  test-listesi §12. Kalan kararlar: 04 §4.3 (7 ve 8 kapandı).
 - **BÜYÜK DENETİM (22-23 Ara, Deniz: "subagentlarla zorla test et, optimize et, eksikleri bul, yenilikler, aşırı detaylı raporlar"):**
   5 subagent bitti (ajan güvenliği, sunucu, istemciler, yönlendirici, performans + araştırma). Bulguların çoğu DÜZELTİLDİ, testler geçiyor:
   - Bildirim: `notify/outbox.py` giden kutusu (telefona ulaşamayan kaybolmaz), `notify/toast.py`; 18-22 Ara'da telefonun FCM kaydı düştüğü

@@ -41,9 +41,9 @@ def xml(title: str, body: str) -> str:
 
 @real_effect(False)
 def show(title: str, body: str) -> bool:
-    from jarvis.modules import watch
+    from jarvis.modules import pc_voice
 
-    if not watch.session_unlocked():
+    if not pc_voice.session_unlocked():
         return False
     env = {**os.environ, "JARVIS_TOAST_XML": xml(title, body), "JARVIS_TOAST_APP": _APP_ID}
     try:

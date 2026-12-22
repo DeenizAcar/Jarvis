@@ -245,7 +245,6 @@ CASES = [
     ("güzin film", "mod", ("mode", "guzin_film")),
     ("Güzin oyun modu", "mod", ("mode", "guzin_oyun")),
     ("güzin film modunu aç", "mod", ("mode", "guzin_film")),
-    ("güzin acil modu", "guzin_acil", None),
     ("iyi geceler", "iyi_geceler", ("mode", "iyi_geceler")),
     # bilgisayar ajanı: tek adımlı aç/kapat doğrudan, çok adımlı → ajan (orijinal metin, URL bozulmadan)
     ("Not Defteri'ni aç", "uygulama", ("app", "not defteri")),

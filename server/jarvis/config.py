@@ -140,17 +140,6 @@ class SpotifyConfig:
     aliases: dict = field(default_factory=dict)
 
 
-@dataclass
-class WatchConfig:
-    # "Güzin acil": WhatsApp'ta bu adlardan biri yazınca haber ver (ad, bildirim başlığında geçmeli).
-    enabled: bool = True
-    names: list = field(default_factory=lambda: ["Güzin"])
-    # Telefonda bakılmazsa bu kadar saniye sonra PC'de WhatsApp Web açılır (0 = açma).
-    open_after_seconds: int = 120
-    # Aynı kişiden art arda mesajlarda tekrar haber verme süresi
-    cooldown_seconds: int = 300
-
-
 def _default_yt_accounts() -> dict:
     return {
         "secim_sende": {"name": "Seçim Sende", "votes": True},
@@ -240,6 +229,8 @@ class AgentConfig:
     # Gemini'ye giden ekran görüntüsünün genişliği (px)
     max_width: int = 1280
     step_delay: float = 0.8
+    # Bankalar ve şifre pencereleri dışında gizli sayılacaklar (başlık, adres ya da program adında geçen kelime)
+    private_words: list = field(default_factory=list)
 
 
 @dataclass
@@ -250,7 +241,6 @@ class Config:
     youtube: YouTubeConfig = field(default_factory=YouTubeConfig)
     tiktok: TikTokConfig = field(default_factory=TikTokConfig)
     pc: PcConfig = field(default_factory=PcConfig)
-    watch: WatchConfig = field(default_factory=WatchConfig)
     spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
     # Modlar: {"oyun": {"say": "...", "steps": [{"profile": "performance"}, {"app": "steam", "monitor": "ana"}]}}
     modes: dict = field(default_factory=dict)
@@ -264,7 +254,7 @@ class Config:
 
 log = logging.getLogger("jarvis.config")
 _SECTIONS = {"server": ServerConfig, "brain": BrainConfig, "notify": NotifyConfig, "school": SchoolConfig,
-             "voice": VoiceConfig, "briefing": BriefingConfig, "pc": PcConfig, "watch": WatchConfig,
+             "voice": VoiceConfig, "briefing": BriefingConfig, "pc": PcConfig,
              "spotify": SpotifyConfig, "youtube": YouTubeConfig, "tiktok": TikTokConfig,
              "production": ProductionConfig, "publish": PublishConfig, "agent": AgentConfig}
 # Ayar okunamazsa bunlar açık kalmasın: dışarıya bir şey yapan ya da fareyi alan parçalar

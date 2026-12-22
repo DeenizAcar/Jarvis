@@ -69,12 +69,12 @@ check("çok birikince telefon bildirim yağmuruna tutulmaz", 1 <= len(sent) <= 6
 outbox.phone_registered = registered
 
 # 2) Kalıcı hatırlatma
-from jarvis.modules import commands, pc, watch  # noqa: E402
+from jarvis.modules import commands, pc, pc_voice  # noqa: E402
 
 spoken = []
 pc.user_away = lambda: True
-watch.session_unlocked = lambda: True
-watch.speak_on_pc = lambda t: spoken.append(t)
+pc_voice.session_unlocked = lambda: True
+pc_voice.speak_on_pc = lambda t: spoken.append(t)
 sent.clear()
 commands.add_timer(3600, "Hatırlatma: çay.")
 check("hatırlatma diske yazılır", "çay" in (db.kv_get("timers") or ""))

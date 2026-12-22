@@ -20,6 +20,7 @@ winio.dpi_aware = lambda: None
 _fg = [1]
 winio.foreground = lambda: (_fg[0], "Not Defteri")
 winio.active_monitor = lambda: MON
+winio.windows = lambda: []
 winio.capture = lambda rect, max_w=1280: np.zeros((10, 20, 3), np.uint8)
 winio.click = lambda x, y, button="left", count=1: did.append(("click", x, y, button, count))
 _cursor = [(0, 0)]
@@ -192,7 +193,8 @@ check("onay süresi dolunca yapılmaz", not ok and not any(d[0] == "key" for d i
 # 7) Şifre alanına asla yazmaz
 ok, msg = run([A("type", text="gizli123")], snap={"window": {"title": "Giriş"}, "focus": {"type": "Edit", "password": True},
                                                   "elements": []})
-check("şifre alanına yazmaz", not ok and not any(d[0] == "type" for d in did) and "Şifre" in msg, msg)
+check("şifre alanına yazmaz, ekranı da göndermez", not ok and not any(d[0] == "type" for d in did) and "şifre" in msg
+      and len(PLAN) == 1, msg)
 
 # 8) Durdurma
 check("dur → Stopped", run([A("wait")], stop_after=0) == "stopped")
@@ -376,7 +378,11 @@ check("onay beklerken ekran değişirse eski yere tıklanmaz", not any(d[0] == "
 pw = {"window": {"title": "Giriş", "process": "app"}, "focus": {"type": "Edit", "password": True}, "elements": []}
 for k in ("ctrl+v", "a", "enter"):
     res = scenario([A("key", keys=k)], pw, FakeOverlay())
-    check(f"şifre alanında {k} yok", not any(d[0] == "key" for d in did) and "Şifre" in res[1], (res, did))
+    check(f"şifre alanında {k} yok", not any(d[0] == "key" for d in did) and "şifre" in res[1], (res, did))
+    # İkinci kilit (makro ve klavye dizisi ekranı göndermeden çalışır): odak şifre alanındaysa tuş yok
+    check(f"şifre kilidi: {k}", core.password_block(A("key", keys=k), {"password": True}))
+check("şifre kilidi: yazma", core.password_block(A("type", text="x"), {"password": True})
+      and not core.password_block(A("type", text="x"), {"password": False}))
 SAFE = {"window": {"title": "Uygulama", "process": "app"}, "focus": {"type": "Edit"},
         "elements": [{"type": "Button", "name": "Sonraki", "rect": [100, 100, 200, 140]}]}
 res = scenario([["liste"], A("key", keys=["ctrl", "l"], then="x"), A("click", element="1"), A("done", summary="ok")], SAFE, FakeOverlay())

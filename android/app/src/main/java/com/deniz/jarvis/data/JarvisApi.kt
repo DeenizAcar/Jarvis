@@ -79,19 +79,8 @@ data class WolDto(val mac: String, val broadcast: String)
 @Serializable
 data class StatusDto(
     val wol: WolDto? = null,
-    val watch: List<String>? = null,
     /** PC'de bu telefonun bildirim (FCM) kaydı duruyor mu. false = yeniden kaydol (22 Ara: kayıt düşmüştü). */
     val push: Boolean? = null,
-)
-
-@Serializable
-data class WatchRequest(val sender: String)
-
-@Serializable
-data class WatchResponse(
-    val alert: Boolean = false,
-    @SerialName("spoken_on") val spokenOn: String? = null,
-    val text: String? = null,
 )
 
 @Serializable
@@ -212,13 +201,6 @@ class JarvisApi(private val settings: Settings) {
         call("/api/chat", json.encodeToString(ChatRequest.serializer(), ChatRequest(text)), ChatResponse.serializer())
 
     suspend fun status(): StatusDto = call("/api/status", null, StatusDto.serializer())
-
-    suspend fun watchMessage(sender: String): WatchResponse =
-        call("/api/watch/message", json.encodeToString(WatchRequest.serializer(), WatchRequest(sender)), WatchResponse.serializer())
-
-    suspend fun watchSeen(sender: String) {
-        call<Unit>("/api/watch/seen", json.encodeToString(WatchRequest.serializer(), WatchRequest(sender)), null)
-    }
 
     suspend fun messages(limit: Int = 100): List<MessageDto> =
         call("/api/messages?limit=$limit", null, ListSerializer(MessageDto.serializer()))

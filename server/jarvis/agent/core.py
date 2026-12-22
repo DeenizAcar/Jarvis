@@ -4,6 +4,8 @@ Döngü (adım başına): ekran görüntüsü (öndeki pencerenin monitörü) + 
 güvenlik kapısı → uygula → bekle. "done" ancak model hedefi ekranda görünce. Tıklama önce UIA öğe numarasıyla
 (kesin), yoksa 0–1000 koordinatla (Gemini'nin konumlaması zayıf, yedek).
 
+Gizlilik (`privacy.py`): önde banka/ödeme, şifre yöneticisi ya da şifre alanı varsa Gemini'ye hiçbir şey gitmez, görev durur;
+arkada görünen hassas pencere görüntüde karartılır.
 Güvenlik: şifre alanına asla yazmaz; CAPTCHA'yı çözmez; riskli adım (gönder/sil/öde/paylaş/satın al/onayla…)
 PC şeridi + telefon bildirimi + sesli "evet/hayır" ile sorulur (hangisi önce), cevap gelmezse yapılmaz.
 Esc×2 (fiziksel klavye), "dur" komutu ya da adım sınırı durdurur. Günlük: LOCAL_DIR/agent_runs/<id>.jsonl.
@@ -76,6 +78,10 @@ SCHEMA = {
     },
     "required": ["thought", "action", "risk"],
 }
+
+PRIVATE_MSG = ("Önde {kind} var. Ekran görüntüsünü Google'a göndermedim, görevi bıraktım. "
+               "Bu kısmı sen yap ya da o pencereyi küçültüp tekrar söyle.")
+
 
 class Stopped(Exception):
     pass
@@ -318,7 +324,7 @@ def _confirm(run: Run, overlay, text: str, timeout: float) -> bool:
 
 
 def _loop(run: Run, overlay) -> tuple[bool, str]:
-    from jarvis.agent import apps, gemini, uia, winio
+    from jarvis.agent import apps, gemini, privacy, uia, winio
 
     cfg = load_config().agent
     winio.dpi_aware()
@@ -346,11 +352,18 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             t = time.perf_counter()
             mon = winio.active_monitor()
             fg0 = winio.foreground()[0]  # dizinin her adımından önce aynı pencere mi diye bakılır (C1)
-            shot = winio.png(winio.capture(mon, cfg.max_width))
-            tm["shot"] = int((time.perf_counter() - t) * 1000)
-            t = time.perf_counter()
-            snap = ui.snapshot()
-            tm["uia"] = int((time.perf_counter() - t) * 1000)
+            img, snap, private = privacy.look(ui, mon, cfg.max_width, cfg.private_words)
+            tm["look"] = int((time.perf_counter() - t) * 1000)
+            if private == "?":  # tarayıcının adresi okunamadı: banka olabilir, göndermeden yeniden bak
+                fails += 1
+                if fails >= 3:
+                    return False, "Öndeki sayfanın ne olduğunu okuyamadım; ekran görüntüsünü göndermedim, bıraktım."
+                time.sleep(min(cfg.step_delay, 1.0))
+                continue
+            if private:
+                _log(run, event="private", kind=private)
+                return False, PRIVATE_MSG.format(kind=private)
+            shot = winio.png(img)
             etext, elems = _elements_text(snap, mon)
             win = snap.get("window") or {}
             focus = snap.get("focus") or {}
@@ -469,9 +482,9 @@ def _narrate(run: Run, act: dict) -> None:
         return
     run.last_kind = a
     try:
-        from jarvis.modules import watch
+        from jarvis.modules import pc_voice
 
-        watch.speak_on_pc(_NARRATION[a])
+        pc_voice.speak_on_pc(_NARRATION[a])
     except Exception as e:  # noqa: BLE001
         log.info("Anlatım çalınamadı: %s", e)
 

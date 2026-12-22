@@ -32,6 +32,40 @@ function Get-Label($info) {
     return ''
 }
 
+$Browsers = @('chrome', 'msedge', 'firefox', 'opera', 'brave', 'vivaldi', 'arc', 'chromium')
+# Sayfa belgesinin degeri = tam adres (Chromium ve Firefox). Kimlik bilgisi tasiyabilen ?... kismi atilir.
+# Chrome sayfa agacini ILK sorudan bir sure sonra kurar: o ana kadar sifre alani da gorunmez. Bu yuzden en cok 1,5 sn
+# beklenir; yine okunamazsa page = $false doner ve Python tarafi hicbir sey gondermez. Adres cubugu sadece adres icin yedek.
+function Get-Page($win) {
+    $res = @{ url = ''; page = $false }
+    $vis = New-Object System.Windows.Automation.PropertyCondition($AE::IsOffscreenProperty, $false)
+    $dc = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::Document)), $vis)
+    $VP = [System.Windows.Automation.ValuePattern]::Pattern
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        try {
+            $d = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $dc)
+            if ($d -ne $null) {
+                $v = [string]$d.GetCurrentPattern($VP).Current.Value
+                if ($v.Length -gt 0) { $res.url = ($v -split '[?#]')[0]; $res.page = $true; return $res }
+            }
+        } catch {}
+        if ($sw.ElapsedMilliseconds -gt 1500) { break }
+        Start-Sleep -Milliseconds 150
+    }
+    foreach ($id in @('OmniboxViewViews', 'urlbar-input')) {
+        try {
+            $or = New-Object System.Windows.Automation.OrCondition(
+                (New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, $id)),
+                (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $id)))
+            $e = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $or)
+            if ($e -ne $null) { $res.url = ([string]$e.GetCurrentPattern($VP).Current.Value -split '[?#]')[0]; break }
+        } catch {}
+    }
+    return $res
+}
+
 $Cond = $null
 function Get-Fast($win) {
     if ($script:Cond -eq $null) {
@@ -83,8 +117,20 @@ function Get-Snap([int]$Budget) {
     }
     $procName = ''
     try { $procName = (Get-Process -Id $w.Current.ProcessId).ProcessName } catch {}
-    $out.window = @{ title = [string]$w.Current.Name; process = $procName; rect = (Get-Rect $w) }
+    $out.window = @{ title = [string]$w.Current.Name; process = $procName; rect = (Get-Rect $w); url = ''; password = $false }
     if ($script:FocusOnly) { return $out }
+    # Hassas pencere denetimi (privacy.py): tarayicida hangi adres acik, gorunen sifre alani var mi
+    if ($Browsers -contains $procName) {
+        $pg = Get-Page $w
+        $out.window.url = $pg.url
+        $out.window.page = $pg.page
+    }
+    try {
+        $pw = New-Object System.Windows.Automation.AndCondition(
+            (New-Object System.Windows.Automation.PropertyCondition($AE::IsPasswordProperty, $true)),
+            (New-Object System.Windows.Automation.PropertyCondition($AE::IsOffscreenProperty, $false)))
+        $out.window.password = ($w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $pw) -ne $null)
+    } catch {}
     # Hizli yol (Skydive raporu A5): tek FindAll + CacheRequest, ozellikler tek seferde gelir.
     # Hata verirse ya da bos donerse asagidaki yavas gezintiye duser.
     if (-not $script:Slow) {

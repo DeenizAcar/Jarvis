@@ -300,10 +300,10 @@ def idle_seconds() -> float:
 def user_away(idle_minutes: float = 2) -> bool:
     """Deniz PC başında değil mi: oturum kilitli ya da bir süredir klavye/fare kullanılmamış.
     Telefon bildirimi buna göre gider (16 Ara: PC başındayken "görev bitti" bildirimleri gereksizdi)."""
-    from jarvis.modules import watch
+    from jarvis.modules import pc_voice
 
     try:
-        if not watch.session_unlocked():
+        if not pc_voice.session_unlocked():
             return True
     except OSError:
         pass

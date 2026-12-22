@@ -35,14 +35,7 @@ Sırayla dene; olmayanı yanına not et, Claude'a ver. Sesli ya da yazılı, tel
 - [ ] Işık betiği SmartThings uygulamasını açıp "Işıklar" penceresinde çubuğa tıklıyor; ekranda fare ~1 sn oynar.
       Yüzde tutmazsa (ör. %10 yerine %25) yaz, oranı ayarlarım.
 
-## 4. Güzin acil (telefon 0.5.1 + bildirim erişimi şart)
-- [ ] Güzin'den WhatsApp mesajı gelince, PC açık ve kilitsizse **PC hoparlöründen** "Güzin yazdı".
-- [ ] 2 dk telefonda bildirime dokunmazsan PC'de **WhatsApp Web** açılır.
-- [ ] Bildirime dokunur/kaydırırsan WhatsApp Web **açılmaz**.
-- [ ] PC kilitliyken mesaj gelirse **telefon** söyler (Android sesiyle). (Kilit kontrolü gece düzeltildi: kilitliyken "kilitli" diyor; açıkken "açık" demesi henüz denenmedi.)
-- [ ] 5 dk içindeki ikinci mesajda tekrar söylemez.
-- [ ] "güzin acil kapat" → haber vermez; "güzin acil modu" → tekrar açar.
-- [ ] Güzin WhatsApp'ta "Güzin" diye mi kayıtlı? Değilse adını söyle (`[watch] names`).
+## 4. Güzin acil: kaldırıldı (23 Ara)
 
 ## 5. Diğer
 - [ ] "neden konuları" → Neden? serisi için 5 aday okur; tam liste `Masaüstü\Jarvis\konular-<tarih>.md`.
@@ -149,11 +142,17 @@ Kuru çalıştırma (ağ yok) Mutfak 4 için doğru: başlık 94/100, açıklama
 
 Liste: [denetim-2026-12/04-yapilacaklar-ve-kararlar.md](denetim-2026-12/04-yapilacaklar-ve-kararlar.md) bölüm 4.1 (önce) ve 4.2.
 
+## 12. Hassas pencere engeli (23 Ara, PC)
+
+- [ ] Bankanın giriş sayfasını aç (giriş yapma), "bilgisayarda bu sayfada ne var bak" gibi bir görev ver → Jarvis "ekran görüntüsünü göndermedim" deyip durmalı.
+- [ ] Aynı görevi sıradan bir sayfada ver → normal çalışmalı.
+- [ ] Telefonda 0.5.6: WhatsApp mesajı gelince Jarvis konuşmamalı; Ayarlar'da "Önemli mesajlar" bölümü olmamalı.
+
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
 1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control
    Center ve Discord kalsın.** Tam listeyi Deniz eve gelince verecek (o zamana kadar eski liste geçerli).
 2. YouTube adları gerekmedi (kanal girişte seçiliyor). TikTok: kullanıcı adı yerine Deniz girişi kendisi yapacak.
-3. Güzin acil **hep açık** (zaten varsayılan).
+3. ~~Güzin acil hep açık.~~ 23 Ara'da kaldırıldı.
 4. YouTube'da kanal değiştirmeyi "sol üstten hesap değiştir" ile yapıyor → büyük ihtimalle aynı Google hesabında iki
    kanal (marka hesabı). Girişte (`giris`) kanal seçim ekranında doğru kanalı seçmek yeterli.
 5. Aynı hesaptan iki yorum = tek oy (son yorum geçerli). ✅ Kod böyle.

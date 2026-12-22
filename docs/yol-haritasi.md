@@ -182,7 +182,7 @@ Markdown, Türkçe, olabildiğince somut olsun. Bu sohbette gerçekte nasıl ça
 - **"Güzin film":** açık değilse Discord yan monitörde, Chrome ana monitörde açılır; SmartThings ile oda
   ışığı %10; Discord ve Chrome dışında gereksiz uygulamalar kapanır.
 - **"Güzin oyun":** açık değilse Discord yan monitörde, Steam ana monitörde açılır; oda ışığı %100.
-- **"Güzin acil":** telefonda Güzin'den (WhatsApp) mesaj gelince Jarvis sormadan "Güzin yazdı" der;
+- **"Güzin acil"** (23 Ara'da KALDIRILDI)**:** telefonda Güzin'den (WhatsApp) mesaj gelince Jarvis sormadan "Güzin yazdı" der;
   2 dk içinde WhatsApp açılmazsa PC'de Chrome'da WhatsApp Web'i kendisi açar.
 - Teknik: pencere yerleştirme `pc.py`'de hazır. Işık: SmartThings API (kişisel token kısa ömürlü olabilir,
   kurulumda kontrol et) ya da SmartThings Windows uygulamasının UI otomasyonu (Control Center gibi).
