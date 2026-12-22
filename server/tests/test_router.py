@@ -327,6 +327,59 @@ for txt in ("ödevlerim hakkında mail yaz", "notlarım hakkında bir mesaj yaz"
     bad += r is not None
     print("OK  " if r is None else "FAIL", repr(txt), "→", r and r.intent)
 
+# 23 Ara zorlama testi: sıra ve güvenlik (her satır: cümleler → olması gereken çağrılar)
+from jarvis.router import pending as _pending  # noqa: E402
+
+agent.pending_confirm = lambda: _running.get("ask")
+agent.answer_confirm = lambda cid, yes: calls.append(("agent_confirm", yes)) or _running.update(ask=None) or "ok"
+agent.add_note = lambda s: calls.append(("note", s)) or True
+_real_cancel, pc.cancel_shutdown = pc.cancel_shutdown, lambda: False
+SEQ = [
+    ("ajan sürerken kapat → iptal → evet: PC kapanmaz", True, None, ["bilgisayarı kapat", "iptal", "evet"], [("agent_stop",)]),
+    ("ajan onayı + güç sorusu: evet ikisini de yapmaz", True, {"id": "1"}, ["bilgisayarı kapat", "evet"], []),
+    ("evet uyut, kapatma sorusunu onaylamaz", False, None, ["bilgisayarı kapat", "evet uyut", "evet"], []),
+    ("evet kapat onaylar", False, None, ["bilgisayarı kapat", "evet kapat"], [("power", "kapat")]),
+    ("tamam soruyu düşürmez ama onay da değil", False, None, ["bilgisayarı kapat", "tamam", "evet"], [("power", "kapat")]),
+    ("hayır kapatma", False, None, ["bilgisayarı kapat", "hayır kapatma", "evet"], []),
+    ("dur artık ajanı durdurur", True, None, ["dur artık"], [("agent_stop",)]),
+    ("yarısı Claude'luk birleşik komut hiç çalışmaz", False, None, ["bilgisayarı uyut, sonra bana bir fıkra anlat"], []),
+    ("birleşikte soru sonraki parçayla düşmez", False, None, ["bilgisayarı kapat, sonra ışığı kapat", "evet"], [("light", 0), ("power", "kapat")]),
+    ("sonra'sız birleşik", False, None, ["ışığı aç ve müziği durdur"], [("light", 100), ("pause",)]),
+    ("zaman ifadesi bölünmez", False, None, ["ışığı kapat ve 10 dakika sonra beni uyar"], [("light", 0), ("timer", 600, "10 dakika doldu.")]),
+]
+for name, run_, ask_, lines, want in SEQ:
+    _pending.clear()
+    _running.update(on=run_, ask=ask_)
+    calls.clear()
+    for ln in lines:
+        intents.route(ln)
+        if ("agent_stop",) in calls:
+            _running["on"] = False
+    ok = calls == want
+    bad += not ok
+    print("OK  " if ok else "FAIL", name, "→", calls)
+_running.update(on=False, ask=None)
+_pending.clear()
+pc.cancel_shutdown = _real_cancel
+NEGATIVE = ["bilgisayarda bir sorun var", "bilgisayarda bunu yapma", "ekranda film var kapatma", "pc de ses yok", "youtube bozuk",
+            "youtube'u açtım", "google beni dinliyor", "google ne zaman kuruldu", "zil çal", "bunu çal", "yarın konserde gitar çal",
+            "ödevlerim yüzünden uyuyamadım", "annem ödevim var mı diye sordu", "notlarım kayboldu defterimi bulamıyorum"]
+POSITIVE = {"açsana ışığı ya": None, "ışığı açsana": "isik", "abi ışığı kapat": "isik", "isigi kapat": "isik", "ışığı yarıya indir": "isik",
+            "youtube'u açar mısın": "youtube", "yutup aç": "youtube", "yarım saate beni uyandır": "zamanlayici",
+            "bana su içmeyi 1 saat sonra hatırlat": "zamanlayici", "akşam 8de beni uyar": "zamanlayici", "yarın yağmur var mı": "hava",
+            "bu akşam ne var": "takvim", "Carvis saat kaç": "saat", "spotify sesini yüzde 40 yap": "muzik"}
+for s, w in [(s, None) for s in NEGATIVE] + [(s, w) for s, w in POSITIVE.items() if w]:
+    r = intents.route(s)
+    ok = (r.intent if r else None) == w
+    bad += not ok
+    if not ok:
+        print("FAIL", repr(s), "→", r and r.intent, "beklenen", w)
+print("     söyleyişler:", len(NEGATIVE), "olumsuz,", len(POSITIVE) - 1, "olumlu")
+t0 = __import__("time").perf_counter()
+intents.route("saat" + " " * 3000 + "kaç")
+ok = __import__("time").perf_counter() - t0 < 0.5
+bad += not ok
+print("OK  " if ok else "FAIL", "3000 boşluk sunucuyu kilitlemez")
 from datetime import date as _date  # noqa: E402
 
 from jarvis.modules import calendar as _cal  # noqa: E402
