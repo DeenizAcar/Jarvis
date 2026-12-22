@@ -199,7 +199,7 @@ def volume(percent: int | None = None, delta: int = 0) -> Result:
     from jarvis.modules import pc
 
     if percent is None:
-        pc.media_key("volume_up" if delta > 0 else "volume_down", abs(delta) // 2)
+        pc.media_key("volume_up" if delta > 0 else "volume_down", max(1, abs(delta) // 2))
         return Result(True, "Sesi açtım." if delta > 0 else "Sesi kıstım.")
     percent = max(0, min(100, percent))
     pc.media_key("volume_down", 50)

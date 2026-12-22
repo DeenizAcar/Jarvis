@@ -35,10 +35,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
     fareyi alması düzeldi. Birleşik komut önce denetlenir (`_planned`), sonra çalışır.
   - Ajan: `agent/risk.py`. Konuşma metni `voice/speech_text.py`. Kalıcı hatırlatma (KV `timers`). Bozuk config/DB koruması.
   - Yeni testler: test_speech, test_outbox, test_hud (node), genişleyen test_agent.
-  **KALAN:** test_router'a sıra/güvenlik vakaları; tüm testleri son kez çalıştır; servisi yeniden başlat (`jarvis-servis.ps1 durdur` +
-  `baslat`, Terminal paneli) ve canlı ölç (scratchpad perf/bench_live.py, bench_hud.py); raporları yaz (docs/denetim-2026-12/…), txt kopyası
-  İndirilenler'e; CLAUDE.md notları + test-listesi.md; commit + push. Ses/ışık denenmedi (gece).
-
+  **BİTTİ (23 Ara 00:45):** 14 test dosyası 721 kontrol 0 hata; servis yeni kodla canlı (`/health` 2 ms); APK 0.5.5 derlendi; raporlar
+  `docs/denetim-2026-12/` (00-ozet'ten başla). **Bekleyen Deniz:** PC'de Tailscale "logged out/NoState" takılı + telefon çevrimdışı (04 §4.1),
+  gündüz testleri (04 §4.2), 11 karar (04 §4.3). **Sıradaki iş (karar istemeyen):** gizlilik kapısı, "not al", gecikmeli komut, ortak fare
+  kilidi (04 §4.4-4.5). Ses/ışık/telefon/gerçek ekranda ajan DENENMEDİ. `AGENTS.md` bana ait değil, commit'lenmedi.
 - **ÇALIŞMA KURALI (16 Ara ~20:35, Deniz):** "Ben demeden devam et; o 2 txt'deki (docs/test-raporu.md + docs/skydive-raporu.md)
   yapılacaklar bitene kadar sırayla devam et. 5 saatlik limit %95'e gelirse dur." → Her adımdan önce
   `mcp__ccd_session_mgmt__get_usage` ile 5 saatlik limite bak; %95 ise dur, durumu buraya yaz, commit + push.

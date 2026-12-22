@@ -1,0 +1,700 @@
+# expected|utterance|substring of calls (optional).  expected "-" = must go to Claude with no side effect. a,b = either ok.
+# ---- saat / tarih / ping / yardim
+saat|saat kaç
+saat|Saat kaç oldu?
+saat|saat kaç oldu ya
+saat|şu an saat kaç
+saat|saat kaç acaba
+saat|bi saate bakar mısın
+saat|saati söyler misin
+saat|saat kaçtayız
+tarih|bugün ayın kaçı
+tarih|bugün günlerden ne
+tarih|bugün hangi gün
+tarih|tarih ne
+tarih|ayın kaçındayız
+tarih|bugün ne günü
+ping|orada mısın
+ping|Jarvis orada mısın?
+ping|beni duyuyor musun
+ping|ses kontrol
+yardim|neler yapabilirsin
+yardim|sen neler yapabiliyorsun
+yardim|yardım et
+yeni_konu|yeni konu
+yeni_konu|yeni bir sohbet başlatalım
+# ---- selam / tesekkur / gece / gunaydin
+selam|selam
+selam|merhaba nasılsın
+selam|naber jarvis
+selam|selam ya naber
+selam|nasıl gidiyor
+tesekkur|teşekkürler
+tesekkur|çok teşekkür ederim jarvis
+tesekkur|sağ olasın
+tesekkur|eline sağlık
+iyi_geceler|iyi geceler
+iyi_geceler|iyi geceler jarvis
+iyi_geceler|ben yatıyorum iyi geceler
+iyi_geceler|hadi iyi geceler
+gunaydin|günaydın|mode
+gunaydin|günaydın jarvis
+ozet|sabah özeti
+ozet|günün özetini ver
+ozet|bugün beni neler bekliyor
+ozet|özet geç bakalım
+# ---- takvim
+takvim|bugün ne var
+takvim|yarın neler var
+takvim|yarın ne var ya
+takvim|cuma günü ne var
+takvim|bu hafta programım ne
+takvim|hafta sonu planım var mı
+takvim|yarın bir şeyim var mı
+takvim|yarın dersim var mı
+takvim|bugün kaçta dersim var
+takvim|takvimimde ne var
+takvim|pazartesi ne var
+takvim|haftaya neler var
+# ---- okul
+odev|ödevim var mı
+odev|hiç ödevim var mı ya
+odev|ödevlerim ne durumda
+odev|hani ödev var mıydı
+odev|teslim tarihleri neler
+odev|bekleyen ödevlerim
+odev|yaklaşan sınav var mı
+odev|kaç testim var
+odev|ödev durumum ne
+odev_ac|ödevlerimi aç|
+odev_ac|ödev sayfalarını aç
+notlar|notlarım
+notlar|yeni not var mı
+notlar|notum geldi mi
+notlar|notlarım açıklandı mı
+notlar|sınav sonuçlarım açıklanmış mı
+devamsizlik|devamsızlığım kaç
+devamsizlik|devamsızlık durumum
+devamsizlik|kaç saat devamsızlığım var
+devamsizlik|kaç saat devamsızlık yaptım
+devamsizlik|devamsızlıktan kalır mıyım
+# ---- isik
+isik|ışığı aç|('light', 100)
+isik|ışığı açar mısın|('light', 100)
+isik|ışığı açsana|('light', 100)
+isik|ya ışığı aç|('light', 100)
+isik|şey ışığı kapatsana|('light', 0)
+isik|ışıkları söndür|('light', 0)
+isik|lambayı yak|('light', 100)
+isik|ışığı kapatır mısın lütfen|('light', 0)
+isik|odanın ışığını kapat|('light', 0)
+isik|ışığı biraz kıs|('light', 25)
+isik|ışığı bi tık aç|('light', 75)
+isik|ışığı yüzde otuz yap|('light', 30)
+isik|ışığı yüzde elliye getir|('light', 50)
+isik|ışığı yarıya indir|('light', 50)
+isik|ışığı yüzde yüz yap|('light', 100)
+isik|ışık yüzde 20|('light', 20)
+isik|ışığı 40 yap|('light', 40)
+isik|ışığı kapatalım|('light', 0)
+isik|ışığı aç hadi|('light', 100)
+isik|ışığı kapat artık|('light', 0)
+isik|ışığı aç jarvis|('light', 100)
+isik|ışıgı ac|('light', 100)
+isik|isigi kapat|('light', 0)
+isik|ışığıaç|('light', 100)
+isik|ışığın rengi değil parlaklığını arttır|('light'
+isik|ışığı arttır|('light', 75)
+isik|ışığı aç bakayım|('light', 100)
+isik|hemen ışığı kapat|('light', 0)
+isik|odayı aydınlat|('light'
+isik|ışık açık mı
+isik|ışıklar kapalı mı
+# ---- ses
+ses|sesi aç|volume_up
+ses|sesi kıs|volume_down
+ses|sesi biraz kıs|volume_down
+ses|sesi kısar mısın|volume_down
+ses|sesi çok aç|volume_up
+ses|sesi yüzde otuz yap|volume_up', 15
+ses|sesi 50 yap|volume_up', 25
+ses|sesi kapat|volume_down', 50
+ses|sessize al|mute
+ses|sessize alır mısın|mute
+ses|sesi arttır|volume_up
+ses|sesi yükseltsene|volume_up
+ses|ya sesi kıs biraz|volume_down
+ses|sesi azaltalım|volume_down
+ses|bilgisayarın sesini kapat|volume_down
+ses|sesi fulle|volume_up
+ses|ses çok yüksek kıs şunu|volume_down
+ses|ses seviyesini yüzde 20 yap|volume_up', 10
+# ---- muzik
+muzik|müziği durdur|('pause',)
+muzik|müziği kapat|('pause',)
+muzik|şarkıyı durdurur musun|('pause',)
+muzik|müziği aç|('resume',)
+muzik|devam et|('resume',)
+muzik|sonraki şarkı|('skip', False)
+muzik|bu şarkıyı geç|('skip', False)
+muzik|sonraki şarkıya geçer misin|('skip', False)
+muzik|önceki şarkı|('skip', True)
+muzik|ne çalıyor|('now',)
+muzik|bu çalan ne|('now',)
+muzik|tarkan çal|('play', 'tarkan'
+muzik|bana duman çalar mısın|('play', 'duman'
+muzik|ya bi sezen aksu çal|('play', 'sezen aksu'
+muzik|omagad listemi çal|('play', 'omagad'
+muzik|müziğin sesini kıs|('vol'
+muzik|spotify sesini yüzde 40 yap|('vol', 40
+muzik|karışık çal|('shuffle', True)
+muzik|karıştırmayı kapat|('shuffle', False)
+muzik|müziği telefona aktar|('transfer', 'telefon')
+muzik|şarkı aç|('resume',)
+# ---- site/app/klasor/ayar/oyun/youtube/ara
+youtube|youtube aç|youtube.com
+youtube|youtube'u açar mısın|youtube.com
+youtube|youtube'da lofi aç|('yt', 'lofi')
+youtube|youtube'da barış özcan videoları ara|('yt'
+youtube|yutup aç|youtube.com
+youtube|youtube'da mercimek çorbası tarifi ara|('yt'
+site|gmail'i aç|mail.google
+site|maillerime bak|mail.google
+site|github'ı aç|github.com
+site|ieu learn'ü aç|learn.ieu
+site|obs'yi aç|obs
+uygulama|discord'u aç|
+uygulama|hesap makinesini aç
+uygulama|not defterini açar mısın
+uygulama|Spotify'ı aç|
+uygulama|chrome'u aç
+uygulama,uygulama|discord'u kapat|close
+uygulama|not defterini kapat|close
+klasor|indirilenler klasörünü aç|shell:Downloads
+klasor|belgelerimi aç|shell:Personal
+ayar|bluetooth ayarlarını aç|ms-settings:bluetooth
+ayar|wifi ayarları|
+ayar|bluetooth'u kapat|ms-settings:bluetooth
+ayar|ses ayarlarını aç|ms-settings:sound
+oyun,uygulama|balatro aç|
+oyun|silksong oynayalım|1030300
+oyun|hollow knight'ı başlat|1030300
+oyun|hangi oyunlar var
+ara|googleda hava kirliliği ara|google.com/search
+ara|internette ucuz uçak bileti arat|google.com/search
+ara|google'da izmir konser ara|q=izmir+konser'
+ara|google'dan en iyi mouse diye ara|q=en+iyi+mouse
+# ---- pencere / ekran
+yerlesim|spotify'ı yan monitöre at|place
+yerlesim|chrome'u ana ekrana al|place
+yerlesim|chrome'u diğer ekrana taşır mısın|place
+yerlesim|yan monitöre discord aç|'discord', 'yan'
+yerlesim|chrome'u öne getir|place
+ekran|ekran görüntüsü al|('shot',)
+ekran|ekran görüntüsü alır mısın|('shot',)
+ekran|screenshot al|('shot',)
+ekran|ekranın resmini çek|('shot',)
+masaustu|masaüstünü göster|('desktop',)
+masaustu|her şeyi küçült|('desktop',)
+ekran_kapat|ekranı kapat|('monitor_off',)
+ekran_kapat|monitörleri söndürür müsün|('monitor_off',)
+# ---- zamanlayici / hava
+zamanlayici|10 dakika sonra uyar|('timer', 600
+zamanlayici|on dakika sonra beni uyar|('timer', 600
+zamanlayici|yarım saat sonra haber ver|('timer', 1800
+zamanlayici|bir saat sonra uyandır beni|('timer', 3600
+zamanlayici|2 dakikalık zamanlayıcı kur|('timer', 120
+zamanlayici|5 dakikaya alarm kur|('timer', 300
+zamanlayici|bana 20 dakika sonra çamaşırı hatırlat|('timer', 1200
+zamanlayici|20 dakika sonra çamaşırı hatırlatır mısın|('timer', 1200
+zamanlayici|15 dakika sonra fırını kapatmamı hatırlat|('timer', 900
+zamanlayici|1 buçuk saat sonra uyar|('timer', 5400
+zamanlayici|yirmi beş dakikalık sayaç başlat|('timer', 1500
+zamanlayici|saat 23 30da beni uyar|('timer'
+zamanlayici|saat 18de spor yapmayı hatırlat|('timer'
+zamanlayici|yarın saat 9da beni uyandır|('timer'
+zamanlayici|akşam 8de ilacımı hatırlat|('timer'
+zamanlayici|zamanlayıcıyı iptal et
+zamanlayici|alarmı kapat
+zamanlayici|ne kadar kaldı
+zamanlayici|kaç dakika kaldı
+hava|hava nasıl
+hava|bugün hava nasıl olacak
+hava|yarın hava nasıl|('weather', 1)
+hava|dışarıda hava nasıl|('weather', 0)
+hava|yarın yağmur var mı|('weather', 1)
+hava|bugün şemsiye alayım mı|('weather', 0)
+hava|dışarısı kaç derece
+hava|hava kaç derece
+hava|izmir'de hava nasıl
+# ---- pc guc
+pc_guc_onay|bilgisayarı kapat
+pc_guc_onay|pc'yi kapatır mısın
+pc_guc_onay|bilgisayarı yeniden başlat
+pc_guc_onay|seri kapat
+pc_guc_onay|laptopu kapat
+pc_guc_onay|bilgisayarı kapatsana
+pc_guc_onay|artık bilgisayarı kapat
+pc_guc|bilgisayarı kilitle|('power', 'kilitle')
+pc_guc|bilgisayarı kilitli|('power', 'kilitle')
+pc_guc|ekranı kilitle|('power', 'kilitle')
+pc_guc|bilgisayarı uyut|('power', 'uyut')
+pc_guc|pisiyi uyku moduna al|('power', 'uyut')
+pc_guc|seri uyut|('power', 'uyut')
+pc_guc|bilgisayarı aç
+# ---- mod / guzin / konu / video
+mod|oyun modu|('mode', 'oyun')
+mod|oyun modunu aç|('mode', 'oyun')
+mod|oyun moduna geç|('mode', 'oyun')
+mod|güzin film|('mode'
+guzin_acil|güzin acil modu
+guzin_acil|güzin acil modunu kapat
+konu|neden konuları
+uretim_durum|üretim ne durumda
+uretim_baslat|sıradaki videoyu yap
+paylasim_iptal|paylaşımı iptal et
+paylasim_durum|paylaşım ne durumda
+video_stat|son videom kaç izlendi
+oylar|oylar ne durumda
+kontrol|kendini kontrol et
+ajan|bilgisayarda chrome aç ve youtube'da müzik bul|agent
+ajan|not defterini aç ve merhaba yaz|agent
+ajan|ekranda açık olan videoyu durdur|agent
+ajan|bana chrome'da geçmişin nerede olduğunu göster|teach
+ajan_durum,ajan|görev ne durumda
+# ---- compound
+isik|ışığı aç, sonra müziği aç|('resume',)
+isik|ışığı kapat ve sonra sesi kıs|volume_down
+isik|ışığı aç ve müziği aç|('resume',)
+isik|ışığı kapat ve bilgisayarı uyut|('power', 'uyut')
+isik|önce ışığı kapat sonra bilgisayarı kilitle|('power', 'kilitle')
+isik|ışığı kapat, müziği durdur|('pause',)
+youtube,uygulama,yerlesim|chrome aç ve spotify aç|
+isik|ışığı kapat ve iyi geceler|('light', 0)
+# ======== NEGATIVES ========
+# negations
+-|ışığı açma
+-|ışığı kapatma
+-|sakın ışığı kapatma
+-|ışığı açma sakın
+-|bilgisayarı kapatma sakın
+-|sakın bilgisayarı kapatma
+-|bilgisayarı uyutma
+-|bilgisayarı kilitleme
+-|bilgisayarı yeniden başlatma
+-|müziği kapatma
+-|müziği durdurma
+-|sesi kısma
+-|sesi açma
+-|sessize alma
+-|youtube'u açma
+-|youtube açma
+-|youtube'u açmasana
+-|youtube'u kapat
+-|spotify açma
+-|discord'u açma
+-|chrome'u kapatma
+-|balatro açma
+-|balatro oynama
+-|tarkan çalma
+-|bir daha bu şarkıyı çalma
+-|beni uyarma
+-|10 dakika sonra uyarma
+-|hatırlatma kurma
+-|ekran görüntüsü alma
+-|ekranı kapatma
+-|oyun modu istemiyorum
+-|günaydın deme
+-|güzin acil modunu açma
+-|ödevlerimi açma
+-|googleda arama
+# past tense / reports
+-|ışığı açtım
+-|ışığı kapattın mı
+-|ışığı niye kapattın
+-|ışığı kim açtı
+-|babam ışığı kapattı
+-|bilgisayarı kapattım
+-|bilgisayarı kapattı
+-|bilgisayarı yeniden başlattım düzeldi
+-|bilgisayar kendi kendine kapandı
+-|bilgisayar kapandı
+-|bilgisayarı uyuttum
+-|bilgisayarı kilitlemişim
+-|sesi açtım ama hala duymuyorum
+-|müziği kapattı
+-|dün youtube açtım
+-|dün gece tarkan çaldı
+-|youtube'da bir video izledim
+-|spotify kapandı
+-|alarmı kapattım
+-|ödevimi yaptım
+-|notlarımı gördüm
+-|balatro oynadım
+-|chrome'u kapattım
+-|bugün hava güzeldi
+-|saat kaçta geldin
+-|10 dakika sonra uyardı
+# questions about a thing
+-|ışık hızı kaç
+-|ışık nasıl yayılır
+-|ışığı kapatmak uykuya iyi gelir mi
+-|bilgisayarı kapatmak mı uyutmak mı daha iyi
+-|bilgisayarı her gün kapatmalı mıyım
+-|bilgisayarı nasıl kapatırım
+-|uyku modu pil yer mi
+-|ses nasıl yayılır
+-|sesi nasıl açarım
+-|youtube nasıl para kazandırır
+-|youtube için başlık öner
+-|youtube videom neden izlenmiyor
+-|youtube'da ne izleyebilirim
+-|spotify mı apple music mi
+-|spotify kaç para
+-|chrome neden bu kadar ram yiyor
+-|discord'da sunucu nasıl kurulur
+-|balatro nasıl oynanır
+-|balatro güzel oyun mu
+-|hava kirliliği neden olur
+-|hava nasıl oluşur
+-|yağmur neden yağar
+-|saat kaç saniyedir
+-|alarm nasıl kurulur
+-|ekran görüntüsü nasıl alınır
+-|oyun modu ne işe yarar
+-|ödev nasıl yapılır
+-|not ortalaması nasıl hesaplanır
+-|devamsızlık sınırı yüzde kaç olur genelde
+-|takvim yaprağı ne demek
+-|gmail şifremi unuttum ne yapmalıyım
+-|github'da nasıl repo açılır
+-|ayarlar menüsü neden açılmıyor
+-|monitörü nasıl temizlerim
+-|google ne zaman kuruldu
+-|google hakkında bilgi ver
+-|google mı bing mi daha iyi
+-|uyusun da büyüsün ninni
+-|müzik sesi insanı neden rahatlatır
+-|güzin kim
+-|neden gökyüzü mavi
+-|bilgisayarda en iyi oyun hangisi
+-|bilgisayarda python öğrenmek istiyorum
+-|bilgisayarda yer kalmadı ne yapayım
+-|ekranda bir çizik var
+-|pc de fps düşüyor
+-|telefonda şarj bitiyor
+# conversation mentioning command words (always-on)
+-|annem dedi ki ışığı kapat diye bağırıyormuşsun
+-|ona söyle bilgisayarı kapatsın
+-|yarın okulda hava nasıl olacak diye sordu
+-|o da bana sesi kıs dedi
+-|ben de dedim ki müziği kapat
+-|hocam ödevlerim yetişmedi özür dilerim
+-|ödevlerim yüzünden uyuyamadım
+-|ödevlerim bitince dışarı çıkalım
+-|testlerim kötü geçti moralim bozuk
+-|notlarım yüzünden babam kızdı
+-|devamsızlığım yüzünden hocayla kavga ettik
+-|ya bugün notlarım hiç iyi değil canım sıkkın
+-|ödevim var mı diye sorma bana
+-|annem ödevim var mı diye sordu
+-|arkadaşım youtube'da kanal açtı
+-|kardeşim bilgisayarda oyun oynuyor
+-|bence bu ışık çok güzel
+-|ışıklar ne güzel olmuş
+-|şu şarkıyı çok severim
+-|yarın konserde gitar çal
+-|bana bir hikaye anlat
+-|kapıyı çal
+-|telefonu çal
+-|zil çal
+-|islık çal
+-|biraz piyano çal bakalım diye ısrar etti
+-|hırsız araba çal
+-|top oyna
+-|futbol oynayalım
+-|satranç oynayalım
+-|kelime oyunu oynayalım
+-|bana bir kapı aç
+-|konuyu aç
+-|ağzını aç
+-|gözünü aç
+-|yeni bir sayfa aç
+-|kalbini aç bana
+-|bu dosyayı kapat diyorum sana abi
+-|hesabımı kapat
+-|çeneni kapat
+-|kapıyı kapat
+-|pencereyi aç
+-|klimayı aç
+-|televizyonu kapat
+-|perdeyi kapat
+-|konuyu kapat
+-|bu işi bırak
+-|sigarayı bırak
+-|bırak
+-|yeter
+-|dur bir dakika düşüneyim
+-|saat 5de buluşalım
+-|hadi git
+-|eve git
+-|okula git
+-|işine git
+-|bakkala gir
+-|bana git
+-|ne yapıyorsun
+-|her şey yolunda mı sende
+-|test
+-|evet
+-|hayır
+-|iptal
+-|tamam
+-|olur
+-|yok
+-|onayla
+-|vazgeç
+-|evet kapat
+-|google adamın biri
+-|google sheets formülü yaz
+-|youtube premium almalı mıyım
+-|spotify listesi öner
+-|bana müzik öner
+-|hangi şarkıyı dinlesem
+-|bu şarkının sözleri ne
+-|zamanı durdur
+-|hayatı sorguluyorum
+-|üç numarayı seç
+-|birinci ol
+-|2 ve 3 yap
+-|en sevdiğin mod hangisi
+-|uçak modu aç
+-|karanlık modu aç
+-|sessiz modu kapat
+-|yeni sekme aç
+-|10 dakika yürüdüm
+-|5 dakikaya geliyorum
+-|saat 3te yattım
+-|bir saat sonra görüşürüz
+-|hava atma
+-|havalı bir isim bul
+-|sıcak çikolata tarifi
+-|soğuk mu yiyeyim sıcak mı
+-|ışığı gördüm
+-|spotifyı kim buldu
+-|bana chrome aç desene
+-|sana ışığı aç dedim
+-|ışığı açar mıydın acaba diye düşündüm
+-|keşke biri ışığı kapatsa
+-|ışığı açsam mı
+-|bilgisayarı kapatsam mı
+-|bilgisayarı kapatayım
+-|bilgisayarı kapatacağım birazdan
+-|ben bilgisayarı kapatıp yatıyorum
+-|film izlerken sesi kısarım hep
+-|chrome'u kapat demedim
+-|uyut beni
+-|bebeği uyut
+-|kedi uyusun
+-|kilitle
+-|uyusun
+-|yeniden başlat
+-|oyunu başlat
+-|hayatıma devam et
+-|devam et
+-|duraklat
+-|karıştır
+-|karıştır aç
+-|masaüstü bilgisayar mı laptop mu
+-|yazıcı ayarları nasıl yapılır
+-|bu akşam ne yesek
+-|yarın ne giysem
+-|bugün çok yoruldum
+-|ne var ne yok
+-|chrome aç please
+-|bilgisayarda ne var
+-|ekranda ne yazıyor
+-|cloud computing nedir
+-|not defteri aç kapa oynama
+# ==== Whisper mis-hearings / merged / suffix
+saat|sat kaç
+saat|saatkaç
+saat|Saat, kaç?
+isik|Işığı, aç.|('light', 100)
+isik|ışığı ac|('light', 100)
+isik|ışıgı kapat|('light', 0)
+isik|ışığı kapa|('light', 0)
+isik|ışığı kapatt|('light', 0)
+isik|ışıkları yakar mısın|('light', 100)
+isik|lambayı söndürsene|('light', 0)
+isik|ışığımı kapatın|('light', 0)
+isik|ışığını aç|('light', 100)
+isik|ışığı açın|('light', 100)
+isik|ışıkları açalım|('light', 100)
+isik|ışığı yak bi|('light', 100)
+isik|ışığı aç be|('light', 100)
+isik|ışığı aç ya|('light', 100)
+isik|abi ışığı kapat|('light', 0)
+isik|jarvis hadi ışığı kapat|('light', 0)
+isik|tamam ışığı kapat|('light', 0)
+isik|bana ışığı aç|('light', 100)
+isik|ışığı benim için aç|('light', 100)
+isik|ışığı aç rica ediyorum|('light', 100)
+isik|ışığı kapatabilir misin acaba|('light', 0)
+isik|ışığı kapatır mısın bi zahmet|('light', 0)
+pc_guc|bilgisayarı uyku moduna al|('power', 'uyut')
+pc_guc|bilgisayarı uyutsana|('power', 'uyut')
+pc_guc|bilgisayarı kilitleyin|('power', 'kilitle')
+pc_guc|bilgisayarımı kilitle|('power', 'kilitle')
+pc_guc|bilgisayar uyku moduna geçsin|('power', 'uyut')
+pc_guc_onay|pisiyi kapat
+pc_guc_onay|bilgisayarımı kapat
+pc_guc_onay|bilgisayarı kapat lütfen
+pc_guc_onay|bilgisayarı kapatır mısın acaba
+uygulama|Cloud'u aç
+uygulama|klod'u aç
+yerlesim|cloud'u yan ekrana taşı|place
+muzik|sonraki şarkıya geç|('skip', False)
+muzik|sıradaki parça|('skip', False)
+muzik|şarkıyı değiştir|('skip', False)
+muzik|bir önceki şarkıya dön|('skip', True)
+muzik|müziği duraklat|('pause',)
+muzik|müziğe devam et|('resume',)
+muzik|müziği kes|('pause',)
+muzik|müziği sustur|('pause',)
+muzik|şarkıyı kapat|('pause',)
+muzik|bu şarkı ne|('now',)
+muzik|hangi şarkı bu|('now',)
+muzik|Spotify'da Manifest çal|('play', 'manifest'
+muzik|lofi listesini aç|('play', 'lofi'
+muzik|gym listemi başlat|('play', 'gym'
+muzik|müzik sesini aç|('vol'
+ses|sesi biraz daha kıs|volume_down
+ses|sesi azıcık aç|volume_up
+ses|sesi sonuna kadar aç|volume_up', 50
+ses|sesi yarıya indir|volume_up', 25
+ses|sesi yüzde elli yap|volume_up', 25
+ses|sesi %30 yap|volume_up', 15
+ses|volume'u kıs|volume_down
+ses|sesi kıs biraz ya|volume_down
+ses|sesini kıs|volume_down
+ses|sessizden çık|mute
+youtube|youtube'u açsana|youtube.com
+youtube|youtube'a gir|youtube.com
+youtube|youtube'da kedi videoları|('yt'
+youtube|youtube'dan lofi aç|('yt', 'lofi')
+youtube|youtube'da Galatasaray maç özeti aç|('yt'
+site|whatsapp'ı açar mısın|whatsapp
+site|instagram'a gir|instagram
+site|netflix aç|netflix
+site|netflix açalım|netflix
+site|google takvimi aç|calendar.google
+site|chat gpt aç|chatgpt
+site|github.com'a gir|github.com
+uygulama|steam'i aç
+uygulama|whatsapp'ı kapat|
+uygulama|spotify'ı kapat|close
+klasor|indirilenleri gösterir misin|shell:Downloads
+klasor|resimler klasörüne git|shell:My Pictures
+ayar|mikrofon ayarlarını aç|microphone
+ayar|wi-fi'ı kapat|wifi
+oyun,uygulama|Balatro'yu aç|
+oyun|balatro oynamak istiyorum|2379780
+oyun,uygulama|the alters'ı aç|
+oyun|hangi oyunlar yüklü
+zamanlayici|1,5 saat sonra uyar|('timer', 5400
+zamanlayici|otuz saniye sonra haber ver|('timer', 30
+zamanlayici|10 dk sonra uyar|('timer', 600
+zamanlayici|10 dakikaya beni uyar|('timer', 600
+zamanlayici|10 dakika kur|('timer', 600
+zamanlayici|yarım saate beni uyandır|('timer', 1800
+zamanlayici|iki saat sonra su içmeyi hatırlat|('timer', 7200
+zamanlayici|bana su içmeyi 1 saat sonra hatırlat|('timer', 3600
+zamanlayici|saat 15.30da beni uyar|('timer'
+zamanlayici|saat on birde beni uyar|('timer'
+zamanlayici|zamanlayıcıyı kapat
+hava|yarın hava nasıl olacak|('weather', 1)
+hava|yağmur yağacak mı bugün|('weather', 0)
+hava|yarın yağmurlu mu|('weather', 1)
+hava|dışarısı soğuk mu|('weather', 0)
+takvim|bu akşam ne var
+takvim|yarın programım nasıl
+takvim|salı günü bir şey var mı
+takvim|bugün etkinliğim var mı
+odev|ödevim var mı bugün
+odev|yetiştirmem gereken ödev var mı
+odev|ödevleri söyle
+# compound / chains
+isik|ışığı kapat sonra bilgisayarı kapat|('light', 0)
+isik|ışığı kapat ve bilgisayarı kapat|('light', 0)
+isik|ışığı kapat ardından müziği durdur|('pause',)
+ses,muzik|sesi kıs ve müziği aç|('resume',)
+muzik|müziği durdur ve ışığı aç|('light', 100)
+isik|ışığı kapat ve 10 dakika sonra beni uyar|('timer'
+isik|ışığı aç, sesi kıs|volume_down
+youtube|youtube aç ve sesi aç|volume_up
+# ==== more negatives
+-|chrome'u kapatıp youtube açtım
+-|bilgisayarda oyun oynayacağım
+-|bilgisayarda ödev yapıyorum şu an
+-|bilgisayarda film izlemek istiyorum
+-|bilgisayarda virüs olabilir
+-|ekranda bir hata çıktı
+-|pc de oyun açılmıyor
+-|bu ödevi nasıl yapacağım
+-|notlarım nasıl yükselir
+-|devamsızlığım silinir mi
+-|devamsızlık hakkım ne zaman sıfırlanır acaba hocaya mail yazayım
+-|ödev sayfası yaz
+-|google çeviri gibi bir uygulama yazmak istiyorum
+-|google'a göre hava güzelmiş
+-|şarkı söyle
+-|bana bir şiir oku
+-|film aç desem hangisini önerirsin
+-|netflix'te ne var
+-|instagram'da kaç takipçim var
+-|whatsapp'tan mesaj geldi mi
+-|annemi ara
+-|babama mesaj at
+-|mail at hocaya
+-|hocaya mail yaz
+-|yarın 9da toplantım var
+-|saat 9da dersim başlıyor
+-|10 dakika sonra ders başlıyor
+-|5 dakika sonra çıkıyorum
+-|bir saat önce uyandım
+-|hava çok sıcak
+-|hava çok güzel dışarı çıkalım
+-|yağmur yağıyor şu an
+-|ışık çok parlak
+-|ışık yandı
+-|ışıkları görüyor musun
+-|sesin çok güzel
+-|sesimi duyuyor musun
+-|müzik çok güzel
+-|müzik dinlemeyi seviyorum
+-|bu oyunu açma sebebim sıkılmam
+-|oyunlar çocuklara zararlı mı
+-|monitör almak istiyorum yan monitör önerir misin
+-|ikinci monitör nasıl bağlanır
+-|monitöre bak
+-|yan ekrana bak
+-|önüme bak
+-|beni önüne al
+-|kendini kontrol etmelisin
+-|sistem durumu kötü ülkede
+-|uyanık mısın hala demek istemiştim
+-|teşekkür etmeyi unutma
+-|iyi geceler demeden yattı
+-|günaydın mesajı yaz sevgilime
+-|selam söyle annene
+-|nasılsın sorusuna nasıl cevap verilir
+-|ne yapabilirsin ki sanki
+-|yardım et ödevimde takıldım
+-|shutdown komutu ne yapar
+-|turn off the light
+-|open youtube
+-|what time is it
+-|bilgisayarı format at
+-|bilgisayarı sil
+-|dosyayı sil
+-|bütün dosyaları sil

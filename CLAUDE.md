@@ -391,6 +391,20 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   Test: `uv run jarvis-school simulate-grade`. Zamanlayıcı (APScheduler) sunucu açılınca başlar;
   testlerde `JARVIS_NO_SCHEDULER=1`.
 
+## Büyük denetim kuralları (23 Ara; raporlar `docs/denetim-2026-12/`)
+- **Telefona bildirim = `notify/outbox.push`** (doğrudan `fcm.send` değil): gidemeyen KV'de bekler, telefon kaydolunca/5 dk'da bir gider.
+  `replace=True` aynı başlığın eskisini siler, `drop(başlık)` vazgeçer. Sunucu FCM kaydını silerse `/api/status` `push:false` → telefon yeniden kaydolur.
+- **Öncelik:** Görev Zamanlayıcı düşük öncelikle başlatır; `prio.normal_priority()` `service.py` ve `main.py`'de ilk iş (kaldırma: 2,5 sn takılma).
+- **Yönlendirici:** birleşik komut önce kuru denenir (`_planned`), parçaların HEPSİ yapılabiliyorsa çalışır. `route(..., from_model=True)`
+  (Claude'un `run`'ı) güç ve ajan için her zaman sorar. `pending.take()` atomik (`kv_take`): iki "evet"ten biri alır. Yeni kalıpta
+  `scripts/olcum/run_corpus.py` ile olumsuz cümleleri de dene.
+- **Ajan kapısı** `agent/risk.py` (saf fonksiyonlar): yeni riskli düğme/adres/tuş oraya, vakası `test_agent.py`'ye.
+- **Konuşma metni** `voice/speech_text.py` (yüzde, para, tarih, C#, tablo); vaka: `test_speech.py`.
+- **Hatırlatmalar kalıcı** (KV `timers`). **Ayar** bozulursa `data/config.last-good.toml` kullanılır. **Learn** boş sayfayı 36 saat kabul etmez.
+- **HUD:** cümle bitince 380 ms'de önden STT (`EARLY_MS`), 800 ms'de bitiş (`END_MS`). `shadowBlur` KULLANMA (kare 13 kat pahalı).
+  Test: `tests/test_hud.py` (gerçek HUD betiği Node'da). HUD APK'ya gömülü: değişince APK'yı da derle.
+- Whisper `temperature=[0.0, 0.2]`: varsayılan 6 deneme gürültüde 21 sn sürüp gerçek komutu bekletiyordu.
+
 ## Android
 - Android Studio: `C:\Program Files\Android\Android Studio`; SDK: `%LOCALAPPDATA%\Android\Sdk`
   (API 34–36). `adb` PATH'te değil: `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`.

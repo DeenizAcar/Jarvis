@@ -145,6 +145,10 @@ Kuru çalıştırma (ağ yok) Mutfak 4 için doğru: başlık 94/100, açıklama
       "1 dakika sonra beni uyar", "hava nasıl"; farklı söyleyiş ("odayı biraz karart") Claude üzerinden de yapılmalı.
 - [ ] Learn: yeni ödev gelince bildirim ≤15 dk içinde geliyor mu (16 Ara'dan beri 15 dk'da bir kontrol).
 
+## 11. Büyük denetim (23 Ara, APK 0.5.5)
+
+Liste: [denetim-2026-12/04-yapilacaklar-ve-kararlar.md](denetim-2026-12/04-yapilacaklar-ve-kararlar.md) bölüm 4.1 (önce) ve 4.2.
+
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
 1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control
    Center ve Discord kalsın.** Tam listeyi Deniz eve gelince verecek (o zamana kadar eski liste geçerli).
