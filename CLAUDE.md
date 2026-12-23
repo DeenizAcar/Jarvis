@@ -22,72 +22,23 @@ LOCALAPPDATA/Masaüstü'ne yazma Terminal panelinden) bu dosyada da geçerli say
   (her adım yeni sohbette). Adım bitince test için dur; geçince kuyrukta ✅ yap.
 - brief.md §9'daki aşamaları sırayla yap. Her aşamanın sonunda kabul kriterlerini kendin doğrula,
   sonra **Deniz test etsin diye dur**. Test geçince commit at. Push için sor.
-- Durum: **Aşama 0–3 tamam** (otomatik başlatma, ses hattı, HUD, PC'de konuşma; 13 Kas Deniz'in testinden
-  geçti). **Aşama 4 tamam** (takvim + sabah özeti + PC açılış özeti, APK 0.4.0; 13 Kas testten geçti).
-  Yönlendirici zenginleştirildi (Claude selamı, günaydın, ders ders ödev, takma adlar, günaydın müziği;
-  APK 0.4.1). **Aşama 5 = PC kontrolü yazıldı** (güç + WoL + Spotify + YouTube araması + modlar + Control
-  Center profilleri, APK 0.5.0). 13 Kas testi: oyun modu + "YouTube …" çalıştı, güç komutları Whisper
-  duyuşları ("Bilgisayarı kilitli", "Seri Uyut") yüzünden tutmuyordu → 14 Kas gecesi düzeltildi + uyku için
-  SeShutdownPrivilege açılıyor. Aynı gece: Spotify API yerine arayüz otomasyonu (Deniz'in kararı),
-  Güzin modları (film/oyun, SmartThings ışık), APK 0.5.1, bakım (yedek + hata bildirimi), Neden? konu
-  adayları. **Aşama 5 commit'lendi (14 Kas).** Telefonla yapılacak testler: `docs/test-listesi.md`.
-  **Kuyruk 3 = V1 istatistik:** 14 Kas gecesi YouTube kısmı + A/B oy sayımı yazıldı ve commit'lendi (sahte verili
-  testler geçti, servis yeni kodla canlı). **14 Kas sabahı iki kanal bağlandı** (proje "Jarvis YouTube", Testing modu,
-  girişler 7 günde düşer). Bekleyen: Deniz'in Studio ile sayı kontrolü
-  (test-listesi §6). **TikTok kodu 14 Kas öğlen yazıldı + commit; akşam iki hesap bağlandı**, gerçek
-  sayılar ve birleşik oy (YouTube + TikTok) çalışıyor (test-listesi §6b). **V4 üretim 14 Kas akşamı yazıldı** (`production.py`,
-  sahte verili test geçti; aynı akşam izin testi + ilk gerçek üretim Mutfak 4 geçti, yerel config'te `enabled = true`;
-  Deniz izledi, beğendi). **V5 paylaşım 14 Kas gecesi yazıldı** (`publish.py` + `tiktok_upload.py`, APK 0.5.2 İptal düğmesi,
-  sahte verili test geçti; `[publish] enabled` yerelde henüz false; Mutfak 4 YouTube'da paylaşıldı 14 Kas 20:41, TikTok'u sonra, test-listesi §9).
-  **16 Ara: Deniz TikTok/YouTube'dan şimdilik çekildi** → yerel config'te `[production]`, `[publish]`, `[youtube]`, `[tiktok]`
-  `enabled = false` (zamanlanmış kontrol/üretim yok, özette video satırı yok); video hattını önerme/test listesine koyma.
-  Sıradaki iş: kuyruk 6b **bilgisayar ajanı** (docs/yol-haritasi.md).
+- Durum: güncel iş ve bekleyenler [docs/devir.md](docs/devir.md) "Şu anki durum"da, adım sırası
+  [docs/yol-haritasi.md](docs/yol-haritasi.md) "İş kuyruğu"nda, Deniz'in yapacağı testler `docs/test-listesi.md`'de.
+  Video hattı (YouTube, TikTok, üretim, paylaşım) yazılı ama kapalı: Deniz 16 Ara'da TikTok/YouTube'dan şimdilik çekildi,
+  yerel config'te `[production]`, `[publish]`, `[youtube]`, `[tiktok]` `enabled = false`. Video hattını önerme, test listesine koyma.
   GPU: RTX 5060 Laptop 8 GB.
 - Telefonda ses `Player.kt`'de `USAGE_MEDIA` + ses odağı ile çalışıyor (`USAGE_ASSISTANT` sessizdi).
   PC mikrofonu (Realtek dizisi) kısık: tarayıcı gürültü bastırma kapalı, kazanç + güven eşiği
   (`stt.MIN_AVG_LOGPROB`, emin değilse "Tam anlayamadım"). Teşhis için `[voice] debug_keep_audio = true`
   son PC kaydını `%LOCALAPPDATA%\Jarvis\debug`'a yazar.
 
-## Yol haritası (13 Kasım 2026, Pro plan)
-**17:30'dan itibaren tek Fable 5.2 oturumu** (Opus yerine). Haftalık limit ve Fable payı 20:00'da sıfırlanıyor:
-17:30–20:00 arası kalan haftalık pay zaten boşa giderdi. 5 saatlik pencere (17:30–22:30) tüm modellerde ortak. Sıra:
-1. Servisin PC açılınca kendiliğinden başlaması (brief §4, Görev Zamanlayıcı): betiği Claude yazar,
-   yönetici komutunu Deniz çalıştırır. Şu an servis sadece Terminal sekmesi açıkken çalışıyor. Notlar:
-   tetikleyici "oturum açılınca", Deniz'in hesabıyla (keyring kullanıcıya özel; "oturum açık olmasa da
-   çalıştır"/S4U keyring'i okuyamaz). Açılışta Tailscale IP'si hazır olmayabilir (`resolve_host` → BindError):
-   bekle/yeniden dene. Konsol penceresi açılmasın (Windows Terminal varsayılanken `-WindowStyle Hidden`
-   güvenilmez; ör. `[project.gui-scripts]` ile pencere-siz exe), log `%LOCALAPPDATA%\Jarvis\logs`.
-   Çökünce yeniden başlasın. `uv sync` öncesi durdurma komutu olsun; çocuk python süreçleri de ölüyor mu, doğrula.
-2. Aşama 3 (ses), faster-whisper'ın RTX 5060'ta (Blackwell) CUDA ile çalışıp çalışmadığını deneyerek başla. Sonra HUD.
-3. Aşama 4 (takvim + sabah özeti). **Ek (Deniz istedi):** PC'de oturum açılınca HUD penceresi kendiliğinden
-   açılsın ve Jarvis sesli bir açılış özeti versin (ödevler, takvim, yeni notlar/devamsızlık; sabah özetiyle
-   aynı içerik, kısa). HUD şu an elle açılıyor: masaüstündeki `Jarvis` kısayolu → `Jarvis.bat` →
-   `jarvis-servis.ps1 hud`. Tarayıcı otomatik sesi engelleyebilir (autoplay): Edge `--autoplay-policy=no-user-gesture-required`.
-4. Vakit kalırsa: "ödevim var mı" cevabında "açık N test var ama hepsini çözmüşsün" bilgisi;
-   IEULearn/OBS kontrolü üst üste başarısız olursa bir kez bildirim; veritabanının ara ara yedeği.
+## HUD ve yönlendirici notları
+**HUD görünümü:** referans [docs/tasarim/hud-referans.webp](docs/tasarim/hud-referans.webp) (Gemini üretimi: resim olarak
+kullanılmaz, kodla çizilir). Tarayıcı mikrofonu (`getUserMedia`) sadece güvenli bağlamda çalışır; `http://100.x` güvenli
+sayılmaz, bu yüzden PC'de HUD `127.0.0.1`'den açılır.
 
-5 saatlik pencere 22:30'dan önce dolarsa ya da Fable payı bitince "Fable reset" (17 Kasım 10:59'a kadar) → Aşama 5 (Spotify + PC güç, BIOS'a Deniz
-bakar), Aşama 6 (YouTube). "Full reset" acil durum için saklanıyor.
-
-**HUD ekranı (Aşama 3'ün sonu, ses hattı çalışınca; telefon + PC):** referans
-[docs/tasarim/hud-referans.webp](docs/tasarim/hud-referans.webp) (Gemini üretimi: resim olarak kullanılmaz,
-kodla çizilir). İç içe parlayan mavi halkalar, tik çizgileri, segmentli mavi yay, sarı yay + noktalar,
-ortada parçacık alanı. Durumlar: boşta (yavaş dönüş, nefes), dinliyor (mikrofon seviyesi → iç halka/tikler),
-düşünüyor (yay ve sarı noktalar döner), konuşuyor (ses seviyesine göre nabız, parçacıklar dışa itilir).
-Öneri: tek HTML Canvas/JS dosyası: PC'de servis `/hud` sunar (Edge `--app` penceresi), telefonda APK'ya
-gömülü WebView (PC kapalıyken de çalışır). Konuşma senkronu: PC, TTS sesiyle birlikte ~30 fps ses yüksekliği
-zarfı gönderir; Android'de Visualizer/ek izin gerekmez. **Karar: PC'de de konuşulur** (PC mikrofonu +
-hoparlörü, brief §6'ya ek). Dikkat: tarayıcı mikrofonu (`getUserMedia`) sadece güvenli bağlamda çalışır;
-`http://100.x` güvenli sayılmaz. Ya servis ayrıca `127.0.0.1`'i de dinler (HUD oradan açılır; 0.0.0.0 yasağı
-bozulmaz), ya da mikrofon Python'da (`sounddevice`) kaydedilir, kısayol tuşuyla bas-konuş. PC'de ses
-PC hoparlöründen çalar; telefonla aynı anda konuşulursa çakışmasın.
-
-**Yönlendiriciyi zenginleştir (Deniz istedi, Aşama 4'ten sonra uygun bir arada):** Claude limiti dolunca
-serbest sorular susuyor, basit komutlar çalışıyor. Sık kullanılan kalıpları `router/intents.py`'ye ekle
-(eş anlamlı sorular, takvim/özet, saat/tarih, "ne yapabilirsin" vb.); Claude'a giden soruları log'dan bakıp
-tekrar edenleri yerel cevaba çevir. Kalıplar dar kalsın (yanlış eşleşme, Claude'a gitmemekten kötü).
-
-**Ertelenebilir:** Aşama 7 TikTok (kırılgan, bot tespiti riski), Piper (edge-tts + Android TTS yeterli olabilir).
+**Yönlendirici:** Claude limiti dolunca serbest sorular susar, basit komutlar çalışır. Claude'a giden soruları log'dan bakıp
+tekrar edenleri `router/intents.py`'de yerel cevaba çevir. Kalıplar dar kalsın (yanlış eşleşme, Claude'a gitmemekten kötü).
 
 **Deniz'in hazırlıkları (13 Kas, yapıldı):** telefonda Tailscale "Her zaman açık VPN" + pil "Kısıtlanmamış";
 eski Firebase anahtarı silindi; kullanılmayan setup-token'lar iptal edildi.
@@ -106,7 +57,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   gerekir; mevcut kural sadece 8765 / Tailscale arayüzü / 100.64.0.0/10.
 
 ## PC servisi (`server/`, Python 3.12, uv)
-- `uv run jarvis-server` → sadece Tailscale IP'sini dinler (PC: 100.119.168.10:8765,
+- `uv run jarvis-server` → Tailscale IP'si + 127.0.0.1 dinler, 0.0.0.0 değil (PC: 100.119.168.10:8765,
   telefon S24 FE: 100.101.51.1). `--host 127.0.0.1` yerel test için.
 - **Otomatik başlatma:** Görev Zamanlayıcı görevi "Jarvis" → pencere-siz `jarvis-service.exe`
   (`jarvis/service.py`, gözetmen: sunucuyu alt süreç olarak başlatır, çökünce yeniden başlatır).
@@ -129,12 +80,12 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   **Varyantlar (16 Ara):** cümle hiçbir kalıba uymazsa `_variants` sadeleştirir (kibar biçim "açar mısın"→"aç", "bi tık"→"biraz",
   yazıyla sayı→rakam, "yarım saat"/"1,5 saat"→dakika) ve yeniden dener; ", sonra" birleşik komut parçalara bölünür
   (hepsi eşleşirse). Çıplak "sesi …" = sistem sesi; Spotify için "müziğin sesi". "Spotify'ı aç" uygulamayı açar.
-  400 cümlelik deneme betiği: `docs/devir.md` iş kuyruğu 3. madde.
+  Cümle deneme betiği: `scripts/olcum/run_corpus.py`.
   `_original` istek başına `ContextVar`. "ekranı kapat" = monitörü kapat (`pc.monitor_off`), PC'yi değil.
   Henüz yapılmamış modüller "Aşama X'te geliyor" der, Claude'a gitmez. Claude'a giden
   soruları görmek için `message` tablosunda `source='claude'` satırlarının önceki kullanıcı mesajına bak.
   "Ödevlerim ne durumda" PC HUD'undan sorulursa ödev sayfaları tarayıcıda açılır (`RouterReply.urls`).
-- **Claude selamı** (`brain/warmup.py`): `[brain] warmup_time` (07:30) haiku'ya "selam" → 5 saatlik
+- **Claude selamı** (`brain/warmup.py`): `[brain] warmup_time` (varsayılan 07:30, yerelde 09:30) haiku'ya "selam" → 5 saatlik
   pencere erken başlar; PC geç açılırsa 3 saate kadar açılışta telafi. Özet "limit HH:MM civarı yenilenecek" der.
 - Bildirim: `uv run jarvis-notify ...`; kanallar okul/takvim/sosyal/sistem (Android'dekiyle aynı).
 - Git Bash'te `curl -d` Türkçe karakterleri bozar; JSON'u UTF-8 dosyadan `--data-binary @dosya` gönder.
@@ -166,7 +117,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Hız (16 Ara, test raporu §4 adım 2):** log `jarvis.timing` (yönlendirici/Claude/TTS ms). Dolgu sesi: HUD cevabı
   1 sn'de alamazsa `GET /api/tts/phrase/{0-2}` (`app.FILLERS`, önbellekli) çalar, cevap dolgu bitince okunur. TTS kilidi
   metin başına (`tts._text_lock`). HUD: `play()` reddinde takılmaz, dinleme hatası ipucu satırında görünür, en yüksek
-  düzeyi zayıf parçalar Whisper'a gitmez. Telefon (APK) dolgu sesini henüz çalmıyor.
+  düzeyi zayıf parçalar Whisper'a gitmez. Telefon da çalar (`MainViewModel.startFiller`).
 
 ## claude -p köprüsü (`jarvis/brain/claude_bridge.py`)
 - Abonelik token'ı keyring'de (`claude_oauth_token`, `claude setup-token`, 1 yıl), alt sürece
@@ -233,11 +184,11 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Testler:** `uv run python tests/test_router.py` (kalıplar, yan etkiler sahte) ve `tests/test_maintenance.py`
   (yedek, okul hata bildirimi). Yeni kalıp eklerken test_router'a satır ekle. Ses/ışık gece denenmez.
 - **Bakım:** veritabanı yedeği `data/backups/jarvis-<tarih>.db` (son 7, `storage/backup.py`, 6 saatte bir bakılır);
-  IEULearn/OBS kontrolü üst üste 3 kez başarısızsa tek "sistem" bildirimi, düzelince "yine çalışıyor" (`school.checked`).
+  OBS kontrolü üst üste 3, IEULearn 8 kez başarısızsa tek "sistem" bildirimi, düzelince "yine çalışıyor" (`school.checked`).
 - **Neden? konu adayları** (`modules/topics.py`, V3'ün ilk parçası): YouTube/Google otomatik tamamlama
   (`suggestqueries`, ücretsiz) + konu tohumları → şarkı/kişisel/sağlık ve yapılmış bölümler (SecimliTiktok
   `episodes/neden-*.json`) elenir → `Masaüstü\Jarvis\konular-<tarih>.md`. Claude çağrılmaz. Sesle: "neden konuları".
-  Masaüstü OneDrive'a yönlenmiş (`User Shell Folders`); Bash sandbox oraya yazamaz, PowerShell/Terminal ile çalıştır.
+  Masaüstü OneDrive'a yönlenmiş (`User Shell Folders`); Bash ve PowerShell araçları oraya yazamaz, Terminal panelinden çalıştır.
   **Onay (V3):** "neden konuları" okunan listeyi KV `topics_shown`'a yazar (24 saat geçerli); "üçüncüyü yap",
   "2 ve 5'i seç" → KV `topics_approved` (status bekliyor/uretimde/bitti; V4 buradan alacak). Sadece sıra sayısı ve
   rakam ("onu yap" Claude'a gider). Onaylananlar sonraki listelerden elenir. Testlerde `topics.desktop` geçici klasöre.
@@ -327,7 +278,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Yönlendiricide (model yok): ışık (aç/kapat/kıs/artır/yüzde, durum), sistem sesi, siteler (`commands.SITES`,
   alan adı "x.com'a git"), klasörler (`FOLDERS`, shell:), Windows ayarları (`SETTINGS`, ms-settings:), Steam oyunları
   (appmanifest okunur, `steam://rungameid/`), Google araması, ekran görüntüsü (Resimler\Screenshots\Jarvis-*.png),
-  masaüstünü göster, zamanlayıcı/hatırlatma (bellekte; servis yeniden başlarsa kaybolur; PC'de sesli + telefona
+  masaüstünü göster, zamanlayıcı/hatırlatma (kalıcı, KV `timers`; PC'de sesli, gerekirse telefona
   "sistem" bildirimi), hava (Open-Meteo, anahtarsız; `[pc] weather_*`, varsayılan İzmir).
 - "X aç" sırası: alan adı → klasör → site (aynı adlı kurulu uygulama yoksa) → uygulama → Steam oyunu → Claude.
   Uygulama zaten açıksa YENİ PENCERE AÇILMAZ, mevcut pencere öne gelir (`commands.bring_existing`); "yeni chrome
@@ -419,7 +370,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   "güncelleme hazır" bildirimi atar → dokun → indirir + PackageInstaller ile kurar. `versionCode`
   artırılmazsa güncelleme görünmez. Elle yedek: `http://100.119.168.10:8765/apk`.
 - Windows'ta çıplak `python` komutu Store kısayoluna gidip takılabilir; her zaman `uv run python`.
-- **Bash aracı korumalı alanda (sandbox) çalışıyor:** repo ve oturum klasörleri DIŞINA (ör.
+- **Bash ve PowerShell araçları korumalı alanda (sandbox) çalışıyor:** repo ve oturum klasörleri DIŞINA (ör.
   `%LOCALAPPDATA%\Jarvis`) yazdıkları gerçek diske GİTMEZ; Terminal panelindeki sunucu onları görmez.
   Gerçek yazma için Terminal paneli (run_in_terminal) ya da Deniz'in kendi terminali. Doğrulama da
   orada yapılmalı. (13 Kasım: Firebase anahtarı bu yüzden kayboldu; sunucu bildirimleri sessizce başarısızdı.)
