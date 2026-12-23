@@ -27,8 +27,8 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 - **23 Ara akşam (Deniz: talimat denetimi, "yapılacak her şeyi yap"):** CLAUDE.md'den 13 Kasım planı ve eski durum anlatısı çıktı, koda uymayan
   satırlar düzeltildi (hatırlatmalar kalıcı, Learn uyarısı 8, 127.0.0.1, telefon dolgu sesi, PowerShell de korumalı alanda). AGENTS.md artık
-  CLAUDE.md'ye yönlendiren kısa dosya. Kod değişmedi. **Bekleyen Deniz:** CLAUDE.md "Push için sor" ile genel kural "sormadan push" çelişiyor,
-  hangisi geçerli?
+  CLAUDE.md'ye yönlendiren kısa dosya. Kod değişmedi. Deniz'in kararı: bu projede de sormadan push
+  yapılır (CLAUDE.md "Çalışma şekli").
 
 - **23 Ara 01:19: telefon yeniden eşleşti** (uygulama silinip kurulmuştu). PC Tailscale 01:04'te düzeldi, bildirim kaydı ve takvim senkronu çalışıyor,
   bekleyen bildirim gitti. Chrome PC'ye ulaşırken Jarvis ulaşamıyordu (istek telefondan hiç çıkmıyordu); Tailscale "App split tunneling" ayarına

@@ -21,7 +21,7 @@ LOCALAPPDATA/Masaüstü'ne yazma Terminal panelinden) bu dosyada da geçerli say
 - **"Devam":** Deniz sadece "devam" derse docs/yol-haritasi.md "İş kuyruğu"ndaki sıradaki ⏳ adıma başla
   (her adım yeni sohbette). Adım bitince test için dur; geçince kuyrukta ✅ yap.
 - brief.md §9'daki aşamaları sırayla yap. Her aşamanın sonunda kabul kriterlerini kendin doğrula,
-  sonra **Deniz test etsin diye dur**. Test geçince commit at. Push için sor.
+  sonra **Deniz test etsin diye dur**. Test geçince sormadan commit + push yap (23 Ara, Deniz).
 - Durum: güncel iş ve bekleyenler [docs/devir.md](docs/devir.md) "Şu anki durum"da, adım sırası
   [docs/yol-haritasi.md](docs/yol-haritasi.md) "İş kuyruğu"nda, Deniz'in yapacağı testler `docs/test-listesi.md`'de.
   Video hattı (YouTube, TikTok, üretim, paylaşım) yazılı ama kapalı: Deniz 16 Ara'da TikTok/YouTube'dan şimdilik çekildi,
