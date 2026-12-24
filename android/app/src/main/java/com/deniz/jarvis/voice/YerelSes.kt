@@ -16,6 +16,9 @@ class YerelSes(private val ctx: Context) {
     private var hazir = false
     private var bekleyen: Pair<String, () -> Unit>? = null
 
+    /** Ultron: kalın ve ağır. */
+    var kalin = false
+
     fun soyle(metin: String, bitti: () -> Unit) {
         val t = tts
         if (t == null) {
@@ -34,6 +37,7 @@ class YerelSes(private val ctx: Context) {
             @Deprecated("eski imza") override fun onError(id: String?) = bitti()
             override fun onStop(id: String?, kesildi: Boolean) = bitti()
         })
+        t.setPitch(if (kalin) 0.6f else 1f); t.setSpeechRate(if (kalin) 0.92f else 1f)
         if (t.speak(metin, TextToSpeech.QUEUE_FLUSH, null, "jarvis") != TextToSpeech.SUCCESS) bitti()
     }
 

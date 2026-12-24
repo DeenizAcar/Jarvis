@@ -18,6 +18,23 @@ class PilotKurallariTest {
         assertTrue(K.riskli("Yorum yap", "", taslak = true)); assertFalse(K.riskli("Yorum yap", ""))
     }
 
+    @Test fun odemeSorulur() {
+        for (e in listOf("Satın al", "SATIN AL", "Ödeme yap", "Öde", "Siparişi tamamla", "Sepeti onayla", "Hemen al", "Para gönder", "Bağış yap", "Buy now", "Pay", "₺49,99", "49,99 TL", "₺57,99/ay", "1 dokunuşla satın al"))
+            assertTrue(e, K.odemeRiski(e, "", ""))
+        assertTrue(K.odemeRiski("", "com.x:id/btnPay", ""))
+        for (ekran in listOf("text \"Sepetim (2)\"", "text \"Toplam tutar\"", "text \"Ödeme yöntemi\"", "text \"₺57,99/ay\"", "text \"Order total\""))
+            for (e in listOf("", "Onayla", "Devam", "Tamam", "Evet", "Continue", "Abone ol")) assertTrue("$e / $ekran", K.odemeRiski(e, "", ekran))
+        assertTrue(K.odemeRiski("Gönder", "", "text \"Para gönder\" field \"IBAN\""))
+    }
+
+    @Test fun odemeDegilseUltronSormaz() {
+        for (e in listOf("Gönder", "Sil", "Paylaş", "Kaldır", "Onayla", "Yükle", "Ara", "", "Tamam", "Oturumu kapat", "Abone ol", "Ödevler", "Takip et"))
+            assertFalse(e, K.odemeRiski(e, "x_button", "text \"Merhaba, 19:30'da buluşalım\""))
+        assertFalse(K.odemeRiski("Sepete ekle", "", "text \"299 TL\" button \"Sepetim\"")); assertFalse(K.odemeRiski("Siparişlerim", "", ""))
+        assertFalse(K.odemeRiski("Geri", "", "text \"Sepetim\"")); assertFalse(K.odemeRiski("Gönder", "", "text \"ödemeyi yaptım\""))
+        assertFalse(K.odemeRiski("Kulaklık, 299 TL, ücretsiz kargo", "", "text \"Sepetim\""))
+    }
+
     @Test fun yasakUygulamalar() {
         for (a in listOf("com.garanti.cepsubesi", "com.akbank.android.apps.akbank_direkt", "com.ziraat.ziraatmobil", "com.pozitron.iscep", "com.ykb.android",
             "com.vakifbank.mobile", "com.tmobtech.halkbank", "com.finansbank.mobile.cepsube", "Enpara.com Cep Şubesi", "Papara", "tr.gov.turkiye.edevlet.kapisi e-Devlet",

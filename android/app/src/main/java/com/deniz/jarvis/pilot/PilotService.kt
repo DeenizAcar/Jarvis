@@ -42,14 +42,14 @@ typealias PilotBeyni = suspend (istek: String, yapilan: List<String>, ekran: Str
 /**
  * Telefonda Pilot: ekranı numaralı liste olarak okur, sıradaki adımı PC'deki Claude'a sorar, yapar.
  * Android bunu ancak Deniz Erişilebilirlik ayarından açınca başlatır; uygulama iş vermedikçe hiçbir şey okumaz.
- * Gönderme, satın alma, silme, arama gibi dokunuşlar üstteki şeritte Evet bekler. Durdurmak: DUR ya da iki kez ses kısma.
+ * Jarvis modunda gönderme, silme, arama gibi dokunuşlar üstteki şeritte Evet bekler; Ultron modunda yalnız ödeme sorulur. Durdurmak: DUR ya da iki kez ses kısma.
  *
  * Open Ultron'daki PilotService.kt'den uyarlandı (Apache 2.0); o da OpenPhoneUse'dan (MIT, (c) 2026 joungminsung).
  * Ayrıntı: android/UCUNCU-TARAF.md. Değişenler: Türkçe, beyin PC'de, şifre/kart alanı ve banka sayfası olan ekran hiç okunmaz.
  */
 class PilotService : AccessibilityService() {
     private class Oge(val node: AccessibilityNodeInfo, val etiket: String, val pkg: String)
-    private class Ekran(val pkg: String, val text: String, val items: List<Oge>)
+    private class Ekran(val pkg: String, val text: String, val items: List<Oge>, /** kısaltılmamış: ödeme sözü en altta olabilir */ val tam: String)
     private class Durdu(why: String) : Exception(why)
 
     private val main = Handler(Looper.getMainLooper())
@@ -62,6 +62,10 @@ class PilotService : AccessibilityService() {
     private var gezilecek = 0
     private var serit: LinearLayout? = null
     private val cevaplar = SynchronousQueue<Boolean>()
+    /** Şu an Ultron modu mu: her riskli dokunuşta PC'ye yeniden sorulur, cevap yoksa false. */
+    @Volatile private var ultron: () -> Boolean = { false }
+    @Volatile private var ad = "Jarvis"
+    @Volatile private var renk = Color.parseColor("#FF5CC8FF")
 
     override fun onServiceConnected() { acik = this }
     override fun onUnbind(intent: Intent?): Boolean { acik = null; durdur("Pilot kapatıldı."); return super.onUnbind(intent) }
@@ -83,11 +87,12 @@ class PilotService : AccessibilityService() {
     }
 
     /** İşi yapar (ana iş parçacığı dışında çağır) ve Deniz'e ne söyleneceğini döndürür. */
-    fun uc(istek: String, beyin: PilotBeyni): String {
+    fun uc(istek: String, ad: String, renk: Int, ultron: () -> Boolean, beyin: PilotBeyni): String {
         synchronized(this) {
             if (calisiyor) return "Zaten telefonu kullanıyorum. Önce DUR'a bas."
             calisiyor = true
             durdu = ""
+            this.ad = ad; this.renk = renk; this.ultron = ultron
         }
         val said = try { sur(istek, beyin) } catch (e: Durdu) { e.message!! } catch (e: ApiException) { e.message ?: "PC cevap vermedi." }
             catch (_: Exception) { "Pilot bir sorunla karşılaştı, durdum." }
@@ -179,7 +184,7 @@ class PilotService : AccessibilityService() {
             gez(root, pkg, items, out, seen)
         }
         if (out.isEmpty()) out.append("(this screen shows me no buttons or text)")
-        return Ekran(on, PilotKurallari.liste(out.toString()).take(9000), items)
+        return Ekran(on, PilotKurallari.liste(out.toString()).take(9000), items, out.toString())
     }
 
     private fun gez(n: AccessibilityNodeInfo, pkg: String, items: MutableList<Oge>, out: StringBuilder, seen: MutableSet<String>) {
@@ -249,7 +254,7 @@ class PilotService : AccessibilityService() {
                 if (n.isPassword) return "that is a password box: only the user may touch it"
                 val etiket = kendi(n).ifEmpty { ici(n) } // önceki hâli değil, şu anki
                 val taslak = ekran.items.any { it.node.isEditable && it.node.refresh() && !it.node.isShowingHintText && !it.node.text.isNullOrBlank() && !PilotKurallari.enterGuvenli(it.etiket, kod(it.node)) }
-                if (!n.isEditable && PilotKurallari.riskli(etiket, kod(n), taslak, item.pkg) && !evet("${ad(item.pkg)}: \"${etiket.ifEmpty { "adsız düğme" }}\" düğmesine basayım mı?"))
+                if (!n.isEditable && sorulsun(etiket, kod(n)) { PilotKurallari.riskli(etiket, kod(n), taslak, item.pkg) } && !evet("${ad(item.pkg)}: \"${etiket.ifEmpty { "adsız düğme" }}\" düğmesine basayım mı?"))
                     throw Durdu("Tamam, yapmadım.")
                 if (n.refresh() && (bas(n) || dokun(n))) "tapped \"${PilotKurallari.ort(etiket)}\"" else "the tap didn't work"
             }
@@ -278,12 +283,18 @@ class PilotService : AccessibilityService() {
         }
     }
 
+    /** Ödeme iki modda da sorulur; öteki riskli işler yalnız Jarvis'te. Ekrana yeniden bakılır: beklerken ödeme sayfası açılmış olabilir. */
+    private fun sorulsun(etiket: String, kod: String, riskli: () -> Boolean): Boolean {
+        if (PilotKurallari.odemeRiski(etiket, kod, birKezOku().tam)) return true
+        return riskli() && !ultron().also { bak() }
+    }
+
     private fun enter(): String {
         val f = findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return "no field is selected"
         kapi(f.packageName?.toString() ?: "")
         if (f.isPassword) throw Durdu("Burası şifre alanı, sen bitir.")
         if (Build.VERSION.SDK_INT < 30) return "Enter isn't available on this phone: tap the button instead"
-        if (!PilotKurallari.enterGuvenli(kendi(f), kod(f)) && !evet("${ad(f.packageName.toString())}: Enter'a basayım mı? Yazılanı gönderebilir."))
+        if (!PilotKurallari.enterGuvenli(kendi(f), kod(f)) && sorulsun("", kod(f)) { true } && !evet("${ad(f.packageName.toString())}: Enter'a basayım mı? Yazılanı gönderebilir."))
             throw Durdu("Tamam, göndermedim.")
         return if (f.refresh() && f.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) "ok" else "Enter didn't work"
     }
@@ -355,7 +366,7 @@ class PilotService : AccessibilityService() {
         val box = serit ?: LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(px(16), px(8), px(8), px(8))
-            background = GradientDrawable().apply { setColor(Color.parseColor("#F00B1F3A")); cornerRadius = 24 * d; setStroke(px(1), Color.parseColor("#FF5CC8FF")) }
+            background = GradientDrawable().apply { setColor(Color.parseColor("#F00B1F3A")); cornerRadius = 24 * d; setStroke(px(1), renk) }
             filterTouchesWhenObscured = true // başka uygulama sorunun üstünü örtemesin
             val p = WindowManager.LayoutParams(resources.displayMetrics.widthPixels - px(24), WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT)
@@ -365,7 +376,8 @@ class PilotService : AccessibilityService() {
             serit = this
         }
         box.removeAllViews()
-        box.addView(TextView(this).apply { this.text = "Jarvis: $text"; setTextColor(Color.WHITE); textSize = 14f; maxLines = 4 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        (box.background as? GradientDrawable)?.setStroke(px(1), renk)
+        box.addView(TextView(this).apply { this.text = "$ad: $text"; setTextColor(Color.WHITE); textSize = 14f; maxLines = 4 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         for (b in buttons ?: emptyList()) box.addView(Button(this).apply {
             this.text = b
             isAllCaps = false

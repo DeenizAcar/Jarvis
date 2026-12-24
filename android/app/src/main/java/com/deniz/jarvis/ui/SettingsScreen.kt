@@ -1,6 +1,27 @@
 package com.deniz.jarvis.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +32,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -41,6 +61,9 @@ fun SettingsScreen(vm: MainViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        Text("Ayarlar", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Light)
+        ModVeRenk(vm)
+
         Section("Eşleştirme") {
             if (vm.paired) {
                 Text("✓ Bu telefon PC ile eşleşti. Token Android Keystore ile şifreli saklanıyor.")
@@ -98,7 +121,7 @@ fun SettingsScreen(vm: MainViewModel) {
 
         Section("Pilot (telefonu Jarvis kullansın)") {
             Text(
-                if (vm.pilotAcik) "Açık. Örnek: \"telefonda ayarlardan koyu modu aç\". Göndermeden, satın almadan, silmeden ya da aramadan önce sorar; " +
+                if (vm.pilotAcik) "Açık. Örnek: \"telefonda ayarlardan koyu modu aç\". Jarvis modunda göndermeden, satın almadan, silmeden ya da aramadan önce, Ultron modunda yalnız ödemeden önce sorar; " +
                     "banka, ödeme, şifre ve e-Devlet ekranlarına girmez. İş sırasında ekrandaki yazılar PC'ndeki Claude'a gider."
                 else "Kapalı. Açmak için: Erişilebilirlik → Yüklü uygulamalar → Jarvis Pilot → Aç.\n\n\"Kısıtlı ayar\" derse: " +
                     "Ayarlar → Uygulamalar → Jarvis → sağ üst ⋮ → Kısıtlı ayarlara izin ver, sonra yeniden dene.\n\n" +
@@ -139,12 +162,59 @@ fun SettingsScreen(vm: MainViewModel) {
     }
 }
 
+// PC'deki modules/ultron.py RENKLER ile aynı adlar ve ana renkler
+private val KURE_RENKLERI = listOf(
+    "mavi" to "111,208,255", "kırmızı" to "255,84,66", "yeşil" to "96,240,170", "mor" to "190,140,255",
+    "turuncu" to "255,170,80", "pembe" to "255,140,200", "beyaz" to "225,238,250",
+)
+
+/** Mod anahtarı ve küre rengi. İkisi de PC'de tutulur: HUD, masaüstü küresi ve telefon birlikte değişir. */
+@Composable
+private fun ModVeRenk(vm: MainViewModel) = Section("Mod ve renk") {
+    val t = vm.tema
+    val acik = vm.paired && !vm.modBekliyor
+    val renkler = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().height(52.dp).cam(CircleShape).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        for (ultron in listOf(false, true)) {
+            val secili = t.ultron == ultron
+            val dolgu by animateColorAsState(if (secili) renkler.primary else Color.Transparent, tween(500), label = "mod")
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(dolgu)
+                    .selectable(secili, enabled = acik, role = Role.RadioButton) { vm.modSec(ultron) },
+                contentAlignment = Alignment.Center,
+            ) { Text(if (ultron) "Ultron" else "Jarvis", fontWeight = FontWeight.SemiBold, color = if (secili) renkler.onPrimary else renkler.onSurface) }
+        }
+    }
+    Text(
+        if (t.ultron) "Ultron yalnız ödemeden önce sorar. 30 dakika konuşmazsan Jarvis geri döner."
+        else "Jarvis riskli işlerden önce sorar. Cümleye \"Ultron\" ya da \"Jarvis\" diye başlaman da modu değiştirir.",
+        style = MaterialTheme.typography.bodySmall, color = renkler.onSurfaceVariant,
+    )
+    Row(Modifier.fillMaxWidth()) {
+        KURE_RENKLERI.forEach { (ad, kod) ->
+            val secili = t.renk == ad
+            val renk = rgb(kod)
+            val boy by animateDpAsState(if (secili) 30.dp else 24.dp, label = "renk")
+            Box(
+                Modifier.weight(1f).height(48.dp).clip(CircleShape)
+                    .selectable(secili, enabled = acik, role = Role.RadioButton) { vm.renkSec(ad) }
+                    .semantics { contentDescription = "Küre rengi: $ad" },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (secili) Box(Modifier.size(40.dp).border(2.dp, renk, CircleShape))
+                Box(Modifier.size(boy).background(Brush.radialGradient(listOf(lerp(renk, Color.White, 0.5f), renk)), CircleShape))
+            }
+        }
+    }
+    if (t.ultron) Text("Ultron hep kırmızı; seçtiğin renk Jarvis'e dönünce görünür.", style = MaterialTheme.typography.bodySmall, color = renkler.onSurfaceVariant)
+    val durum = if (!vm.paired) "Değiştirmek için önce PC ile eşleştir." else if (vm.modBekliyor) "Değişiyor…" else vm.modDurum
+    durum?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+}
+
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
-        }
+    CamKart {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        content()
     }
 }

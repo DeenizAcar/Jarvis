@@ -116,6 +116,36 @@ object PilotKurallari {
             (e.trim() == "ara" && ARAYICI.containsMatchIn(paket) && !k.contains("search")) || (taslak && YORUM.containsMatchIn("$e $k"))
     }
 
+    private val ODEME = Regex(
+        """\b(satin al(in|iyorum|ma)?|hemen al|simdi al|siparis(?!ler)\w*|ode|odeyin|odeme(?!ler)\w*|sepeti (onayla|tamamla)|alisverisi (tamamla|bitir)|""" +
+            """para (gonder|yolla|yatir|aktar|transfer|cek|iste)\w*|havale\w*|eft|bagis\w*|bahis\w*|kupon\w* (oyna|yatir|onayla)|""" +
+            """buy|purchase|pay|payment|checkout|check out|place order|order now|complete order|donate|send money|transfer money|withdraw|deposit)\b""",
+    )
+    private const val TUTAR = """((₺|\$|€|£) ?\d[\d.,]*|\d[\d.,]* ?(₺|\$|€|£|(tl|try|usd|eur|lira)\b))"""
+    /** Mağazanın satın alma düğmesi çoğu kez yalnız fiyattır: "₺49,99". */
+    private val YALNIZ_TUTAR = Regex("""^\W*$TUTAR(\W*(/ ?)?(ay|yil|ayda|yilda|month|year|mo|yr|al))?\W*$""")
+    private val ODEME_EKRANI = Regex(
+        TUTAR + """|\b(odeme\w*|odenecek|sepet\w*|satin al\w*|siparis\w*|toplam tutar|teslimat adresi|fatura adresi|(kredi|banka) karti\w*|kayitli kart\w*|""" +
+            """checkout|cart|basket|payment|purchase|billing|order total)\b""",
+    )
+    private val PARA_EKRANI = Regex("""\b(para (gonder|yolla|aktar|transfer|iste)\w*|havale\w*|eft|iban|send money|transfer)\b""")
+    private val ONAY = Regex(
+        """\b(onay\w*|tamam|tamamla|devam\w*|evet|kabul\w*|bitir|ileri|sonraki|al|basla|baslat|dene|ucretsiz dene|abone ol|yukselt|yenile|uzat|rezerv\w*|bilet al|""" +
+            """confirm|continue|proceed|ok|okay|yes|next|done|complete|finish|submit|place|agree|accept|start|try|subscribe|upgrade|renew|book|order)\b""",
+    )
+    private val GONDER = Regex("""\b(gonder|yolla|aktar|send)\b""")
+
+    /**
+     * Para çıkar mı? İki modda da sorulan tek şey bu; Ultron'da başka hiçbir şey sorulmaz (24 Ara, Deniz).
+     * Düğmenin kendi sözü ödeme diyorsa her yerde; adsızsa ya da yalnız onaylıyorsa ("Devam") ekran ödeme, sepet ya da fiyat gösteriyorsa.
+     */
+    fun odemeRiski(etiket: String, kod: String, ekran: String): Boolean {
+        val e = kat(etiket).trim(); val k = sozler(kod); val s = kat(ekran)
+        return ODEME.containsMatchIn(e) || ODEME.containsMatchIn(k) || YALNIZ_TUTAR.matches(e) ||
+            ((e.isBlank() || ONAY.containsMatchIn(e) || ONAY.containsMatchIn(k)) && (ODEME_EKRANI.containsMatchIn(s) || PARA_EKRANI.containsMatchIn(s))) ||
+            ((GONDER.containsMatchIn(e) || GONDER.containsMatchIn(k)) && PARA_EKRANI.containsMatchIn(s))
+    }
+
     /** Enter sohbette gönderir, arama kutusunda yalnız arar. */
     fun enterGuvenli(etiket: String, kod: String): Boolean =
         Regex("""\b(ara|arama|arayin|bul|adres|filtre\w*|search|find|address|url|filter)\b""").containsMatchIn("${kat(etiket)} ${sozler(kod)}")

@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -38,6 +39,7 @@ fun HudScreen(vm: MainViewModel) {
                 WebView(context).apply {
                     setBackgroundColor(Color.rgb(11, 19, 31))
                     settings.javaScriptEnabled = true // sadece gömülü, yerel sayfa; ağa çıkmaz
+                    settings.domStorageEnabled = true // sayfa localStorage okuyor; kapalıyken betik yarıda kesilip küre hiç çizilmiyordu
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
                     webViewClient = object : WebViewClient() {
@@ -63,6 +65,12 @@ fun HudScreen(vm: MainViewModel) {
     DisposableEffect(Unit) { onDispose { web?.destroy(); web = null } }
 
     if (ready) {
+        LaunchedEffect(web) {
+            snapshotFlow { vm.tema }.collect { t ->
+                val d = JSONObject().put("mod", if (t.ultron) "ultron" else "jarvis").put("renkler", JSONArray(t.renkler)).put("gorunum", t.gorunum).put("is", t.calisiyor)
+                web?.evaluateJavascript("hud.setTheme && hud.setTheme($d)", null)
+            }
+        }
         LaunchedEffect(web) {
             snapshotFlow { vm.hudState }.collect { web?.evaluateJavascript("hud.setState('$it')", null) }
         }
