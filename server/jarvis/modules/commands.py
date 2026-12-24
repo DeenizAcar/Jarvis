@@ -230,18 +230,20 @@ def show_desktop() -> None:
     winio.press("win+d")
 
 
-# --- Zamanlayıcı / hatırlatma ----------------------------------------------------------------------------
+# --- Zamanlayıcı / hatırlatma / gecikmeli komut ----------------------------------------------------------------------------
 # Kalıcı (KV `timers`): servis/PC yeniden başlarsa hatırlatma kaybolmaz. {"at": datetime, "text", "from_phone", "timer"}
 _timers: list[dict] = []
 _timer_lock = threading.RLock()
 _TIMER_KEY = "timers"
+KOMUT_GEC = timedelta(minutes=5)  # gecikmeli komut bundan geç kaldıysa yapılmaz, sadece söylenir
 LATE_LIMIT = timedelta(hours=12)  # bundan eski kaçırılmış hatırlatma artık söylenmez
 
 
 def _persist() -> None:
     from jarvis.storage.db import kv_set
 
-    rows = [{"at": i["at"].isoformat(), "text": i["text"], "from_phone": bool(i.get("from_phone"))} for i in _timers]
+    rows = [{"at": i["at"].isoformat(), "text": i["text"], "from_phone": bool(i.get("from_phone")),
+             **({"komut": i["komut"], "onayli": bool(i.get("onayli"))} if i.get("komut") else {})} for i in _timers]
     kv_set(_TIMER_KEY, json.dumps(rows, ensure_ascii=False) if rows else None)
 
 
@@ -251,12 +253,48 @@ def _misafir_acik() -> bool:
     return kisisel.misafir()
 
 
+def _komut_yap(item: dict) -> None:
+    """Vakti gelen gecikmeli komutu çalıştırır, sonucu kartla (gündüz sesle) söyler."""
+    komut, gec = item["komut"], datetime.now() - item["at"]
+    if gec > KOMUT_GEC:  # PC uyuyordu/kapalıydı: sabah açılınca "bilgisayarı kapat" çalışmasın
+        metin, onemli = f"Saat {item['at']:%H:%M} için kurduğun komutu yapmadım, o sırada kapalıydım: {komut}.", True
+    else:
+        try:
+            from jarvis.router import zamanli
+
+            r = zamanli.calistir(komut, bool(item.get("from_phone")), bool(item.get("onayli")))
+        except Exception:  # noqa: BLE001
+            log.exception("Gecikmeli komut çalışmadı: %s", komut)
+            r = None
+        metin = r.speak if r else f"Kurduğun komutu yapamadım: {komut}."
+        onemli = r is None or r.intent == "pc_guc" or r.speak.endswith("?")
+        log.info("Gecikmeli komut: %s → %s", komut, r.intent if r else "olmadı")
+    _komut_bildir(metin, onemli, bool(item.get("from_phone")))
+
+
+def _komut_bildir(metin: str, onemli: bool, from_phone: bool) -> None:
+    from jarvis.modules import aliskanlik, pc
+
+    uzakta = pc.user_away()
+    try:
+        if onemli or not aliskanlik._mesgul():  # tam ekran oyunu/filmi sıradan sonuç bölmesin
+            aliskanlik._soyle(metin, datetime.now())
+    except Exception:  # noqa: BLE001
+        log.exception("Gecikmeli komutun sonucu gösterilemedi")
+    if from_phone or uzakta:
+        from jarvis.notify import outbox
+
+        outbox.push("Jarvis", metin, "sistem", ttl_hours=12)
+
+
 def _fire(item: dict) -> None:
     with _timer_lock:
         if item not in _timers:
             return  # iptal edildi ya da tick_timers daha önce çaldı
         _timers.remove(item)
         _persist()
+    if item.get("komut"):
+        return _komut_yap(item)
     text = item["text"]
     late = datetime.now() - item["at"]
     if late > timedelta(minutes=2):  # PC uyuyordu ya da kapalıydı
@@ -296,6 +334,25 @@ def add_timer(seconds: int, text: str, from_phone: bool = False) -> datetime:
     return item["at"]
 
 
+def add_command(at: datetime, komut: str, from_phone: bool = False, onayli: bool = False) -> None:
+    """`at` gelince çalışacak yönlendirici komutu (router/zamanli.py). onayli: Deniz kurarken "evet" dedi, vaktinde sorulmaz."""
+    with _timer_lock:
+        _arm({"at": at, "text": komut, "komut": komut, "from_phone": from_phone, "onayli": onayli})
+        _persist()
+
+
+def cancel_commands(uyar) -> list[str]:
+    """uyar(komut) doğru olan gecikmeli komutları iptal eder; iptal edilenleri döndürür."""
+    with _timer_lock:
+        v = [i for i in _timers if i.get("komut") and uyar(i["komut"])]
+        for i in v:
+            i["timer"].cancel()
+            _timers.remove(i)
+        if v:
+            _persist()
+    return [i["komut"] for i in v]
+
+
 def restore_timers() -> int:
     """Servis açılınca: kayıtlı hatırlatmaları yeniden kurar; kapalıyken vakti geçenler (12 saate kadar) hemen söylenir."""
     from jarvis.storage.db import kv_get
@@ -309,6 +366,8 @@ def restore_timers() -> int:
         for r in rows:
             try:
                 item = {"at": datetime.fromisoformat(r["at"]), "text": str(r["text"]), "from_phone": bool(r.get("from_phone"))}
+                if r.get("komut"):
+                    item.update(komut=str(r["komut"]), onayli=bool(r.get("onayli")))
             except (KeyError, ValueError, TypeError):
                 continue
             if datetime.now() - item["at"] > LATE_LIMIT:

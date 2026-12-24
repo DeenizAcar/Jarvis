@@ -30,6 +30,9 @@ Takılırsan o adımı atla, "3. adım olmadı, şunu dedi" diye yaz. Aşağıda
 - [ ] 17. "Deniz sayfasını aç" → hakkında yazdıkları doğru mu, yanlışı sil.
 - [ ] 18. "kendine şu özelliği ekle: zar at deyince zar atsın" → bitince bildirim → "yeni özelliği al" → "zar at".
 
+- [ ] 19. "1 dakika sonra ışığı kapat" → bir dakika sonra kapanmalı. "ışığı aç, 1 dakika sonra kapat" → hemen açılır, sonra kapanır.
+- [ ] 20. "10 dakika sonra bilgisayarı kapat" → "Şunu kurayım mı?" → "evet" → "bilgisayarı kapatmayı iptal et" → iptal olmalı.
+
 **E. İstersen sonra:** Ayarlar → İnternetsiz yapay zekâ → İndir (2,5 GB), uçak modunda soru sor; Gmail şifresi (docs/kurulum.md) → "maillerime bak".
 
 **Gece Claude'un kendi yaptığı testler (geçti):** kapat → evet → iptal (Windows sayacı gerçekten başlayıp durdu);

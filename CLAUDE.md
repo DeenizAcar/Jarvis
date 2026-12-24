@@ -426,6 +426,12 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Kalıba uymayan ama telefon işi olan cümlede PC `ChatOut.phone_task` döndürür (`telefon.telefon_isi`), telefon yapar.
 - Emülatörde denemek için `com.whatsapp` paketli sahte uygulama (kimlikler `entry`, `send`); gerçek kişiye deneme mesajı atılmaz.
 
+## Gecikmeli komut (24 Ara)
+- `router/zamanli.py`: "5 dakika sonra ışığı kapat", "saat 23'te …", "ışığı aç, 5 dakika sonra kapat". Kalıplardan ÖNCE denenir (yoksa "5 dakika sonra Tarkan çal" hemen çalardı).
+  Yalnız `IZINLI` niyetler + yerleşim, oyun, müzik; ajan, mail, silme, paylaşım eklenmez. Saklama `commands.add_command` (KV `timers`, hatırlatmalarla ortak).
+- Onay isteyen iş (kapatma, çok pencereli uygulama) KURULURKEN sorulur, vaktinde sorulmaz (`onayli`). 5 dakikadan geç kalan komut yapılmaz, söylenir. Tekrarlı ("her akşam") yok.
+  "ışığı kapatmayı iptal et", "zamanlayıcıyı iptal et". Test: `tests/test_zamanli.py`.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

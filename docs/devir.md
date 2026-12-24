@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **24 Ara akşam, gecikmeli komutlar eklendi** (Deniz: "Ekle"; yalnız PC, APK 0.8.1 aynı): "5 dakika sonra ışığı kapat", "saat 23'te bilgisayarı kapat", "ışığı aç, 5 dakika sonra
+  kapat" (CLAUDE.md "Gecikmeli komut"). Testler sahte ışık/uygulama ile geçti; gerçek ışık ve sesle **denenmedi**. 19:55'te bir Tab denemesinde Wispr'dan yazı gelmemiş, Deniz'e soruldu.
+  Sıradaki: `docs/test-listesi.md` "EVDE İLK DENEME" sonuçları.
+
 - **24 Ara 16:00, geçmişte takılan cümleler düzeltildi** (yalnız PC, APK 0.8.1 aynı): "film modu" ve yanlış duyulan "Güzin film", "yanıma Discord aç", "çöpü at diye hatırlat".
   "5 dakika sonra ışığı kapat" artık Claude'a gidip hemen çalışmıyor, "kuramıyorum" diyor (`_gecikmeli`). **Deniz'e soruldu:** gecikmeli komut eklensin mi.
   Deniz hiçbir yeni özelliği deneyemedi; sıralı liste `docs/test-listesi.md` en başta ("EVDE İLK DENEME"). Sıradaki: onun sonuçları.

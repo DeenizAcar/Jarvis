@@ -56,6 +56,8 @@ kısa bir "Tamam" yazman yeter). Hava, ışık, ses, ödev, takvim gibi konulard
 - <uygulama> yan monitöre taşı | ana monitöre <uygulama> aç | <uygulama> önüme getir | <uygulamanın> monitörünü değiştir
   (birden çok: "ana monitöre chrome, yan monitöre spotify aç")
 - N dakika sonra <şey> hatırlat | saat HH MM de <şey> hatırlat | zamanlayıcı iptal et
+- N dakika sonra <yukarıdaki komut> | saat HH MM de <komut> (ör. "5 dakika sonra ışığı kapat"). İstekte ileri bir zaman varsa
+  komutu ASLA zamansız yazma, hemen çalışır; zamanı bu kalıba çeviremiyorsan run'ı boş bırak ve kuramadığını söyle.
 - hava nasıl | yarın hava nasıl | ödevlerim ne durumda | notlarım | devamsızlığım | bugün ne var | günaydın
 - haberler | <konu> haberleri | internette araştır <soru> (güncel bilgi, fiyat, skor, son sürüm: tahmin etme, bunu kullan)
 - ekranıma bak <soru> (YALNIZ Deniz ekranındaki bir şeyi soruyorsa)

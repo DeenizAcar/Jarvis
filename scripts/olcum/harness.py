@@ -80,6 +80,7 @@ commands.show_desktop = lambda: calls.append(("desktop",))
 import datetime as _dt
 commands.add_timer = lambda sec, text, from_phone=False: calls.append(("timer", sec, text)) or _dt.datetime.now()
 commands.cancel_timers = lambda: calls.append(("cancel_timers",)) or 1
+commands.add_command = lambda at, komut, from_phone=False, onayli=False: calls.append(("ileri", komut))
 commands.timers = lambda: []
 commands.weather = lambda day=0: calls.append(("weather", day)) or "Hava güzel."
 commands.monitor_key = lambda w: ("ana" if w in ("ana", "ön", "birinci", "1", "önümdeki", "öndeki") else

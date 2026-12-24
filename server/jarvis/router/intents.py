@@ -87,6 +87,8 @@ def _help(_: str) -> RouterReply:
         "- \"ekran görüntüsü al\", \"masaüstünü göster\"\n"
         "- \"10 dakika sonra beni uyar\", \"5 dakika sonra çayı hatırlat\", \"saat 15 30da ders hatırlat\", "
         "\"zamanlayıcı iptal et\"\n"
+        "- Gecikmeli komut: \"5 dakika sonra ışığı kapat\", \"saat 23'te bilgisayarı kapat\", \"ışığı aç, yarım saat sonra kapat\"; "
+        "\"ışığı kapatmayı iptal et\"\n"
         "- \"aklında tut: arabayı B2'ye park ettim\", \"aklında ne var\", \"araba notunu sil\"\n"
         "- \"panoda ne var\", \"panoyu özetle / çevir / düzelt / açıkla\"\n"
         "- \"bilgisayar ne durumda\", \"en çok ram ne yiyor\"; \"misafir var\" / \"misafir gitti\"\n"
@@ -399,7 +401,7 @@ def _pc_guc(t: str) -> RouterReply:
     # Claude'un komuta çevirdiği güç isteği her zaman sorulur: cümle Deniz'in ağzından böyle çıkmadı
     from jarvis.modules import ultron
 
-    if (action in load_config().pc.confirm or _original["model"]) and not ultron.aktif():
+    if (action in load_config().pc.confirm or _original["model"]) and not ultron.aktif() and not _original["onayli"]:
         pc.set_pending(action)
         return _say("pc_guc_onay", _GUC_SORU[action] + " Emin misin?")
     return _do_power(action)
@@ -453,6 +455,12 @@ def _onay(t: str) -> RouterReply | None:
         if verb not in (None, "yap", "başlat", "aç"):
             return _say("ajan", "Ekrandaki görevi sormuştum; farklı bir şey söyledin, başlamadım.")
         return _say("ajan", agent.start(p["data"]["task"], from_phone=p["data"].get("phone", False)))
+    if p["kind"] == "zamanli":
+        if verb not in (None, "yap", "kapat", "başlat"):
+            return _say("gecikmeli", "Komutu kurmayı sormuştum; farklı bir şey söyledin, kurmadım.")
+        from jarvis.router import zamanli
+
+        return zamanli.evet(p["data"])
     for e in ekler():
         if p["kind"] in e.EVET:
             return e.EVET[p["kind"]](p["data"])
@@ -841,7 +849,7 @@ class _Original:
     istekler asyncio.to_thread ile paralel koşuyor, modül genelindeki sözlük yarışıyordu (16 Ara, hata 4)."""
 
     def __getitem__(self, k: str):
-        return _ctx.get()[k]
+        return _ctx.get().get(k, False)  # "onayli" yalnız vakti gelen gecikmeli komutta var
 
 
 _ctx: ContextVar[dict] = ContextVar("route_ctx", default={"text": "", "phone": False, "model": False})
@@ -936,7 +944,7 @@ def _app_kapat(t: str) -> RouterReply | None:
         return None
     from jarvis.modules import ultron
 
-    if n[1] > 1 and not ultron.aktif():  # "chrome kapat" bütün pencereleri onaysız kapatıyordu (16 Ara test raporu)
+    if n[1] > 1 and not ultron.aktif() and not _original["onayli"]:  # "chrome kapat" bütün pencereleri onaysız kapatıyordu (16 Ara test raporu)
         pending.ask("close_app", name=name)
         return _say("uygulama", f"{n[1]} {n[0]} penceresi açık, hepsini kapatayım mı?")
     r = apps.close_app(name)
@@ -1242,9 +1250,16 @@ def _zaman_durum(_: str) -> RouterReply:
     left = []
     for i in ts:
         s = int((i["at"] - datetime.now()).total_seconds())
-        left.append(f"{s // 60} dakika {s % 60} saniye" if s >= 60 else f"{s} saniye")
+        kalan = f"{s // 60} dakika {s % 60} saniye" if s >= 60 else f"{s} saniye"
+        left.append(f"{kalan} sonra {i['text']}" if i.get("komut") else kalan)
     return _say("zamanlayici", "Kalan: " + ", ".join(left) + ".",
                 "\n".join(f"{i['at']:%H:%M:%S}: {i['text']}" for i in ts))
+
+
+def _zamanli_iptal(t: str) -> RouterReply | None:
+    from jarvis.router import zamanli
+
+    return zamanli.iptal(t) if zamanli.IPTAL.match(t) else None
 
 
 def _zaman_iptal(_: str) -> RouterReply:
@@ -1721,8 +1736,10 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("saat_hatirlat", _SAAT_HATIRLAT, _saat_hatirlat),
     ("zaman_durum", re.compile(r"^(zamanlayıcı|sayaç|hatırlatma)(lar)?( ne durumda| kaç dakika kaldı)?$"
                                r"|^(ne kadar|kaç dakika) kaldı$"), _zaman_durum),
-    ("zaman_iptal", re.compile(r"^(zamanlayıcı|zamanlayıcıyı|zamanlayıcıları|sayacı|alarmı|hatırlatmayı|hatırlatmaları) "
+    ("zaman_iptal", re.compile(r"^(zamanlayıcı|zamanlayıcıyı|zamanlayıcıları|sayacı|alarmı|hatırlatmayı|hatırlatmaları|"
+                               r"(kurulu |zamanlı |gecikmeli )?(komutu|komutları)) "
                                r"(iptal et|kapat|sil|durdur)$"), _zaman_iptal),
+    ("zamanli_iptal", re.compile(r"m[ae]((y[ıi])? (iptal et|iptal|vazgeç)|(kt[ae]n|d[ae]n) vazgeç(tim)?)?$"), _zamanli_iptal),
     ("ekran_goruntusu", re.compile(r"^(ekran görüntüsü|ekran resmi|screenshot|ekranın (görüntüsünü|fotoğrafını|resmini))"
                                    r"( al| çek)?$"), _ekran_goruntusu),
     ("masaustu", re.compile(r"^(masaüstünü göster|masaüstüne (dön|git|geç)|(her şeyi|tüm pencereleri|pencereleri) "
@@ -1866,14 +1883,14 @@ def _clean(text: str) -> str:
     return re.sub(rf"\s+{NAME}\s+", " ", t)  # "günaydın jarvis özetleri ver"
 
 
-def _planned(part: str) -> bool:
+def _planned(part: str, izin: Callable[[str], bool] = lambda ad: ad in _PARCA or ad.startswith("muzik_")) -> bool:
     """Parça yerelde yapılabilir mi? HİÇBİR ŞEY çalıştırmaz: eskiden ilk parça çalışıp ikincisi eşleşmeyince cümlenin
     tamamı bir de Claude'a gidiyordu ("bilgisayarı uyut, sonra fıkra anlat" → PC uyuyordu)."""
     t = _clean(part)
     for v in (t, *_variants(t)):
         for name, pattern, _h in INTENTS:
             m = pattern.search(v)
-            if not m or not (name in _PARCA or name.startswith("muzik_")):
+            if not m or not izin(name):
                 continue
             if name in ("odev", "devamsizlik", "not"):
                 ok = _veri_sorusu(v)
@@ -1892,22 +1909,6 @@ def _planned(part: str) -> bool:
             if ok:
                 return True
     return False
-
-
-_ZAMANLI_FIIL = re.compile(r" (aç|kapat|kıs|yap|çal|durdur|duraklat|uyut|kilitle|söndür|yak|artır|azalt|yükselt|düşür|başlat|taşı|geç|oynat)$")
-
-
-def _gecikmeli(t: str) -> RouterReply | None:
-    """"5 dakika sonra ışığı kapat": ileriye komut kurulamıyor. Claude'a gidince komut hemen çalışabilirdi; dürüst cevap verilir."""
-    kalan = re.sub(r"\s+", " ", _GECIKME.sub(" ", t, count=1)).strip()
-    m = _GECIKME.search(t)
-    if not m or not _ZAMANLI_FIIL.search(kalan):
-        return None
-    x = re.match(r"(.+) aç$", kalan)
-    if not (_planned(kalan) or _YERLESIM.search(kalan) or (x and _known_target(x.group(1)))):
-        return None
-    return _say("gecikmeli", "Bir komutu ileri bir saate kuramıyorum, o yüzden şimdi de yapmadım. "
-                f"İstersen “{m.group(0)} beni uyar” de, o zaman haber vereyim.")
 
 
 def _known_target(x: str) -> bool:
@@ -1959,6 +1960,11 @@ def _route(text: str, phone: bool = False, from_model: bool = False) -> RouterRe
         from jarvis.router import pending
 
         pending.clear()  # "bilgisayarı kapat" → "saat kaç" → "evet" artık kapatmaz
+    from jarvis.router import zamanli
+
+    z = zamanli.dene(text, phone, from_model)  # kalıplardan önce: "5 dakika sonra Tarkan çal" hemen çalmasın
+    if z is not None:
+        return z
     parts = [p.strip() for p in _THEN.split(text) if p.strip()]
     if 2 <= len(parts) <= MAX_PARTS and all(_planned(p) for p in parts):
         replies = []
@@ -1983,8 +1989,6 @@ def _route_one(text: str, phone: bool = False, from_model: bool = False) -> Rout
             reply = _match(v)
             if reply is not None:
                 break
-    if reply is None:
-        reply = next((r for v in (t, *_variants(t)) if (r := _gecikmeli(v))), None)
     if reply is None and len(t.split()) >= 2:
         # Ajan görev üzerindeyken kalıba uymayan cümle bir düzeltmedir: göreve eklenir (Skydive raporu B2)
         from jarvis.agent import core as agent
