@@ -29,6 +29,15 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
     t = normalize(text)
     if not t:
         return False, ""
+    if "ltr" in t:  # "Ultron, …" iki modda da hitaptır (24 Ara, Deniz); mod değiştiren tam cümle olduğu gibi geçer
+        from jarvis.modules import ultron
+
+        if ultron.komut(text) is not None and len(t.split()) >= 2 and t != "ultron modu":
+            return True, text.strip()
+        text = re.sub(r"^((?:\W*hey\s+)?)[uüoa]ltr[oa]n\b|\b[uüoa]ltr[oa]n(?=[\s.!?]*$)", r"\1 Jarvis", text, flags=re.I).strip()
+        t = normalize(text)
+    if re.search(r"^(hey )?jarvise (dön|geç)|^jarvis modu", t):
+        return True, text.strip()
     m = _START.match(t)
     if m:
         rest = m.group("rest")
@@ -44,6 +53,26 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
     if follow and (len(t.split()) >= 2 or t in _SHORT):
         return True, text.strip()
     return False, ""
+
+
+_KES = re.compile(rf"^(?:(?:{_NAME}|ultron|tamam|hey|ya|hop|artık|lütfen|bir dakika|bi dakika) )*(?:dur|durdur|dursana|sus|susar mısın|sussana|yeter|kes|kes sesini|"
+                  rf"bekle|stop|anladım|tamamdır)(?: (?:{_NAME}|ultron|artık|lütfen|tamam|dur|sus|yeter|bir dakika|bi dakika))*$")
+
+
+def kes(text: str, okunan: str) -> tuple[bool, str]:
+    """Jarvis konuşurken duyulan parça onu susturur mu? (evet mi, varsa yeni komut). `okunan`: o an okunan metin; parçanın bütün
+    sözcükleri onun içindeyse kendi yankısıdır. Yalnız "dur/sus/yeter…" ya da açık "Jarvis, …" keser."""
+    t = normalize(text)
+    if not t:
+        return False, ""
+    dur = bool(_KES.match(t))
+    soz = set(normalize(okunan).split())
+    if all(w in soz for w in t.split()):
+        return False, ""
+    if dur:
+        return True, ""
+    ok, komut = addressed(text)
+    return (True, komut) if ok and komut and len(normalize(komut).split()) <= 25 else (False, "")
 
 
 def _strip_original(original: str, rest_norm: str) -> str:

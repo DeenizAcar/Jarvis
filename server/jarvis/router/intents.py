@@ -391,7 +391,9 @@ def _pc_guc(t: str) -> RouterReply:
     else:
         action = "yeniden_baslat" if m.group("c").startswith("yeniden") else "kapat"
     # Claude'un komuta çevirdiği güç isteği her zaman sorulur: cümle Deniz'in ağzından böyle çıkmadı
-    if action in load_config().pc.confirm or _original["model"]:
+    from jarvis.modules import ultron
+
+    if (action in load_config().pc.confirm or _original["model"]) and not ultron.aktif():
         pc.set_pending(action)
         return _say("pc_guc_onay", _GUC_SORU[action] + " Emin misin?")
     return _do_power(action)
@@ -886,7 +888,9 @@ def _ajan(t: str) -> RouterReply | None:
         if not apps.resolve(m.group("app")) and not re.search(r"\b(com|net|org|tr|io)\b", t):
             return None
     task = _original["text"] or t
-    if _original["model"] and not _original["phone"]:
+    from jarvis.modules import ultron
+
+    if _original["model"] and not _original["phone"] and not ultron.aktif():
         # Claude'un çevirdiği ekran görevi, PC'de (sürekli dinleme) fareyi almadan önce sorulur
         from jarvis.router import pending
 
@@ -917,7 +921,9 @@ def _app_kapat(t: str) -> RouterReply | None:
     n = apps.count_windows(name)
     if n is None:
         return None
-    if n[1] > 1:  # "chrome kapat" bütün pencereleri onaysız kapatıyordu (16 Ara test raporu)
+    from jarvis.modules import ultron
+
+    if n[1] > 1 and not ultron.aktif():  # "chrome kapat" bütün pencereleri onaysız kapatıyordu (16 Ara test raporu)
         pending.ask("close_app", name=name)
         return _say("uygulama", f"{n[1]} {n[0]} penceresi açık, hepsini kapatayım mı?")
     r = apps.close_app(name)
@@ -1373,6 +1379,11 @@ def _akil_sil(t: str) -> RouterReply:
     n = kisisel.tek_bul(_AKIL_SIL.match(t).group("x"))
     if not n:
         return _say("akil", "Tek bir nota uymadı, silmedim. \"aklında ne var\" deyip bakabilirsin.")
+    from jarvis.modules import ultron
+
+    if ultron.aktif():
+        kisisel.sil(n["m"])
+        return _say("akil", f"Sildim: {n['m']}.")
     pending.ask("not_sil", metin=n["m"])
     return _say("akil", f"Şu notu sileyim mi: {n['m']}? Evet dersen silerim.")
 
@@ -1460,7 +1471,7 @@ _MAIL_LISTE = re.compile(rf"^(yeni |okunmamış )?{_M}(im|ler|lerim)? (var mı|g
                          rf"|^gelen kutuma bak$|^yeni {_M}(im|ler|lerim)?$")
 _MAIL_KIMDEN = re.compile(rf"^(?P<k>[a-zçğıöşü0-9 .@]{{2,30}}?)(dan|den|tan|ten)? (yeni )?{_M} (var mı|geldi mi|attı mı|göndermiş mi|gönderdi mi)$")
 _MAIL_OKU = re.compile(rf"^{_KACINCI}{_M}(i|yı|de ne (var|yazıyor|diyor))( oku| özetle| aç| anlat)?$")
-_MAIL_CEVAP = re.compile(rf"^{_KACINCI}{_M}(e|ye|ya)( bir)? (cevap|yanıt)( taslağı)?( yaz| hazırla| ver)(?P<x> .+)?$")
+_MAIL_CEVAP = re.compile(rf"^{_KACINCI}{_M}(e|ye|ya)( bir)? (cevap|yanıt)( taslağı)?(?P<v> yaz| hazırla| ver| gönder| at| yolla)(?P<x> .+)?$")
 _MAIL_YAZ = re.compile(rf"^(bir |yeni )?{_M} taslağı (yaz|hazırla|oluştur)(?P<x> .+)?$")
 
 
@@ -1517,7 +1528,31 @@ def _mail_cevap(t: str) -> RouterReply:
     m = _MAIL_CEVAP.match(t)
     if not (m.group("x") or "").strip():
         return _say("mail", "Ne yazayım? \"Birinci maile cevap yaz, yarın gelemem\" gibi söyle.")
-    return _mail(lambda: posta.taslak(m.group("x").strip(), _kacinci(m.group("n"))))
+    return _mail(lambda: posta.taslak(m.group("x").strip(), _kacinci(m.group("n")),
+                                      gonder=m.group("v").strip() in ("gönder", "at", "yolla") and _ultron()))
+
+
+_MAIL_GONDER = re.compile(rf"^(?P<a>\S.{{3,60}}?)( adresine| ?[aeyn]{{0,2}})? (bir )?{_M} (gönder|at|yolla)(?P<x> .+)$")
+
+
+def _mail_gonder(t: str) -> RouterReply | None:
+    """"ali@x.com adresine mail gönder, …": Ultron modunda gönderir, Jarvis'te taslak kalır. Adres açıkça söylenmeli."""
+    from jarvis.modules import posta
+
+    ham = _original["text"]
+    kime = re.search(r"[\w.+-]+@[\w-]+\.[\w.]*\w", ham)
+    if not kime:
+        return None
+    x = re.split(r"(?:gönder|yolla|\bat)\b[\s,:]*", ham, maxsplit=1, flags=re.I)
+    if len(x) < 2 or not x[1].strip():
+        return None
+    return _mail(lambda: posta.taslak(x[1].strip(), None, kime.group(0), gonder=_ultron()))
+
+
+def _ultron() -> bool:
+    from jarvis.modules import ultron
+
+    return ultron.aktif()
 
 
 def _mail_yaz(t: str) -> RouterReply:
@@ -1545,10 +1580,36 @@ def _kure(t: str) -> RouterReply:
     return _say("kure", "Buradayım, masaüstünde." if ok else "Küreyi açamadım.")
 
 
+_RENK = re.compile(r"^(küre(nin|yi)?|jarvis|jarvisin|arayüz(ün|ü)?|hud(un|unu|u)?|temay?ı?|tema)? ?(rengi(ni)?|renk)? ?(?P<r>mavi|kırmızı|yeşil|mor|turuncu|pembe|beyaz)"
+                   r"( renk)?( yap| olsun|ya çevir|ye çevir|ya dön)$")
+_GORUNUM = re.compile(r"^(?P<a>halka|eski|parçacık|yeni) (hud |arayüz )?görünüm(e|ü|üne)?( geç| aç| dön| yap)?$")
+
+
+def _renk(t: str) -> RouterReply | None:
+    from jarvis.modules import ultron
+
+    if not re.search(r"küre|jarvis|arayüz|hud|tema|reng|renk", t):
+        return None  # çıplak "kırmızı yap" neyin rengi belli değil
+    r = _RENK.match(t).group("r")
+    ultron.renk_sec(r)
+    return _say("renk", f"Rengim artık {r}." + (" Ultron modundan çıkınca görürsün." if ultron.aktif() else ""))
+
+
+def _gorunum(t: str) -> RouterReply:
+    from jarvis.storage.db import kv_set
+
+    halka = _GORUNUM.match(t).group("a") in ("halka", "eski")
+    kv_set("hud_gorunum", "halka" if halka else "parcacik")
+    return _say("renk", "Halka görünümü." if halka else "Parçacık görünümü.")
+
+
 INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("kure", _KURE, _kure),
+    ("renk", _RENK, _renk),
+    ("gorunum", _GORUNUM, _gorunum),
     ("ekran", _EKRAN_BAK, _ekran_bak),
     ("mail_cevap", _MAIL_CEVAP, _mail_cevap),
+    ("mail_gonder", _MAIL_GONDER, _mail_gonder),
     ("mail_yaz", _MAIL_YAZ, _mail_yaz),
     ("mail_oku", _MAIL_OKU, _mail_oku),
     ("mail_liste", _MAIL_LISTE, _mail_liste),
@@ -1795,7 +1856,28 @@ def _known_target(x: str) -> bool:
 
 
 def route(text: str, phone: bool = False, from_model: bool = False) -> RouterReply | None:
+    from jarvis.modules import ultron
+
+    if not from_model:  # mod yalnız Deniz'in ağzından değişir; Claude'un `run`'ı değiştiremez
+        m = ultron.komut(text)
+        if m is not None:
+            from jarvis.router import pending
+
+            pending.clear()
+            eski = ultron.aktif()
+            ultron.gec(m)
+            if m:
+                return _say("ultron_ac", "Zaten buradayım." if eski else "Ultron devrede. Emrindeyim.")
+            return _say("ultron_kapa", "Jarvis geri döndü." if eski else "Zaten Jarvis'im.")
+        ad = ultron.hitap(text)
+        if ad is not None and ad != ultron.aktif():
+            ultron.gec(ad)  # "Ultron, ışığı aç" → Ultron yapar; "Jarvis, …" → Jarvis'e döner
+        ultron.dokun()
+    u = ultron.aktif()
+    text = re.sub(r"^\s*(hey )?[uüoa]ltr[oa]n\b[\s,.:!?]*", "", text, flags=re.I) or "Jarvis"
     r = _route(text, phone, from_model)
+    if r is not None and u:
+        r.speak = ultron.sade(r.speak)
     if r is not None and not phone:
         from jarvis.modules import kisisel
 

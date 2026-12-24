@@ -268,3 +268,54 @@ def risk_of(act: dict, target: dict | None, snap: dict, task: str | None = None)
     if a == "open_app" and _RISKY_APPS.search(fold(act.get("text"))):
         return f"\"{act.get('text')}\" uygulamasını açmak"
     return None
+
+
+# ── Ultron modu (24 Ara): yalnız ödeme sorulur ──
+_ODE = re.compile(r"\b(?:ode|odeyin|odemeyi?|odemeye|odeme \w+|pay|pay \w+|payment|satin al\w*|hemen al|simdi al|buy|buy \w+|purchase|"
+                  r"siparis(?:i|imi)? (?:ver|et|onayla|tamamla)\w*|sepeti (?:onayla|tamamla)|alisverisi tamamla|place order|order now|"
+                  r"complete (?:order|purchase)|checkout|check out|proceed to|kart(?:la|imla) ode|para (?:gonder|yatir|cek|transfer)\w*|havale|eft|transfer\w*|"
+                  r"send money|bagis yap\w*|donate|abone ol|abonelig\w* (?:baslat|yenile|yukselt)|subscribe|upgrade(?: plan| now)?|premium\w* (?:al|gec)|"
+                  r"rezervasyon\w* (?:yap|tamamla|onayla)|bilet (?:al|satin)\w*|book now|kirala|rent|teklif ver|place bid|bakiye yukle|top up|"
+                  r"ucretsiz dene\w*|start (?:free )?trial|kredi (?:al|yukle))\b")
+_ODEME_YERI = re.compile(r"\bodeme\b|payment|checkout|\bsepet\w*|\bcart\b|\bbasket\b|siparis ozeti|order summary|paypal|iyzico|\bsatin al\w*|"
+                         r"purchase|abonelik|subscription|billing|faturalandirma")
+_UCRETSIZ_ABONE = re.compile(r"youtube|twitch|podcast")  # "Abone ol" burada para değil
+_GEZINTI = re.compile(r"sepete (?:ekle|git)|add to (?:cart|basket)|sepetten|gecmis|yontemleri? hakkinda|^sepet(?:im)?$|^(?:cart|basket)$")
+
+
+def odeme_riski(act: dict, target: dict | None, snap: dict, task: str | None = None) -> str | None:
+    """Ultron modunda sorulacak TEK şey: para çıkaran adım. Şüphede sorar (ödeme/sepet sayfasında her onay düğmesi ve Enter)."""
+    a = act.get("action")
+    win, focus = snap.get("window") or {}, snap.get("focus") or {}
+    baslik = fold(f"{win.get('title') or ''} {win.get('process') or ''}")
+    yer = bool(_ODEME_YERI.search(baslik))
+    dusunce = fold(f"{act.get('risk_reason') or ''} {act.get('thought') or ''}")
+    if a in ("click", "double_click"):
+        ad, tur = (target or {}).get("name") or "", (target or {}).get("type") or ""
+        e = _label(ad)
+        if tur in _EDITABLE or _GEZINTI.search(e):
+            return None
+        if tur in _CONTENT and len(e) > 40:
+            return None
+        para = bool(_ODE.search(e))
+        if para and _UCRETSIZ_ABONE.search(baslik) and re.fullmatch(r"(?:.* )?(?:abone ol|subscribe)(?: .*)?", e):
+            para = False
+        if para:
+            return f"ödeme: \"{str(ad)[:60]}\" düğmesine basmak"
+        if yer and (label_risk(ad, tur) or not e or e.startswith("(adsiz")):
+            return f"ödeme sayfasında \"{str(ad)[:40] or 'adsız düğme'}\" düğmesine basmak"
+        if (not e or e.startswith("(adsiz")) and _ODE.search(dusunce):
+            return "ödeme olabilecek, adı okunamayan bir düğmeye basmak"
+    elif a == "key":
+        from jarvis.agent.winio import canon
+
+        if canon(act.get("keys") or "").rsplit("+", 1)[-1] in ("enter", "space"):
+            if _ODE.search(_label(focus.get("name"))) and focus.get("type") not in _EDITABLE:
+                return f"ödeme: \"{str(focus.get('name'))[:60]}\" düğmesine basmak"
+            if yer:
+                return "ödeme sayfasında Enter"
+    elif a == "type" and yer and re.search(r"[\r\n]", act.get("text") or ""):
+        return "ödeme sayfasında Enter'a basan metin yazmak"
+    if act.get("risk") == "confirm" and _ODE.search(dusunce):
+        return act.get("risk_reason") or "ödeme adımı"
+    return None

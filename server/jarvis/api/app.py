@@ -74,9 +74,9 @@ BRAIN_MAX_TURNS = 20
 
 
 def _brain_prompt_id() -> str:
-    from jarvis.brain.claude_bridge import SYSTEM_PROMPT
+    from jarvis.brain.claude_bridge import sistem
 
-    return hashlib.sha1(SYSTEM_PROMPT.encode()).hexdigest()[:10]
+    return hashlib.sha1(sistem().encode()).hexdigest()[:10]
 
 
 def _brain_session(now: float | None = None) -> str | None:
@@ -269,9 +269,20 @@ def _wol_refresh() -> None:
         _wol_cache["busy"] = False
 
 
+@app.get("/api/mod")
+def api_mod(device: Device = Depends(require_device)) -> dict:
+    """Ultron modu ve renkler: HUD birkaç saniyede bir bakar."""
+    from jarvis.modules import ultron
+
+    return ultron.durum()
+
+
 @app.get("/api/status")
 def api_status(device: Device = Depends(require_device)) -> dict:
+    from jarvis.modules import ultron
+
     return {
+        **ultron.durum(),
         "status": "ok",
         "pc": socket.gethostname(),
         "version": __version__,
@@ -388,7 +399,9 @@ async def _answer(text: str, device: Device) -> ChatOut:
         from jarvis.agent import core as agent
 
         log.info("Claude → bilgisayar görevi: %s", reply.computer_task)
-        if phone:  # telefondan yazılan istek bilinçli: doğrudan başla
+        from jarvis.modules import ultron
+
+        if phone or ultron.aktif():  # telefondan yazılan istek bilinçli, Ultron sormaz: doğrudan başla
             said = await asyncio.to_thread(agent.start, reply.computer_task, phone)
         else:
             # PC'de (sürekli dinleme, yanlış duyuş olabilir) fare/klavyeyi almadan önce sor (16 Ara, hata 6).
@@ -514,8 +527,19 @@ async def api_pilot_stop(device: Device = Depends(require_device)) -> dict:
     return {"ok": True}
 
 
+def _hitapli(duyulan: str, komut: str) -> str:
+    """Hangi adla başladıysa komutun başına konur: modu yönlendirici buna göre değiştirir."""
+    from jarvis.modules import ultron
+
+    ad = {True: "Ultron", False: "Jarvis"}.get(ultron.hitap(duyulan))
+    if not ad or ultron.komut(komut) is not None:
+        return komut or "jarvis"
+    return f"{ad}, {komut}" if komut else ad
+
+
 @app.post("/api/voice/listen")
-async def api_voice_listen(request: Request, follow: bool = False, device: Device = Depends(require_device)) -> dict:
+async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0,
+                           device: Device = Depends(require_device)) -> dict:
     """HUD sürekli dinleme: bir konuşma parçası → Jarvis'e mi söylendi? Komutu ÇALIŞTIRMAZ (HUD /api/chat'e yollar).
     Jarvis'e söylenmeyen konuşmanın metni döndürülmez, loglanmaz, saklanmaz."""
     from jarvis.voice import wake
@@ -528,12 +552,22 @@ async def api_voice_listen(request: Request, follow: bool = False, device: Devic
         raise
     if not heard.text:
         return {"addressed": False}
+    if kes:  # Jarvis o an bu mesajı okuyor: susturma sözü mü, kendi yankısı mı?
+        with session() as s:
+            msg = s.get(Message, kes)
+        ok, command = wake.kes(heard.text, (msg.speak or msg.text) if msg else "")
+        if ok and not command:
+            from jarvis.agent import core as agent
+
+            command = "dur" if agent.running() else ""  # iş sürerken "dur" işi de durdurur
+        return {"addressed": ok, "heard": heard.text if ok else "",
+                "command": _hitapli(heard.text, command) if command and command != "dur" else command}
     # Emin olunmayan duyuş sadece açık hitapla kabul (kısa komutlarda güven düşük çıkabiliyor; uydurma
     # duyuşlarda başta "Jarvis" olmaz). Takip penceresi emin olunmayanı kabul etmez.
     ok, command = wake.addressed(heard.text, follow and not heard.unsure)
     if not ok:
         return {"addressed": False}
-    return {"addressed": True, "heard": heard.text, "command": command or "jarvis"}
+    return {"addressed": True, "heard": heard.text, "command": _hitapli(heard.text, command)}
 
 
 @app.get("/api/tts/{message_id}")
@@ -565,13 +599,16 @@ async def _speech_response(text: str) -> Response:
 # Claude'a gidip cevap gecikince HUD'un hemen çaldığı kısa dolgu sesleri (16 Ara: algılanan gecikme ~8 sn → ~1 sn).
 # Sabit liste: bir kez seslendirilir, sonra hep önbellekten gelir.
 FILLERS = ("Bir bakayım.", "Hemen bakıyorum.", "Bir saniye.")
+FILLERS_ULTRON = ("Bakıyorum.", "İnceliyorum.", "Bekle.")
 
 
 @app.get("/api/tts/phrase/{n}")
 async def api_tts_phrase(n: int, device: Device = Depends(require_device)) -> Response:
     if not 0 <= n < len(FILLERS):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Böyle bir dolgu sesi yok.")
-    return await _speech_response(FILLERS[n])
+    from jarvis.modules import ultron
+
+    return await _speech_response((FILLERS_ULTRON if ultron.aktif() else FILLERS)[n])
 
 
 @app.get("/api/tts/{message_id}/envelope")

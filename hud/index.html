@@ -9,13 +9,15 @@
   - PC: servis http://127.0.0.1:8765/hud adresinde sunar ve window.JARVIS_TOKEN ekler. Sayfa mikrofonu
     kendisi kaydeder (BOŞLUK basılı), /api/voice'a yollar, cevabı PC hoparlöründen çalar.
   - Telefon: APK'ya gömülü (WebView). Sadece çizer; durumu uygulama verir:
-      hud.setState('idle' | 'listening' | 'thinking' | 'speaking'), hud.setLevel(0..1), hud.setCaption(duyulan, cevap)
+      hud.setState('idle' | 'listening' | 'thinking' | 'speaking' | 'working'), hud.setLevel(0..1), hud.setCaption(duyulan, cevap),
+      hud.setTheme({mod, renkler: [ana, bant, vurgu], gorunum, is})   (sunucudaki modules/ultron.py `durum`)
 -->
 <style>
   html, body { margin: 0; height: 100%; background: #0b131f; overflow: hidden; }
   body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; color: #dbeaf7;
          -webkit-user-select: none; user-select: none; touch-action: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #orb { inset: auto; width: 0; height: 0; pointer-events: none; }
   #text { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 20px 22px; text-align: center; pointer-events: none; }
   #state { font-size: 12px; letter-spacing: .32em; color: #6fd0ff; text-transform: uppercase; opacity: .85; }
   #heard { margin-top: 10px; font-size: 14px; color: #8aa3ba; min-height: 1.2em; }
@@ -27,6 +29,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<canvas id="orb"></canvas>
 <div id="text">
   <div id="state">hazır</div>
   <div id="heard"></div>
@@ -39,8 +42,9 @@
 (() => {
   const cv = document.getElementById("c"), ctx = cv.getContext("2d");
   const TAU = Math.PI * 2;
-  const BLUE = "111,208,255", BAND = "86,160,235", YELLOW = "255,214,74", WHITE = "226,240,255";
-  const LABELS = { idle: "hazır", listening: "dinliyorum", thinking: "düşünüyorum", speaking: "konuşuyorum" };
+  let BLUE = "111,208,255", BAND = "86,160,235", YELLOW = "255,214,74", LIGHT = "150,226,255", BG = "#0b131f";
+  const WHITE = "226,240,255", $ = id => document.getElementById(id);
+  const LABELS = { idle: "hazır", listening: "dinliyorum", thinking: "düşünüyorum", speaking: "konuşuyorum", working: "çalışıyorum" };
 
   let W = 0, H = 0, cx = 0, cy = 0, R = 0;
   function resize() {
@@ -55,7 +59,7 @@
 
   // ── Durum ──────────────────────────────────────────────────────────────
   let state = "idle", targetLevel = 0, level = 0;
-  const mix = { listening: 0, thinking: 0, speaking: 0 };   // yumuşak geçiş ağırlıkları
+  const mix = { listening: 0, thinking: 0, speaking: 0, working: 0 };   // yumuşak geçiş ağırlıkları
   const rot = { outer: 0, ticks: 0, band: 2.2, yellow: 3.6, field: 0, far: 0 };
 
   // Sabit rastgelelik: her açılışta aynı görünüm
@@ -102,26 +106,112 @@
   }
   // Orta parıltı bir kez çizilir, sonra saydamlığı değiştirilerek basılır
   const haloImg = document.createElement("canvas"); haloImg.width = haloImg.height = 256;
-  {
-    const h = haloImg.getContext("2d"), g = h.createRadialGradient(128, 128, 25.6, 128, 128, 128);
-    g.addColorStop(0, "rgba(40,110,170,1)"); g.addColorStop(1, "rgba(40,110,170,0)");
-    h.fillStyle = g; h.fillRect(0, 0, 256, 256);
+  function haloBoya() {
+    const h = haloImg.getContext("2d"), k = BLUE.split(",").map(v => Math.round(v * 0.5)).join(","), g = h.createRadialGradient(128, 128, 25.6, 128, 128, 128);
+    g.addColorStop(0, `rgba(${k},1)`); g.addColorStop(1, `rgba(${k},0)`);
+    h.clearRect(0, 0, 256, 256); h.fillStyle = g; h.fillRect(0, 0, 256, 256);
   }
+  haloBoya();
   // Parçacıklar 5 parlaklık kümesinde: kare başına 1300 yerine 6 renk değişimi
   const BUCKETS = 5, order5 = Array.from({ length: BUCKETS + 1 }, () => []);
   particles.forEach((p, i) => order5[p.big ? BUCKETS : Math.min(BUCKETS - 1, Math.floor((p.al - 0.25) / 0.55 * BUCKETS))].push(i));
   const px = new Float32Array(particles.length), py = new Float32Array(particles.length);
   const IDLE_MS = 1000 / 30;   // boşta 30 kare yeter; dinlerken/konuşurken ekranın hızında
 
+  // ── Parçacık küresi (WebGL2) ──────────────────────────────────────────
+  // Fikir ve biçimler Open Ultron'daki neuralOrb.ts/orbStates.ts'ten (Apache 2.0, docs/UCUNCU-TARAF.md); gölgelendirici yeniden yazıldı.
+  // Boşta yoğrulur, dinlerken toplanır, düşünürken düğüm olur, iş yaparken ters dönen iki halka, konuşurken dalgalanır.
+  const orb = (() => {
+    const c = $("orb"), gl = c && c.getContext && c.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true });
+    if (!gl) return null;
+    const N = SMALL ? 14000 : 42000;
+    const VS = `#version 300 es
+      precision highp float;
+      layout(location=0) in vec4 d; layout(location=1) in vec4 r;
+      uniform float t, lv, spin, px, asp; uniform vec4 m; uniform vec3 base, acc;
+      out vec4 col;
+      void main() {
+        float s = 1. - .6 * pow(d.w, 3.);
+        float yog = .10 * sin(2.1*d.x + t*.9) * cos(1.9*d.y - t*.7) + .07 * sin(3.3*d.z + t*1.1) + .03 * sin(9.*d.x + 7.*d.y - t*1.6);
+        float dalga = lv * m.z * .34 * sin(8.*d.y - t*8. + .7*sin(r.x*6.283));
+        vec3 q = d.xyz * s * (1. + yog + dalga - .16 * m.x * (1. - lv));
+        float a = r.x * 6.28318;
+        vec3 g = (r.yzw - .5);
+        vec3 kn = vec3(sin(a) + 2.*sin(2.*a), cos(a) - 2.*cos(2.*a), -sin(3.*a)) / 3.;
+        float kk = t * .9 + a * 3.;
+        kn += g * .20 + .06 * vec3(cos(kk), sin(kk), cos(kk*.7));
+        float side = fract(r.w * 97.) < .5 ? 1. : -1.;
+        float b = a + side * t * 1.6, R = side > 0. ? 1.14 : .82, e = side * .62;
+        vec3 h = vec3(R*cos(b), 0., R*sin(b)) + g * .13;
+        h = vec3(h.x, h.y*cos(e) - h.z*sin(e), h.y*sin(e) + h.z*cos(e));
+        float w1 = smoothstep(r.z*.45, r.z*.45 + .55, m.y), w2 = smoothstep(r.y*.45, r.y*.45 + .55, m.w);
+        q = mix(mix(q, kn, w1), h, w2);
+        float sp = spin * (1. - .75 * m.w), cs = cos(sp), sn = sin(sp);
+        q = vec3(q.x*cs + q.z*sn, q.y, -q.x*sn + q.z*cs);
+        q = vec3(q.x, q.y*.94 - q.z*.34, q.y*.34 + q.z*.94);
+        float p = 1. / (1. - .22 * q.z);
+        gl_Position = vec4(q.x * p * .60 * asp, -q.y * p * .60, 0., 1.);
+        gl_PointSize = px * p * (.7 + 1.1 * r.y * r.y);
+        float f = clamp(.40 + .62 * q.z, .04, 1.2) * (.75 + .5 * sin(r.x * 40. + t * 2.)) * (1. + .8 * lv);
+        vec3 k = mix(base, acc, clamp(.75 * m.y + .85 * m.w + step(.965, r.y) * .7, 0., 1.));
+        col = vec4(mix(k, vec3(1.), .25 * smoothstep(.7, 1.3, f)), f);
+      }`;
+    const FS = `#version 300 es
+      precision mediump float; in vec4 col; out vec4 o;
+      void main() { float u = length(gl_PointCoord - .5) * 2.; float a = max(0., 1. - u); a = a * a * col.a * GUC; o = vec4(col.rgb * a, a); }`;
+    const sh = (ty, src) => { const x = gl.createShader(ty); gl.shaderSource(x, src); gl.compileShader(x);
+      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+    let U;
+    try {
+      const pr = gl.createProgram();
+      gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS.replace("GUC", SMALL ? ".55" : ".42")));
+      gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error("link");
+      gl.useProgram(pr);
+      U = Object.fromEntries(["t", "lv", "spin", "px", "asp", "m", "base", "acc"].map(k => [k, gl.getUniformLocation(pr, k)]));
+    } catch (_) { return null; }
+    const D = new Float32Array(N * 8);
+    for (let i = 0; i < N; i++) {
+      const f = Math.acos(1 - 2 * (i + 0.5) / N), th = Math.PI * (1 + Math.sqrt(5)) * i;
+      D.set([Math.cos(th) * Math.sin(f), Math.cos(f), Math.sin(th) * Math.sin(f), rnd(), rnd(), rnd(), rnd(), rnd()], i * 8);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, D, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 16);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.clearColor(0, 0, 0, 0);
+    let lost = false, spin = 0, boy = 0;
+    c.addEventListener("webglcontextlost", () => { lost = true; c.style.display = "none"; });
+    const v3 = s => s.split(",").map(x => x / 255);
+    return {
+      ok: () => !lost,
+      ciz(t, dt) {
+        const b = Math.round(R * 2.9), dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (b !== boy) {
+          boy = b; c.width = c.height = Math.round(b * dpr); c.style.width = c.style.height = b + "px";
+          c.style.left = Math.round(cx - b / 2) + "px"; c.style.top = Math.round(cy - b / 2) + "px";
+          gl.viewport(0, 0, c.width, c.height);
+        }
+        spin += dt * (0.30 + mix.thinking * 1.1 + mix.speaking * 0.3);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform1f(U.t, t % 3600); gl.uniform1f(U.lv, level); gl.uniform1f(U.spin, spin); gl.uniform1f(U.asp, 1);
+        gl.uniform1f(U.px, Math.max(1.6, b * dpr / 330));
+        gl.uniform4f(U.m, mix.listening, mix.thinking, mix.speaking, mix.working);
+        gl.uniform3fv(U.base, v3(BLUE)); gl.uniform3fv(U.acc, v3(YELLOW));
+        gl.drawArrays(gl.POINTS, 0, N);
+      },
+    };
+  })();
+
+  let gorunum = "parcacik", isVar = false;
   let last = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);
-    if (state === "idle" && now - last < IDLE_MS - 2 && mix.speaking + mix.listening + mix.thinking < 0.02) return;
+    const goster = state === "idle" && isVar ? "working" : state;   // bilgisayar ajanı iş başında
+    if (goster === "idle" && now - last < IDLE_MS - 2 && mix.speaking + mix.listening + mix.thinking + mix.working < 0.02) return;
     const dt = Math.min((now - last) / 1000, 0.05), t = now / 1000; last = now;
-    for (const k in mix) mix[k] += ((state === k ? 1 : 0) - mix[k]) * Math.min(1, dt * 6);
+    for (const k in mix) mix[k] += ((goster === k ? 1 : 0) - mix[k]) * Math.min(1, dt * 6);
     if (standalone && (micAn || outAn)) targetLevel = measureLevel();
     level += (targetLevel - level) * Math.min(1, dt * (targetLevel > level ? 22 : 9));
-    const L = mix.listening, T = mix.thinking, S = mix.speaking, lv = level;
+    const L = mix.listening, T = Math.min(1, mix.thinking + mix.working * 0.6), S = mix.speaking, lv = level;
     const breath = Math.sin(t * 1.15) * 0.5 + 0.5;   // boşta nefes
 
     rot.outer += dt * (0.05 + T * 0.35 + S * 0.05);
@@ -131,7 +221,7 @@
     rot.field += dt * (0.03 + T * 0.25);
     rot.far += dt * 0.012;
 
-    ctx.fillStyle = "#0b131f"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = Math.min(1, 0.10 + breath * 0.04 + S * lv * 0.16 + L * lv * 0.10);
     ctx.drawImage(haloImg, cx - R * 1.5, cy - R * 1.5, R * 3, R * 3);
     ctx.globalAlpha = 1;
@@ -158,6 +248,8 @@
       const a = i / 150 * TAU - rot.far * 2, r = R * 1.27 * push;
       ctx.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.2, 1.2);
     }
+
+    if (gorunum === "parcacik" && orb && orb.ok()) { orb.ciz(t, dt); return; }
 
     // Dış halka: ince tam çember + kalın parçalar
     const rOut = R * (1 + breath * 0.012 + S * lv * 0.035);
@@ -204,11 +296,11 @@
 
     // İç halka: dinlerken/konuşurken seviyeyle atar
     const rI = R * 0.545 * (1 + breath * 0.012 + L * lv * 0.07 + S * lv * 0.06);
-    arc(rI, 0, TAU, R * 0.03, "150,226,255", 0.92, 22 + (L + S) * lv * 30);
+    arc(rI, 0, TAU, R * 0.03, LIGHT, 0.92, 22 + (L + S) * lv * 30);
     arc(rI - R * 0.034, 0, TAU, R * 0.006, BLUE, 0.55, 0);
     for (let i = 0; i < 4; i++) {   // çentikler
       const a = i * TAU / 4 + 0.5 - rot.outer * 0.6;
-      arc(rI + R * 0.026, a, a + 0.16, R * 0.016, "150,226,255", 0.9, 6);
+      arc(rI + R * 0.026, a, a + 0.16, R * 0.016, LIGHT, 0.9, 6);
     }
 
     // Parçacık alanı: konuşurken dışa itilir
@@ -232,18 +324,39 @@
   }
 
   // ── Dışa açık arayüz (telefon uygulaması bunu çağırır) ────────────────
-  const $ = id => document.getElementById(id);
   // Masaüstü küresi HUD'la aynı durumu göstersin (server/jarvis/modules/kure.py). Olmasa da HUD çalışır.
   function toOrb(durum) {
     if (!window.JARVIS_TOKEN) return;
     fetch("/api/kure", { method: "POST", body: JSON.stringify({ durum }),
       headers: { Authorization: "Bearer " + TOKEN, "Content-Type": "application/json" } }).catch(() => {});
   }
+  let temaKey = "";
   const hud = window.hud = {
+    // Ultron modu / renk seçimi / görünüm. Aynı bilgi tekrar gelirse hiçbir şey yapmaz.
+    setTheme(d) {
+      if (!d || !d.renkler) return;
+      isVar = !!d.is; if (state === "idle") $("state").textContent = isVar ? LABELS.working : LABELS.idle;
+      const key = JSON.stringify([d.mod, d.renkler, d.gorunum]);
+      if (key === temaKey) return;
+      const yeniMod = temaKey && JSON.parse(temaKey)[0] !== d.mod;
+      temaKey = key;
+      const uyum = v => /^\d{1,3},\d{1,3},\d{1,3}$/.test(v);
+      if (!d.renkler.every(uyum)) return;
+      [BLUE, BAND, YELLOW] = d.renkler;
+      const ana = BLUE.split(",").map(Number);
+      LIGHT = ana.map(v => Math.round(v + (255 - v) * 0.3)).join(",");
+      BG = d.mod === "ultron" ? "#13090b" : "#0b131f";
+      document.body.style.background = BG; $("state").style.color = `rgb(${BLUE})`;
+      document.title = d.mod === "ultron" ? "Ultron" : "Jarvis";
+      gorunum = d.gorunum === "halka" ? "halka" : "parcacik";
+      $("orb").style.display = gorunum === "halka" ? "none" : "block";
+      haloBoya();
+      if (yeniMod && standalone) loadFillers();
+    },
     setState(s) {
       if (!LABELS[s]) return;
       if (s !== state) toOrb(s);
-      state = s; $("state").textContent = LABELS[s];
+      state = s; $("state").textContent = LABELS[s === "idle" && isVar ? "working" : s];
     },
     setLevel(v) { targetLevel = Math.max(0, Math.min(1, +v || 0)); },
     setCaption(heard, reply) {
@@ -322,6 +435,10 @@
       if (e instanceof TypeError) throw new Error(NET);
       throw e;
     } finally { clearTimeout(id); if (outer) outer.removeEventListener("abort", stop); }
+  }
+
+  async function tema() {
+    try { hud.setTheme(await (await api("/api/mod", {}, 5000)).json()); } catch (_) {}
   }
 
   function stopAudio() {
@@ -419,7 +536,7 @@
       catch (e) { hud.setState("idle"); if (!e.canceled) $("hint").textContent = "Ses alınamadı: " + e.message; }
     } catch (e) {
       await fill(e.canceled); hud.setCaption(null, e.message); hud.setState("idle");
-    } finally { if (current === ctl) current = null; busy = false; }
+    } finally { if (current === ctl) current = null; busy = false; tema(); }
   }
   const chat = text => sig => api("/api/chat", { method: "POST", body: JSON.stringify({ text }), signal: sig,
                                                  headers: { "Content-Type": "application/json" } }, 180000);
@@ -463,13 +580,13 @@
       over = true; audio.onended = audio.onerror = null; audio.pause();
       src.disconnect(); an.disconnect(); if (outAn === an) outAn = null;
       URL.revokeObjectURL(url);
-      if (playing === me) { playing = null; spokeEnd = performance.now(); if (state === "speaking") hud.setState("idle"); }
+      if (playing === me) { playing = null; speakingId = 0; spokeEnd = performance.now(); if (state === "speaking") hud.setState("idle"); }
       if (music && !cut) { const m = music; fadeMusic(m, 0, 2500, () => { if (music === m) stopMusic(); }); }
     } };
     if (withMusic && await startMusic()) await sleep(1500);
     if (signal && signal.aborted) { me.finish(true); stopMusic(); throw Object.assign(new Error("Vazgeçildi."), { canceled: true }); }
     audio.onended = audio.onerror = () => me.finish(false);
-    playing = me; outAn = an;
+    playing = me; outAn = an; speakingId = id; startBarge();
     hud.setState("speaking");
     try { await audio.play(); }
     catch (e) {  // otomatik ses engeli: cevap yazılı kalır, ilk tuşta/dokunuşta okunur
@@ -522,7 +639,7 @@
   const hist = new Float32Array(96); let histN = 0;   // son ~4 sn'nin ses düzeyleri
 
   function listenHint() {
-    $("hint").textContent = (listenOn ? "Dinliyorum: \"Jarvis, …\" diye başla" : "Sürekli dinleme kapalı, mikrofon kapalı")
+    $("hint").textContent = (listenOn ? "Dinliyorum: \"Jarvis, …\" diye başla; konuşurken \"dur\" de, susarım" : "Sürekli dinleme kapalı, mikrofon kapalı")
       + " · M: dinlemeyi aç/kapat · BOŞLUK basılı: bas-konuş · Esc: vazgeç / sesi kes";
   }
 
@@ -560,7 +677,7 @@
     if (!lsNode) return;
     lsNode.port.onmessage = null;
     for (const n of [lsSrc, lsNode, lsMute]) try { n.disconnect(); } catch (_) {}
-    lsNode = lsSrc = lsMute = null; dropSeg();
+    lsNode = lsSrc = lsMute = null; dropSeg(); stopBarge();
   }
   function dropSeg() {
     if (seg && seg.early) seg.early.ctl.abort();
@@ -578,6 +695,7 @@
 
   function onFrames(f) {
     const sr = audioCtx.sampleRate, ms = f.length / sr * 1000;
+    if (playing && !bgNode) onBarge(f);   // yankı önlemeli akış yoksa ana mikrofonla dene
     // Jarvis konuşurken, düşünürken, müzik çalarken ve bas-konuş sırasında dinleme (kendi sesini duymasın)
     if (!listenOn || busy || rec || playing || music || performance.now() - spokeEnd < 600) { dropSeg(); return; }
     let sum = 0;
@@ -611,6 +729,53 @@
       const s = seg; seg = null; voiced = 0;
       if (speech) handle(s.early || hear(s));
     }
+  }
+
+  // ── Sözünü kesme: Jarvis konuşurken "dur" / "Jarvis, …" ────────────────
+  // İkinci mikrofon akışı YANKI ÖNLEME açık alınır (tarayıcı kendi çaldığını çıkarır); kalan yankıyı sunucu, okunan metinle
+  // karşılaştırıp eler (server/jarvis/voice/wake.py `kes`). Yalnız konuşurken işlenir, metin saklanmaz.
+  let bgNode = null, bgStarting = null, bg = null, bgPre = [], bgLeak = [], speakingId = 0, bgBusy = false;
+  function startBarge() {
+    if (bgNode || bgStarting || !listenOn || !lsNode) return;
+    bgStarting = (async () => {
+      const s = await navigator.mediaDevices.getUserMedia(
+        { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, channelCount: 1 } });
+      if (!listenOn) { s.getTracks().forEach(t => t.stop()); return; }
+      const src = audioCtx.createMediaStreamSource(s), node = new AudioWorkletNode(audioCtx, "jarvis-listen"), mute = audioCtx.createGain();
+      mute.gain.value = 0; src.connect(node); node.connect(mute); mute.connect(audioCtx.destination);
+      node.port.onmessage = e => onBarge(e.data);
+      bgNode = { close() { node.port.onmessage = null; for (const n of [src, node, mute]) try { n.disconnect(); } catch (_) {} s.getTracks().forEach(t => t.stop()); } };
+    })().catch(() => {}).finally(() => { bgStarting = null; });
+  }
+  function stopBarge() { if (bgNode) bgNode.close(); bgNode = null; bg = null; bgPre = []; }
+
+  function onBarge(f) {
+    if (!playing || !listenOn || !speakingId) { bg = null; bgPre = []; bgLeak = []; return; }
+    const sr = audioCtx.sampleRate, ms = f.length / sr * 1000;
+    let sum = 0; for (let i = 0; i < f.length; i++) sum += f[i] * f[i];
+    const rms = Math.sqrt(sum / f.length);
+    // Kendi sesinden sızan düzey: bu konuşmanın ortancası. Deniz'in sesi bunun belirgin üstünde olmalı.
+    bgLeak.push(rms); if (bgLeak.length > 90) bgLeak.shift();
+    const leak = [...bgLeak].sort((a, b) => a - b)[bgLeak.length >> 1];
+    const loud = rms > Math.max(floor * 3, MIN_RMS * 1.5, bgLeak.length > 8 ? leak * 2.2 : 0);
+    if (!bg) {
+      bgPre.push(f); if (bgPre.length > 7) bgPre.shift();
+      if (!loud) return;
+      bg = { parts: bgPre, n: bgPre.reduce((a, p) => a + p.length, 0), silent: 0, sesli: ms }; bgPre = []; return;
+    }
+    bg.parts.push(f); bg.n += f.length;
+    if (loud) { bg.silent = 0; bg.sesli += ms; } else bg.silent += ms;
+    if (bg.silent < 320 && bg.n < sr * 2.6) return;
+    const s = bg; bg = null;
+    if (s.sesli < 120 || bgBusy) return;
+    bgBusy = true;
+    const id = speakingId;
+    api("/api/voice/listen?kes=" + id, { method: "POST", body: wav16k(s.parts, s.n, sr), headers: { "Content-Type": "audio/wav" } }, 8000)
+      .then(r => r.json()).then(r => {
+        if (!r.addressed || speakingId !== id) return;
+        stopAudio(); hud.setState("idle");
+        if (r.command) ask(r.heard || "", chat(r.command));
+      }).catch(() => {}).finally(() => { bgBusy = false; });
   }
 
   // Parçayı yazıya çevirtir (komut ÇALIŞTIRMAZ); {ctl, result}
@@ -667,7 +832,7 @@
   if (standalone) {
     $("hint").textContent = HINT;
     prewarm(); window.addEventListener("focus", prewarm);
-    loadFillers();
+    loadFillers(); tema(); setInterval(tema, 4000);   // mod sesle/telefondan da değişebilir, 30 dk dolunca kendisi döner
     window.addEventListener("keydown", e => {
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (e.code === "Escape") { cancelAll(); return; }
@@ -711,8 +876,9 @@
 
   // Tasarımı denemek için: hud.html#demo durumları sırayla gösterir
   if (location.hash === "#demo") {
-    const order = ["idle", "listening", "thinking", "speaking"]; let i = 0;
-    setInterval(() => hud.setState(order[++i % 4]), 3500);
+    const order = ["idle", "listening", "thinking", "speaking", "working"]; let i = 0;
+    setInterval(() => hud.setState(order[++i % 5]), 3500);
+    if (/ultron/.test(location.search)) hud.setTheme({ mod: "ultron", renkler: ["255,84,66", "205,40,40", "255,170,70"], gorunum: "parcacik" });
     setInterval(() => { if (!micAn && !outAn) targetLevel = state === "idle" || state === "thinking" ? 0 : Math.random() ** 2; }, 90);
   }
 

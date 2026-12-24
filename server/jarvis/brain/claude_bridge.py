@@ -67,6 +67,14 @@ Jarvis'in bilgisayar ajanı ekranı görerek yapar. Bu durumlarda "aracım yok" 
 Yalnız bilgi/sohbet sorularında ve fiziksel dünyada olan işlerde (kapı, perde) iki alanı da boş bırak.
 Para gönderme, satın alma, şifre girme gibi işleri computer_task'a yazma."""
 
+
+def sistem() -> str:
+    """Sohbet talimatı; Ultron modunda karakteri değişir (değişince oturum da yenilenir)."""
+    from jarvis.modules import ultron
+
+    return SYSTEM_PROMPT + (ultron.KARAKTER if ultron.aktif() else "")
+
+
 RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
@@ -265,7 +273,7 @@ class ClaudeBridge:
             str(self.exe),
             "-p",
             "--output-format", "json",
-            "--system-prompt", SYSTEM_PROMPT,
+            "--system-prompt", sistem(),
             "--json-schema", json.dumps(RESPONSE_SCHEMA),
             "--tools", "",
             "--strict-mcp-config",
@@ -307,6 +315,10 @@ class ClaudeBridge:
     def tek(self, sistem: str, istem: str, png: bytes | None = None, araclar: str = "", sure: float = 90,
             tur: str = "image/png") -> BrainReply:
         """Sohbet oturumuna karışmaz; cevap Jarvis'e komut veremez (run/computer_task yok). araclar: "" ya da "WebSearch"."""
+        from jarvis.modules import ultron
+
+        if sistem.startswith("Sen Jarvis") and ultron.aktif():
+            sistem += ultron.AGIZ
         reply = None
         order = _token_order() or [(None, None)]
         for _key, token in order:

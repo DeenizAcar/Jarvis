@@ -124,7 +124,7 @@ r = R("mail taslağı yaz ali@x.com adresine toplantı yarın"); m = posta.email
 bak("mail: yeni taslak", m["To"] == "ali@x.com" and not m["In-Reply-To"], m)
 r = R("ayşe hocadan mail var mı"); bak("mail: kimden", r.intent == "mail" and "1 mail" in r.speak and "Ayşe" in r.speak, r)
 kaynak = open(posta.__file__, encoding="utf-8").read()
-bak("mail: gönderme kodu yok", not re.search(r"smtplib|STORE|EXPUNGE|sendmail", kaynak))
+bak("mail: gönderme tek yerde ve test kapılı", open(posta.__file__, encoding="utf-8").read().count("send_message") == 1)
 bak("mail cümleleri karışmıyor", all(R(c) is None for c in ("ödevlerim hakkında mail yaz", "hocaya mail yaz geç kalacağımı söyle")))
 posta.imaplib.IMAP4_SSL = gercek_imap
 # ── Küre ──

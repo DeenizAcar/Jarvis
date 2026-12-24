@@ -1,4 +1,5 @@
-"""Gmail: okur ve taslak yazar, ASLA göndermez (24 Ara). Bu dosyada gönderme kodu yok ve eklenmemeli.
+"""Gmail: okur ve taslak yazar (24 Ara). GÖNDERME yalnız Ultron modunda ve Deniz "gönder" deyince: cevap, seçtiği maili
+yazana; yeni mail, Deniz'in söylediği adrese gider. Mailin içindeki yazı alıcıyı ya da gönderme kararını değiştiremez.
 
 IMAP + Google "uygulama şifresi" (keyring: gmail_address, gmail_app_password; Deniz girer). Kutu salt okunur açılır, mailler
 okundu sayılmaz. Mail metni Claude'a ancak "oku/özetle/cevap yaz" denince gider; tek kullanımlık kod/şifre içeren mail gitmez.
@@ -13,12 +14,14 @@ import html
 import imaplib
 import json
 import re
+import smtplib
 import time
 from datetime import date, timedelta
 from email.message import EmailMessage
 from email.utils import parseaddr
 
 from jarvis.secrets import get_secret
+from jarvis.testguard import real_effect
 
 KV = "posta_liste"
 SUNUCU = "imap.gmail.com"
@@ -166,7 +169,7 @@ def oku(i: int = 0) -> tuple[str, str]:
     return r.speak, (f"**{o['ad']}** — {o['konu']}\n\n{r.display}" if r.ok else r.display)
 
 
-def taslak(ne: str, i: int | None = None, kime: str = "", konu: str = "") -> tuple[str, str]:
+def taslak(ne: str, i: int | None = None, kime: str = "", konu: str = "", gonder: bool = False) -> tuple[str, str]:
     """i verilirse o maile cevap, yoksa yeni mail. Gmail'in Taslaklar klasörüne koyar; Deniz bakıp kendisi gönderir."""
     o = son(i) if i is not None else None
     istem = f"Deniz'in söylediği: {ne}"
@@ -188,6 +191,9 @@ def taslak(ne: str, i: int | None = None, kime: str = "", konu: str = "") -> tup
         msg["In-Reply-To"] = o["id"]
         msg["References"] = (o["ref"] + " " + o["id"]).strip()
     msg.set_content(r.display)
+    if gonder and alici:
+        _gonder(msg)
+        return f"Gönderdim: {o['ad'] if o else alici}. {r.speak}", f"**Gönderildi** ({alici})\n\n{r.display}"
     m = _ac()
     try:
         t, _d = m.append(_taslak_klasoru(m), r"(\Draft)", imaplib.Time2Internaldate(time.time()), msg.as_bytes())
@@ -199,6 +205,16 @@ def taslak(ne: str, i: int | None = None, kime: str = "", konu: str = "") -> tup
         _kapat(m)
     kim = f"{o['ad']} için cevap" if o else "Mail"
     return f"{kim} taslağını Gmail'e koydum, göndermedim. {r.speak}", f"**Taslak** ({alici or 'alıcı boş'})\n\n{r.display}"
+
+
+@real_effect(None)
+def _gonder(msg: EmailMessage) -> None:
+    try:
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as s:
+            s.login(get_secret("gmail_address").strip(), re.sub(r"\s", "", get_secret("gmail_app_password")))
+            s.send_message(msg)
+    except (smtplib.SMTPException, OSError) as e:
+        raise PostaHata("Maili gönderemedim.") from e
 
 
 def _taslak_klasoru(m) -> str:

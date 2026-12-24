@@ -18,7 +18,7 @@ from jarvis.testguard import real_effect
 
 log = logging.getLogger("jarvis.kure")
 KV = "kure"
-DURUMLAR = ("idle", "listening", "thinking", "speaking")
+DURUMLAR = ("idle", "listening", "thinking", "speaking", "working", "error")
 _proc: subprocess.Popen | None = None
 _kilit = threading.RLock()
 
@@ -81,7 +81,7 @@ def baslat() -> bool:
         from jarvis.config import SERVER_DIR
 
         exe = sys.executable.replace("python.exe", "pythonw.exe") if sys.executable.endswith("python.exe") else sys.executable
-        a = ayar()
+        a = {**ayar(), "renk": _renk()}
         try:
             _proc = subprocess.Popen([exe, "-m", "jarvis.modules.kure", json.dumps(a)], cwd=str(SERVER_DIR), stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8",
@@ -91,6 +91,20 @@ def baslat() -> bool:
             return False
         threading.Thread(target=_oku, args=(_proc,), daemon=True, name="kure").start()
         return True
+
+
+def _renk() -> list:
+    """[ana, vurgu] (r, g, b): Ultron modunda kırmızı, yoksa Deniz'in seçtiği."""
+    from jarvis.modules import ultron
+
+    r = ultron.RENKLER[ultron.renk()]
+    if ultron.renk() == "mavi":
+        return [[70, 160, 255], [255, 200, 70]]
+    return [[int(v) for v in x.split(",")] for x in (r[0], r[2])]
+
+
+def renk_yolla() -> None:
+    _yolla(renk=_renk())
 
 
 def kapat() -> None:
@@ -113,25 +127,44 @@ def acilis() -> None:
 
 
 def durum(d: str) -> None:
+    from jarvis.agent import core
+
+    if d == "idle" and core.running():
+        d = "working"  # HUD sustu ama bilgisayar ajanı iş başında
     if d in DURUMLAR:
         _yolla(durum=d)
 
 
 # ── Çizim (saf numpy, test edilebilir) ──
 class Cizer:
-    RENK = {"idle": (70, 160, 255), "listening": (70, 235, 200), "thinking": (255, 200, 70), "speaking": (120, 205, 255)}
+    TANE = 2600
 
-    def __init__(self, boy: int = 180, gorunum: str = "kure"):
+    @staticmethod
+    def renkler(ana=(70, 160, 255), vurgu=(255, 200, 70)) -> dict:
+        def ak(c, k):
+            return tuple(int(v + (255 - v) * k) for v in c)
+
+        return {"idle": tuple(ana), "listening": ak(ana, 0.35), "thinking": tuple(vurgu), "speaking": ak(ana, 0.2),
+                "working": ak(vurgu, 0.1), "error": (255, 90, 60)}
+
+    def __init__(self, boy: int = 180, gorunum: str = "kure", renk: list | None = None):
         import numpy as np
 
         self.np, self.n = np, boy
+        self.RENK = self.renkler(*(renk or ()))
         rg = np.random.default_rng(7)
-        i = np.arange(420) + 0.5
-        fi, th = np.arccos(1 - 2 * i / 420), np.pi * (1 + 5**0.5) * i
-        self.kure = np.stack([np.cos(th) * np.sin(fi), np.cos(fi), np.sin(th) * np.sin(fi)], 1)
-        self.faz = rg.random(420) * 2 * np.pi
-        a = np.linspace(0, 2 * np.pi, 150, endpoint=False)
-        self.halka = np.stack([np.cos(a), np.zeros_like(a), np.sin(a)], 1)
+        N = self.TANE
+        i = np.arange(N) + 0.5
+        fi, th = np.arccos(1 - 2 * i / N), np.pi * (1 + 5**0.5) * i
+        kab = 1 - 0.55 * rg.random(N) ** 3  # çoğu kabukta, bir kısmı içeride
+        self.kure = np.stack([np.cos(th) * np.sin(fi), np.cos(fi), np.sin(th) * np.sin(fi)], 1) * kab[:, None]
+        self.faz = rg.random(N) * 2 * np.pi
+        self.gec = rg.random(N) * 0.45  # tane tane biçim değiştirsin, hepsi bir anda değil
+        a = rg.random(N) * 2 * np.pi
+        self.aci, self.kalin = a, rg.normal(0, 1, (N, 3))
+        q = np.stack([np.sin(a) + 2 * np.sin(2 * a), np.cos(a) - 2 * np.cos(2 * a), -np.sin(3 * a)], 1) / 3  # yonca düğümü
+        self.dugum = q + self.kalin * 0.055
+        self.kol = np.arange(N) % 2  # iş yaparken iki halka
         self.yuz, self.yuz_g = self._yuz(rg)
         # Işıma: geniş + dar bulanıklık, FFT ile tek çarpma
         fx = np.fft.rfftfreq(boy)[None, :]
@@ -176,6 +209,33 @@ class Cizer:
             ekle(np.stack([x * (0.55 + 0.05 * k), 0.62 + 0.055 * k + 0.16 * np.abs(x) ** 2.2, 0.16 * (1 - x * x)], 1), 0.28)
         return np.concatenate(p), np.concatenate(g)
 
+    def _parcacik(self, R):
+        """2600 tane: boşta yoğrulan küre, dinlerken nefes alan küre, düşünürken düğüm, iş yaparken ters dönen iki halka,
+        konuşurken dalga, hatada dağılma. Biçimler arası geçiş tane tane."""
+        np = self.np
+        m, t, sev = self.karisim, self.t, self.sev
+        k = self.kure
+        yog = 0.13 * np.sin(2.1 * k[:, 0] + t * 0.9) * np.cos(1.9 * k[:, 1] - t * 0.7) + 0.08 * np.sin(3.3 * k[:, 2] + t * 1.1)
+        dalga = sev * m["speaking"] * 0.34 * np.sin(7 * k[:, 1] - t * 9 + 0.6 * np.sin(self.faz))
+        q = k * (1 + yog + dalga - 0.16 * m["listening"] * (1 - sev))[:, None]
+        w = [np.clip((m[ad] * 1.45 - self.gec), 0, 1)[:, None] for ad in ("thinking", "working")]
+        q = q * (1 - w[0]) + self.dugum * w[0]
+        if m["working"] > 0.01:
+            yon = np.where(self.kol, 1.0, -1.0)
+            a = self.aci + yon * t * 1.7
+            r = np.where(self.kol, 1.12, 0.80)
+            h = np.stack([r * np.cos(a), 0 * a, r * np.sin(a)], 1) + self.kalin * 0.035
+            e = yon * 0.62
+            h = np.stack([h[:, 0], h[:, 1] * np.cos(e) - h[:, 2] * np.sin(e), h[:, 1] * np.sin(e) + h[:, 2] * np.cos(e)], 1)
+            q = q * (1 - w[1]) + h * w[1]
+        q = q * (1 + m["error"] * (0.5 + 0.8 * np.abs(np.sin(self.faz * 3))))[:, None]
+        a = self.don * (1 - 0.75 * m["working"])
+        x, z = q[:, 0] * np.cos(a) + q[:, 2] * np.sin(a), -q[:, 0] * np.sin(a) + q[:, 2] * np.cos(a)
+        y, z = q[:, 1] * 0.94 - z * 0.34, q[:, 1] * 0.34 + z * 0.94
+        d = 1 / (1 - 0.22 * z)  # perspektif
+        B = 0.34 * np.clip(0.42 + 0.62 * z, 0.05, 1.2) * (1 + 0.7 * sev) * (0.8 + 0.4 * np.sin(self.faz + t * 2))
+        return x * R * d, y * R * d, B
+
     def kare(self, durum: str, dt: float):
         """(n, n, 4) uint8 BGRA, önceden çarpılmış alfa."""
         np = self.np
@@ -185,7 +245,7 @@ class Cizer:
         m, t = self.karisim, self.t
         hedef = (0.55 + 0.45 * np.sin(t * 9.0) * np.sin(t * 5.3 + 1)) * m["speaking"] + (0.35 + 0.3 * np.sin(t * 3)) * m["listening"]
         self.sev += (max(0.0, float(hedef)) - self.sev) * min(1, dt * 14)
-        self.don += dt * (0.35 + 2.6 * m["thinking"] + 0.4 * m["speaking"])
+        self.don += dt * (0.35 + 1.3 * m["thinking"] + 0.4 * m["speaking"])
         nefes = 1 + 0.02 * np.sin(t * 1.3)
         n, R = self.n, self.n * 0.33 * nefes
         if self.gorunum == "insansi":
@@ -203,22 +263,7 @@ class Cizer:
             tara = np.exp(-(((q[:, 1] - ((t * 0.5) % 2.2 - 1)) / 0.05) ** 2)) * (0.25 + m["thinking"])
             X, Y, B = x * R * 1.35, (q[:, 1] + 0.02) * R * 1.35, b * (1 + tara)
         else:
-            it = 1 + self.sev * 0.30 * np.sin(self.faz + t * 8)
-            P = [(self.kure * it[:, None], 0.62, 0.0, 1.0), (self.halka, 1.18, 1.15, 0.55), (self.halka, 1.30, -0.75, 0.38)]
-            Xs, Ys, Bs = [], [], []
-            for j, (q, r, egim, guc) in enumerate(P):
-                a = self.don * (1, -0.7, 0.5)[j]
-                x, z = q[:, 0] * np.cos(a) + q[:, 2] * np.sin(a), -q[:, 0] * np.sin(a) + q[:, 2] * np.cos(a)
-                y = q[:, 1] * np.cos(egim) - z * np.sin(egim)
-                z = q[:, 1] * np.sin(egim) + z * np.cos(egim)
-                Xs.append(x * R * r * 1.0 + 0)
-                Ys.append(y * R * r)
-                Bs.append(guc * np.clip(0.55 + 0.5 * z, 0.08, 1.1) * (1 + 0.6 * self.sev))
-            c = 60  # çekirdek
-            Xs.append(np.cos(self.faz[:c]) * R * 0.12)
-            Ys.append(np.sin(self.faz[:c]) * R * 0.12)
-            Bs.append(np.full(c, 0.5 + 0.9 * self.sev + 0.5 * m["thinking"]))
-            X, Y, B = np.concatenate(Xs), np.concatenate(Ys), np.concatenate(Bs)
+            X, Y, B = self._parcacik(R)
         u = np.clip(np.rint(X + n / 2).astype(int), 0, n - 1)
         v = np.clip(np.rint(Y + n / 2).astype(int), 0, n - 1)
         img = np.bincount(v * n + u, weights=B, minlength=n * n).reshape(n, n)
@@ -284,7 +329,7 @@ def _pencere(a: dict) -> None:
     # ÖNCE çizici: başka bir iş parçacığı stdin borusunu beklerken numpy'nin DLL yüklemesi kilitleniyor (pencere hiç açılmıyordu)
     olcek = max(1.0, u.GetDpiForSystem() / 96)
     n = int(150 * olcek)
-    c = Cizer(n, a.get("gorunum") or "kure")
+    c = Cizer(n, a.get("gorunum") or "kure", a.get("renk"))
     c.kare("idle", 0.01)
     gelen: queue.Queue = queue.Queue()
 
@@ -413,10 +458,14 @@ def _pencere(a: dict) -> None:
                     st["durum"], st["zaman"] = d["durum"], time.monotonic()
                 if d.get("gorunum") in ("kure", "insansi"):
                     c.gorunum = d["gorunum"]
+                if d.get("renk"):
+                    c.RENK = c.renkler(*d["renk"])
         except queue.Empty:
             pass
         simdi = time.monotonic()
-        if st["durum"] != "idle" and simdi - st["zaman"] > 200:
+        if st["durum"] == "error" and simdi - st["zaman"] > 2.5:
+            st["durum"] = "idle"
+        if st["durum"] not in ("idle", "working") and simdi - st["zaman"] > 200:
             st["durum"] = "idle"  # HUD kapandı, "bitti" haberi gelmedi
         if simdi - bak > 1:
             bak = simdi

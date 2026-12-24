@@ -213,7 +213,27 @@ def _edge(text: str, cfg: VoiceConfig) -> bytes:
 
 # ── Dışa açık ────────────────────────────────────────────────────────────────
 def synthesize(text: str) -> Speech:
-    """Metni seslendirir. Engelleyen çağrı: asyncio.to_thread ile kullan."""
+    """Metni seslendirir (Ultron modunda kalın sesle). Engelleyen çağrı: asyncio.to_thread ile kullan."""
+    sp = _duz(text)
+    from jarvis.modules import ultron
+
+    if not ultron.aktif():
+        return sp
+    from jarvis.voice import efekt
+
+    path = CACHE_DIR / f"ultron-{hashlib.sha256(efekt.SURUM.encode() + sp.audio).hexdigest()[:32]}.mp3"
+    if (hit := _cache_get(path)) is not None:
+        return Speech(hit, sp.engine, cached=True)
+    try:
+        ses = efekt.ultron(sp.audio)
+    except Exception as e:  # noqa: BLE001 - efekt olmazsa düz ses, sessizlikten iyidir
+        log.warning("Ultron sesi yapılamadı: %s", e)
+        return sp
+    _cache_put(path, ses)
+    return Speech(ses, sp.engine)
+
+
+def _duz(text: str) -> Speech:
     global _failed_at, _last_error
     from jarvis.voice.speech_text import for_speech
 
