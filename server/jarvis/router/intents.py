@@ -87,6 +87,9 @@ def _help(_: str) -> RouterReply:
         "- \"ekran görüntüsü al\", \"masaüstünü göster\"\n"
         "- \"10 dakika sonra beni uyar\", \"5 dakika sonra çayı hatırlat\", \"saat 15 30da ders hatırlat\", "
         "\"zamanlayıcı iptal et\"\n"
+        "- \"aklında tut: arabayı B2'ye park ettim\", \"aklında ne var\", \"araba notunu sil\"\n"
+        "- \"panoda ne var\", \"panoyu özetle / çevir / düzelt / açıkla\"\n"
+        "- \"bilgisayar ne durumda\", \"en çok ram ne yiyor\"; \"misafir var\" / \"misafir gitti\"\n"
         "- \"hava nasıl\", \"yarın yağmur yağacak mı\"\n"
         "- Bilgisayarda çok adımlı işler: \"bilgisayarda …\" (ekranı görerek yapar; Esc'e iki kez basınca durur)\n"
         "- Spotify (PC'de): \"omagad listemi çal\", \"<sanatçı ya da şarkı> çal\", \"müziği durdur\", \"sonraki şarkı\", "
@@ -432,6 +435,12 @@ def _onay(t: str) -> RouterReply | None:
 
         r = apps.close_app(p["data"]["name"])
         return _say("uygulama", f"Kapattım: {r[1]} {r[0]} penceresi." if r else "Kapatılacak pencere kalmamış.")
+    if p["kind"] == "not_sil":
+        if verb not in (None, "yap"):
+            return _say("akil", "Notu silmeyi sormuştum; farklı bir şey söyledin, silmedim.")
+        from jarvis.modules import kisisel
+
+        return _say("akil", "Sildim." if kisisel.sil(p["data"]["metin"]) else "O not zaten yok.")
     if p["kind"] == "agent_task":
         if verb not in (None, "yap", "başlat", "aç"):
             return _say("ajan", "Ekrandaki görevi sormuştum; farklı bir şey söyledin, başlamadım.")
@@ -456,7 +465,7 @@ def _iptal(_: str) -> RouterReply | None:
     if pc.cancel_shutdown():
         said.append("Kapatmayı iptal ettim.")
     if p and not said:
-        said, intent = ["Tamam, vazgeçtim."], "ajan" if p["kind"] == "agent_task" else "pc_guc"
+        said, intent = ["Tamam, vazgeçtim."], {"agent_task": "ajan", "not_sil": "akil"}.get(p["kind"], "pc_guc")
     if said:
         return _say(intent, " ".join(said))
     from jarvis.modules import publish  # bekleyen paylaşım varsa çıplak "iptal" de onu durdurur
@@ -1328,7 +1337,87 @@ def _yeni_pencere(t: str) -> RouterReply | None:
     return _say("uygulama", f"Yeni pencere açtım: {name}.") if name else None
 
 
+# ── Akılda tutma, pano, PC bakımı, misafir modu (24 Ara) ──
+_AKIL_EKLE = re.compile(r"^(şunu |bunu )?(aklında tut|unutma|not al|not et|hafızana al)( ki)? (?P<x>.{3,})$|^(?P<y>.{3,}?) (bunu |diye )?(aklında tut|not al|not et)$")
+
+
+def _akil_ekle(t: str) -> RouterReply | None:
+    from jarvis.modules import kisisel
+
+    m = _AKIL_EKLE.match(t)
+    x = m.group("x") or m.group("y")
+    ham = _original["text"].strip()  # büyük harf ve noktalama korunsun
+    ham = re.sub(r"^(şunu |bunu )?(aklında tut|unutma|not al|not et|hafızana al)( ki)?\s*[:,]?\s*", "", ham, flags=re.I)
+    ham = re.sub(r"[\s,]*(bunu |diye )?(aklında tut|not al|not et)[.!]*$", "", ham, flags=re.I)
+    return _say("akil", kisisel.ekle(ham if normalize(ham) == x else x))
+
+
+def _akil_liste(_: str) -> RouterReply:
+    from jarvis.modules import kisisel
+
+    v = kisisel.notlar()
+    if not v:
+        return _say("akil", "Aklımda bir not yok.")
+    son = [n["m"] for n in v[-3:]][::-1]
+    return _say("akil", f"{len(v)} not var. " + ". ".join(son) + ".", "\n".join(f"- {n['m']}" for n in v))
+
+
+_AKIL_SIL = re.compile(r"^(?P<x>.{3,}?) (notunu|notumu) (sil|unut)$")
+
+
+def _akil_sil(t: str) -> RouterReply:
+    from jarvis.modules import kisisel
+
+    from jarvis.router import pending
+
+    n = kisisel.tek_bul(_AKIL_SIL.match(t).group("x"))
+    if not n:
+        return _say("akil", "Tek bir nota uymadı, silmedim. \"aklında ne var\" deyip bakabilirsin.")
+    pending.ask("not_sil", metin=n["m"])
+    return _say("akil", f"Şu notu sileyim mi: {n['m']}? Evet dersen silerim.")
+
+
+def _pano(_: str) -> RouterReply:
+    from jarvis.modules import kisisel
+
+    p = kisisel.pano()
+    if not p:
+        return _say("pano", "Panoda yazı yok.")
+    if kisisel.gizli_mi(p):
+        return _say("pano", "Panoda şifre ya da kart gibi bir şey olabilir, okumuyorum.")
+    return _say("pano", p[:400] + (" ve devamı var." if len(p) > 400 else ""), p[:3000])
+
+
+def _pc_durum(_: str) -> RouterReply:
+    from jarvis.modules import kisisel
+
+    return _say("pc_durum", kisisel.pc_durumu())
+
+
+def _pc_bellek(_: str) -> RouterReply:
+    from jarvis.modules import kisisel
+
+    v = kisisel.en_cok_bellek()
+    return _say("pc_durum", "En çok bellek kullananlar: " + ", ".join(a for a, _m in v[:3]) + ".",
+                "\n".join(f"- {a}: {m} MB" for a, m in v))
+
+
+def _misafir(t: str) -> RouterReply:
+    from jarvis.modules import kisisel
+
+    ac = not re.search(r"gitti|kapat|yok", t)
+    kisisel.misafir(ac)
+    return _say("misafir", "Tamam, kişisel şeyleri sesli okumam, ekrana yazarım." if ac else "Tamam, yine sesli okurum.")
+
+
 INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
+    ("misafir", re.compile(r"^(misafir(im|ler|lerim)? (var|geldi|gitti|yok)|misafir modu(nu)?( aç| kapat)?)$"), _misafir),
+    ("akil_liste", re.compile(r"^(aklında ne(ler)? var|neleri aklında tuttun|aklındaki notlar|aldığın notlar(ı oku)?)$"), _akil_liste),
+    ("akil_sil", _AKIL_SIL, _akil_sil),
+    ("akil_ekle", _AKIL_EKLE, _akil_ekle),
+    ("pano", re.compile(r"^(panoda ne var|panoyu oku|kopyaladığımı oku)$"), _pano),
+    ("pc_durum", re.compile(r"^(bilgisayar(ın)?|pc)( nin)? (durumu( ne| nasıl)?|ne durumda|nasıl)$|^diskte ne kadar yer (var|kaldı)$"), _pc_durum),
+    ("pc_bellek", re.compile(r"^(en çok (belleği|ram|rami|ramı) (ne|kim|hangi program) (yiyor|kullanıyor)|(belleği|rami|ramı) (ne|kim) (yiyor|kullanıyor))$"), _pc_bellek),
     ("yeni_konu", re.compile(r"^(yeni (konu|sohbet)|konuyu değiştir(elim)?|baştan başla(yalım)?)$"), _reset),
     ("saat", re.compile(r"^(saat kaç|saat ne|saati söyle|saat kaçtayız|saate bak)( oldu)?$"), _time),
     ("tarih", re.compile(r"^(bugün )?(ayın kaçı|ayın kaçındayız|günlerden ne|tarih ne|bugünün tarihi|hangi gündeyiz|hangi gün|ne günü|tarih)$"), _date),
@@ -1562,6 +1651,16 @@ def _known_target(x: str) -> bool:
 
 
 def route(text: str, phone: bool = False, from_model: bool = False) -> RouterReply | None:
+    r = _route(text, phone, from_model)
+    if r is not None and not phone:
+        from jarvis.modules import kisisel
+
+        if r.intent in kisisel.OZEL and kisisel.misafir():
+            r.speak = "Ekrana yazdım."
+    return r
+
+
+def _route(text: str, phone: bool = False, from_model: bool = False) -> RouterReply | None:
     """from_model: cümleyi Claude yazdı (`run` alanı) → güç ve ekran görevi önce sorulur."""
     # Boşluklar önce sadeleşir: 800 art arda boşluk _THEN'i ~20 sn kilitliyordu (tüm sunucu dururdu)
     text = re.sub(r"\s+", " ", text).strip()

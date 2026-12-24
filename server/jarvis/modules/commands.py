@@ -245,6 +245,12 @@ def _persist() -> None:
     kv_set(_TIMER_KEY, json.dumps(rows, ensure_ascii=False) if rows else None)
 
 
+def _misafir_acik() -> bool:
+    from jarvis.modules import kisisel
+
+    return kisisel.misafir()
+
+
 def _fire(item: dict) -> None:
     with _timer_lock:
         if item not in _timers:
@@ -262,10 +268,12 @@ def _fire(item: dict) -> None:
         from jarvis.modules import pc_voice
 
         if pc_voice.session_unlocked():
-            pc_voice.speak_on_pc(text)
+            from jarvis.modules import kisisel
+
+            pc_voice.speak_on_pc("Bir hatırlatman var, telefonuna yazdım." if kisisel.misafir() else text)
     except Exception:  # noqa: BLE001
         log.exception("Hatırlatma PC'de okunamadı")
-    if not away and not item.get("from_phone"):
+    if not away and not item.get("from_phone") and not _misafir_acik():
         return  # PC başında: sesli söylemek yeter, telefona bildirim gereksiz
     from jarvis.notify import outbox
 

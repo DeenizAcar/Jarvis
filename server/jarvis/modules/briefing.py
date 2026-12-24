@@ -164,6 +164,10 @@ def build(kind: str = "morning", now: datetime | None = None) -> tuple[str, str]
 def save(kind: str, now: datetime | None = None) -> Message:
     """Özeti mesaj geçmişine yazar (telefon sesini /api/tts/{id}'den alır)."""
     speak, display = build(kind, now)
+    from jarvis.modules import kisisel
+
+    if kisisel.misafir():
+        speak = "Özetin hazır, ekrana yazdım."
     with session() as s:
         msg = Message(device_id=None, role="jarvis", text=display, speak=speak, source="router",
                       intent=f"ozet_{kind}")

@@ -339,12 +339,20 @@ async def _answer(text: str, device: Device) -> ChatOut:
         return ChatOut(id=msg.id, ok=True, speak=r.speak, display=r.display, source="router",
                        intent=r.intent, created_at=msg.created_at)
 
+    from jarvis.modules import kisisel
+
+    istem, dogrudan = await asyncio.to_thread(kisisel.claude_istemi, text)
+    if dogrudan:
+        msg = _save(Message(device_id=device.id, role="jarvis", text=dogrudan, speak=dogrudan, source="router", intent="pano"))
+        return ChatOut(id=msg.id, ok=True, speak=dogrudan, display=dogrudan, source="router", intent="pano",
+                       created_at=msg.created_at)
+
     # Talimat değiştiyse, 30 dk konuşulmadıysa ya da 20 tur olduysa eski oturum sürdürülmez
     async with _brain_lock:
         sid = _brain_session()
         t1 = time.perf_counter()
         try:
-            reply = await bridge().ask(text, sid)
+            reply = await bridge().ask(istem, sid)
         except Exception as e:  # noqa: BLE001 - claude.exe yok/bozuk: 500 yerine anlaşılır cevap
             logging.getLogger("jarvis.chat").exception("Claude köprüsü hatası")
             reply = BrainReply(ok=False, speak="Claude'a şu an ulaşamıyorum. Basit komutlar çalışıyor.",
@@ -386,6 +394,8 @@ async def _answer(text: str, device: Device) -> ChatOut:
         return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", intent="ajan",
                        created_at=msg.created_at)
     source = "claude" if reply.ok else "error"
+    if reply.ok and istem != text and not phone and kisisel.misafir():
+        reply.speak = "Ekrana yazdım."
     msg = _save(Message(device_id=device.id, role="jarvis", text=reply.display, speak=reply.speak,
                         source=source))
     return ChatOut(id=msg.id, ok=reply.ok, speak=reply.speak, display=reply.display, source=source,

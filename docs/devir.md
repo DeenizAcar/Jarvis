@@ -25,6 +25,8 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **24 Ara gece (dal `ultron`, push yok, main'e birleştirilmedi):** `modules/kisisel.py` eklendi: akılda tutma, pano, PC durumu, misafir modu. Ayrıntı
+  `docs/ultron-karsilastirma.md`, test `tests/test_kisisel.py`. Sıradaki: Deniz deneyip beğenirse main'e birleştirilir, servis yeniden başlatılır.
 - **23 Ara akşam (Deniz: talimat denetimi, "yapılacak her şeyi yap"):** CLAUDE.md'den 13 Kasım planı ve eski durum anlatısı çıktı, koda uymayan
   satırlar düzeltildi (hatırlatmalar kalıcı, Learn uyarısı 8, 127.0.0.1, telefon dolgu sesi, PowerShell de korumalı alanda). AGENTS.md artık
   CLAUDE.md'ye yönlendiren kısa dosya. Kod değişmedi. Deniz'in kararı: bu projede de sormadan push
