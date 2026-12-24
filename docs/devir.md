@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **24 Ara öğleden sonra, KONUŞULUYOR (kod yok):** (1) Wispr Flow bağlama: API yalnız onaylı kuruluşlara açık, ücretsiz plan kapsamıyor. Öneri: Tab basılıyken
+  Jarvis'in yazı kutusu + Deniz'in PC'sindeki Wispr'ın bas-konuş tuşu (Caps Lock); adla seslenme yerel Whisper'da kalır. Denenmedi, Deniz'in cevabı bekleniyor.
+  (2) Öğrenen Jarvis: ses düzeltmeleri, alışkanlık, profil, davranış, kendini geliştirme; kapsamı Deniz'le konuşuluyor.
 - **24 Ara öğlen, Ultron turu bitti:** Ultron modu, yeni arayüz, hep görünen küre, Tab, sürekli dinleme, 9 özellik (CLAUDE.md "Ultron modu ve ikinci tur", liste
   `docs/ultron-karsilastirma.md`, denemeler `docs/test-listesi.md` §14). `main`'e alındı, APK 0.7.0 (21).
   **Denenmedi:** gerçek sesle konuşma, gerçek Tab basışı, kamera karesi, gerçek temizlik, kendini geliştirmenin canlı Claude turu, gerçek telefon. Sıradaki: Deniz'in geri bildirimi.
