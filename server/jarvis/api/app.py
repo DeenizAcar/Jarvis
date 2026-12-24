@@ -419,6 +419,10 @@ async def _answer(text: str, device: Device) -> ChatOut:
         msg = _save(Message(device_id=device.id, role="jarvis", text=said, speak=said, source="claude", intent="ajan"))
         return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", intent="ajan",
                        created_at=msg.created_at)
+    if reply.ok:
+        from jarvis.router.intents import ekler
+
+        threading.Thread(target=lambda: [e.sonra(text, reply.speak) for e in ekler()], daemon=True, name="sonra").start()
     source = "claude" if reply.ok else "error"
     if reply.ok and istem != text and not phone and kisisel.misafir():
         reply.speak = "Ekrana yazdım."

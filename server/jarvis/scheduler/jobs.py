@@ -99,6 +99,9 @@ def start_scheduler() -> BackgroundScheduler:
     s.add_job(lambda: school._safe(commands.tick_timers), "interval", minutes=1, id="timers")
     s.add_job(lambda: school._safe(_prune_logs), "interval", hours=24, id="prune",
               next_run_time=datetime.now() + timedelta(minutes=5))
+    from jarvis.router.intents import ekler
+    for e in ekler():
+        e.isler(s)
     s.start()
     return s
 

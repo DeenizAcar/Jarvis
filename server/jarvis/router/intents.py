@@ -447,6 +447,9 @@ def _onay(t: str) -> RouterReply | None:
         if verb not in (None, "yap", "başlat", "aç"):
             return _say("ajan", "Ekrandaki görevi sormuştum; farklı bir şey söyledin, başlamadım.")
         return _say("ajan", agent.start(p["data"]["task"], from_phone=p["data"].get("phone", False)))
+    for e in ekler():
+        if p["kind"] in e.EVET:
+            return e.EVET[p["kind"]](p["data"])
     return None
 
 
@@ -1722,6 +1725,15 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("git", _GIT, _git),
     ("uygulama_kapat", _APP_KAPAT, _app_kapat),
 ]
+
+
+def ekler() -> list:
+    from jarvis.router import ek_gelisim, ek_hafiza, ek_pc
+
+    return [ek_hafiza, ek_pc, ek_gelisim]
+
+
+INTENTS[:0] = [i for _e in ekler() for i in _e.INTENTS]  # ek kalıplar dar tutulur, önce onlara bakılır
 
 
 # ── Söyleyiş varyantları (16 Ara, test raporu: 30 söyleyiş yerelde yapılabilecekken Claude'a gidiyordu) ──
