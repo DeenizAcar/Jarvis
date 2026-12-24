@@ -379,7 +379,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   (`res/xml/network_security_config.xml`).
 
 ## OpenUltron'dan gelenler (24 Ara; liste `docs/ultron-karsilastirma.md`)
-- **Güvenilmeyen içerik (ekran, web, mail, fotoğraf) Claude'a yalnız `kopru().tek(...)` ile gider:** ayrı oturum, cevap Jarvis'e komut veremez. Mail asla gönderilmez.
+- **Güvenilmeyen içerik (ekran, web, mail, fotoğraf) Claude'a yalnız `kopru().tek(...)` ile gider:** ayrı oturum, cevap Jarvis'e komut veremez. Mail Jarvis modunda hep taslaktır, yalnız Ultron'da gönderilir.
 - **Küre** (`modules/kure.py`) ayrı süreç; çizici stdin okuma iş parçacığından ÖNCE kurulur (numpy yüklenmesi boru okunurken kilitleniyor). Odak almaz, ekran görüntüsüne girmez.
 - **Telefon komutları** (`phone/Komut.kt`, saf Kotlin): fener/alarm/zamanlayıcı/pil/arama/kamera hep telefonda; ses/müzik/uygulama yalnız "telefonda…" denince ya da PC
   yokken. Uymayan null → PC. Sesli komut önce `/api/stt`, sonra telefon ya da `/api/chat`. Yeni kalıp → `KomutTest.kt`.
@@ -387,6 +387,19 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   riskli düğme şeritte Evet ister. Android bazı ayar sayfalarını (Wi-Fi) erişilebilirlikten saklar, bu hata değil.
 - **Android testi:** `gradlew :app:testDebugUnitTest`. Emülatör: `-gpu auto -no-snapshot` (swiftshader takılıyor; HUD küresi emülatörde çizilmiyor, eski sürümde de).
   Türkçe cümle: `Surucu.kt` (androidTest); `uiautomator dump` Pilot servisini susturur, `am instrument` servis iznini düşürür (başladıktan sonra yeniden aç).
+
+## Ultron modu ve ikinci tur (24 Ara, APK 0.7.0)
+- **Mod** `modules/ultron.py`: cümle "Ultron, …" ile başlarsa Ultron, "Jarvis, …" ile başlarsa Jarvis; "ultron moduna geç" / "jarvis'e dön"; 30 dk susunca Jarvis.
+  Deniz'in kararı: Ultron'da **yalnız ödeme** sorulur (`risk.odeme_riski`, `PilotKurallari.odemeRiski`); banka/şifre/kart/e-Devlet sınırları iki modda aynı.
+  Mod yalnız Deniz'in ağzından değişir (`from_model` değiştiremez). Yeni onaylı iş eklerken `ultron.aktif()`e bak.
+- **Kulak** `voice/kulak.py`: HUD'suz sürekli dinleme (winmm, yerel Whisper), adsız konuşma atılır. HUD dinliyorsa susar (`/api/mod?dinle=1`). Varsayılan mikrofon ölü
+  sessizse (kapalı JBL) `Secici` öbürüne geçer. PC'de her seslendirme `kulak.ses.soyle` ile (kesilebilir). **Tab** basılı tut `modules/tus.py`: kısa Tab aynen gider, tam ekranda karışmaz.
+- **Küre** hep açık (`kure.ayar` surum 2), kart `modules/kart.py` (GDI+). Komut: "küreyi üst ortaya al / sağ alta al", "sürekli dinlemeyi kapat", "küreyi mor yap".
+- **HUD** PC'de geniş pencerede pano gösterir (`panoKur`, `GET /api/pano`, misafirde kişisel kart yok); telefonda yalnız küre + yazı. Telefon WebView'inde `domStorageEnabled` açık kalmalı.
+- **Ek kalıplar** `router/ek_hafiza.py`, `ek_pc.py`, `ek_gelisim.py` (INTENTS, EVET, isler, sonra); intents.py'den ÖNCE denenir, dar tut.
+- `modules/hafiza.py` (kendiliğinden not, toplu ve yalnız Deniz'in cümleleri), `dosya.py` (bul/aç/özetle), `kamera.py`, `bakim.py`, `sure.py` (yalnız program adı), `oneri.py` (kotasız sabah önerileri).
+- **Kendini geliştirme** `modules/gelistir.py`: "kendine şu özelliği ekle …" → `C:\GitHub\_jarvis-gelisim\…`, dal `oz/…`; Bash'siz `claude -p`, korumalı dosya listesi, tüm testler; Deniz "yeni özelliği al"
+  deyince main'e birleşir (push yok), servis kendini yeniden açar (`JARVIS_GOZETMEN`). Canlı Claude ile henüz denenmedi. Güvenlik dosyası eklersen `KORUMALI`ya yaz.
 
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,

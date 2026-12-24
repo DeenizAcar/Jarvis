@@ -25,25 +25,13 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
-**24 Ara öğlen, Ultron turu sürüyor (dal `ultron`, worktree `C:\GitHub\_portfolyo-worktrees\Jarvis`):**
-- Bitti, commit'li: Ultron modu (cümleye "Ultron" diye başlarsa geçer, "Jarvis" diye başlarsa döner; yalnız ödeme sorulur; kalın ses), parçacık küresi,
-  7 renk, söz kesme, hep görünen küre + konuşma kartı, Tab basılı tut → konuş, HUD'suz sürekli dinleme (`voice/kulak.py`).
-- Deniz'in ek istekleri: arayüz film gibi ve modern olsun; işler context/limit için bölünsün → `docs/is-bolumu.md`
-  (dallar `ultron-hafiza`, `ultron-pc`, `ultron-telefon`, worktree'ler `C:\GitHub\_portfolyo-worktrees\Jarvis-*`).
-- Sırada: HUD görünümü, sabah önerileri + kendini geliştirme (`router/ek_gelisim.py`), dalları birleştirme, tüm testler, belgeler, main, APK 0.7.0 (21), servis.
-- Denenmedi: gerçek mikrofon, gerçek Tab tuşu, küre penceresi yeni kartla.
-
+- **24 Ara öğlen, Ultron turu bitti:** Ultron modu, yeni arayüz, hep görünen küre, Tab, sürekli dinleme, 9 özellik (CLAUDE.md "Ultron modu ve ikinci tur", liste
+  `docs/ultron-karsilastirma.md`, denemeler `docs/test-listesi.md` §14). `main`'e alındı, APK 0.7.0 (21).
+  **Denenmedi:** gerçek sesle konuşma, gerçek Tab basışı, kamera karesi, gerçek temizlik, kendini geliştirmenin canlı Claude turu, gerçek telefon. Sıradaki: Deniz'in geri bildirimi.
 
 - **24 Ara (Deniz: "OpenUltron'daki çoğu özelliği istiyorum"):** yedi özellik eklendi ve `main`'e alındı (liste `docs/ultron-karsilastirma.md`): ekran, web/haber, mail,
   masaüstü küresi; telefonda (APK 0.6.0) anında komutlar, kamera, Pilot. Pilot emülatörde denendi (koyu mod, mesaj + Evet, DUR, şifre sayfasında durma).
   Gerçek telefonda, mikrofonla ve gerçek Gmail'le denenmedi. **Deniz'de:** Gmail uygulama şifresi, Pilot iznini açma (`docs/kurulum.md`), test listesi §13.
-- **Sıradaki, ÖNCE KONUŞULACAK (Deniz, 24 Ara):** iki mod: Jarvis (konuşma, günlük takip) ve Ultron (erişimi artar, sesi kalınlaşır, yapabildikleri çoğalır, rengi farklı).
-  Deniz "önce konuşalım sonra yap" dedi: onaylamadan kod yazma.
-  **Deniz'in cevapları (24 Ara):** "mümkünse Ultron'da her şey serbest olsun"; bilgisayar ve Pilot işleri Jarvis'te şimdiki gibi kalır, Ultron'da daha serbest;
-  karakter de değişir (kısa, soğuk). Ayrıca OpenUltron'dan yeni özellik istedi. **Bekleyen:** onaysız çalışmanın kapsamı (silme, gönderme, para) için açık onay ve
-  özellik seçimi. Adaylar: sözünü kesme, webcam, dosya bulma, PC bakımı, uygulama süresi, kendiliğinden hafıza, yazıyı/belgeyi özetleme, yeni küre + renkler, kendini geliştirme.
-  Kalın ses fikri: `ultron_voice.py` (Edge sesi -12 Hz + metalik efekt, ücretsiz; numpy ile yazılabilir, scipy kurulu değil).
-
 - **24 Ara (sabah Deniz'in onayıyla `main`'e birleşti ve push edildi, servis yeniden başlatıldı):** `modules/kisisel.py` eklendi: akılda tutma, pano, PC durumu, misafir modu. Ayrıntı
   `docs/ultron-karsilastirma.md`, test `tests/test_kisisel.py`. Mikrofonla sesli denenmedi. Geri almak: `git revert 62fd071` + servis durdur/baslat.
 - **23 Ara akşam (Deniz: talimat denetimi, "yapılacak her şeyi yap"):** CLAUDE.md'den 13 Kasım planı ve eski durum anlatısı çıktı, koda uymayan

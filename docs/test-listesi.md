@@ -157,6 +157,16 @@ Liste: [denetim-2026-12/04-yapilacaklar-ve-kararlar.md](denetim-2026-12/04-yapil
 - [ ] Telefon: Pilot'u aç, "telefonda ayarlardan koyu modu aç". İş sürerken DUR'a bas → durmalı.
 - [ ] Telefon, PC kapalıyken: basılı tutup "feneri aç" de (telefonun kendi ses tanıması; emülatörde mikrofonla denenmedi).
 
+## 14. Ultron modu ve yeni arayüz (24 Ara, PC + telefon 0.7.0)
+
+- [ ] PC, HUD kapalı: "Jarvis, saat kaç" → kürenin yanında kart, sesli cevap. "Ultron, saat kaç" → kırmızı, kalın ses.
+- [ ] PC: Tab'a basılı tut, adsız konuş, bırak. Kısa Tab yazı alanlarında normal çalışmalı; oyunda (tam ekran) küre gizlenmeli.
+- [ ] PC: JBL kapalıyken ve açıkken sesli dene (kulaklık kapalıysa bilgisayarın mikrofonuna geçer).
+- [ ] PC: Jarvis konuşurken "dur" de.
+- [ ] PC: "elimdeki ne", "geçen haftaki pdf'i bul", "ilkini özetle", "bugün en çok neye baktım", "ne önerirsin".
+- [ ] PC: "kendine şu özelliği ekle: zar at deyince zar atsın" → bitince bildirim, "yeni özelliği al".
+- [ ] Telefon: güncelle, Ayarlar'dan mod ve renk değiştir; Pilot Ultron'da ödeme dışında sormamalı.
+
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
 1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control
    Center ve Discord kalsın.** Tam listeyi Deniz eve gelince verecek (o zamana kadar eski liste geçerli).
