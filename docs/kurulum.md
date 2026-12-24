@@ -296,6 +296,18 @@ votes = false
 `youtube.upload()` yazıldı ama **denenmedi** ve şimdilik **sadece private** kabul eder. Otomatik paylaşım (V5)
 gelince brief §2.3 ve CLAUDE.md güncellenip public açılacak.
 
+## Gmail (24 Ara 2026, bir kere, Deniz yapar)
+1. Google hesabında iki adımlı doğrulama açık olmalı. https://myaccount.google.com/apppasswords → ad: Jarvis → 16 harfli şifre çıkar.
+2. **Windows Terminal**'de `cd C:\GitHub\Jarvis\server`, sonra adresini kopyala ve `uv run python -m jarvis.setup_credentials gmail_address --pano`
+3. 16 harfli şifreyi kopyala ve `uv run python -m jarvis.setup_credentials gmail_app_password --pano`
+
+Dene: "maillerime bak". İptal: aynı Google sayfasından Jarvis şifresini sil. Jarvis yalnız okur ve taslak kaydeder, göndermez.
+
+## Telefonda Pilot (24 Ara 2026, bir kere, Deniz yapar)
+1. Jarvis → Ayarlar → Pilot → Erişilebilirlik ayarını aç → Yüklü uygulamalar → Jarvis Pilot → Aç.
+2. "Kısıtlı ayar" derse: telefon Ayarlar → Uygulamalar → Jarvis → sağ üst ⋮ → Kısıtlı ayarlara izin ver, sonra yeniden dene.
+3. Bir banka uygulaması uyarırsa Jarvis → Ayarlar → "Pilot'u kapat".
+
 ## Kurulumda doğrulananlar (13 Kasım 2026)
 
 | Konu | Durum | Etkisi |

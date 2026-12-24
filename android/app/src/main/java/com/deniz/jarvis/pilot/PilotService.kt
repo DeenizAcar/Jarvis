@@ -105,7 +105,7 @@ class PilotService : AccessibilityService() {
         repeat(TUR) { tur ->
             goster("Bakıyorum", listOf("DUR"))
             var ekran = oku()
-            if (ekran.items.isEmpty() && ekran.pkg != packageName) // oku() üç kez baktı
+            if (ekran.items.isEmpty() && ekran.pkg != packageName) // oku() 5 sn boyunca baktı
                 return if (did.isEmpty() && ekran.pkg.isEmpty()) "Android ekranı bana göstermiyor. Erişilebilirlik ayarında Jarvis Pilot'u kapatıp yeniden aç."
                 else "Bu ekranı göremiyorum, Android gizli tutuyor. Bu kısmı sen yap."
             val cevap = sor(beyin, istek, did.takeLast(12), ekran.text, tur == 0)
@@ -156,7 +156,7 @@ class PilotService : AccessibilityService() {
     // ── Okuma ──
     /** Geçiş animasyonunda ekran boş görünebilir: önce yeniden bak. */
     private fun oku(): Ekran {
-        repeat(3) { birKezOku().let { if (it.items.isNotEmpty()) return it }; SystemClock.sleep(700) }
+        repeat(7) { birKezOku().let { if (it.items.isNotEmpty()) return it }; SystemClock.sleep(700) }
         return birKezOku()
     }
 

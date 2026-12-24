@@ -54,6 +54,7 @@ class KomutTest {
         e("kamerayı aç", Komut.KameraAc); e("elimdeki ne", Komut.Bak("elimdeki ne"))
         e("telefonda WhatsApp'tan Ali'ye geliyorum yaz", Komut.Pilot("WhatsApp'tan Ali'ye geliyorum yaz"))
         e("Telefonumda ayarlardan koyu modu aç.", Komut.Pilot("ayarlardan koyu modu aç")); e("telefonda konuştuğum kişi kimdi", null)
+        e("telefonda WhatsApp'tan Ali'ye yaz: geliyorum", Komut.Pilot("WhatsApp'tan Ali'ye yaz: geliyorum"))
         e("bugün hava nasıl", null); e("bugün hava nasıl", null, false); e("ödevlerim ne durumda", null, false); e("saat kaç", null)
     }
 }

@@ -25,6 +25,12 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **24 Ara (Deniz: "OpenUltron'daki çoğu özelliği istiyorum"):** yedi özellik eklendi ve `main`'e alındı (liste `docs/ultron-karsilastirma.md`): ekran, web/haber, mail,
+  masaüstü küresi; telefonda (APK 0.6.0) anında komutlar, kamera, Pilot. Pilot emülatörde denendi (koyu mod, mesaj + Evet, DUR, şifre sayfasında durma).
+  Gerçek telefonda, mikrofonla ve gerçek Gmail'le denenmedi. **Deniz'de:** Gmail uygulama şifresi, Pilot iznini açma (`docs/kurulum.md`), test listesi §13.
+- **Sıradaki, ÖNCE KONUŞULACAK (Deniz, 24 Ara):** iki mod: Jarvis (konuşma, günlük takip) ve Ultron (erişimi artar, sesi kalınlaşır, yapabildikleri çoğalır, rengi farklı).
+  Deniz "önce konuşalım sonra yap" dedi: onaylamadan kod yazma.
+
 - **24 Ara (sabah Deniz'in onayıyla `main`'e birleşti ve push edildi, servis yeniden başlatıldı):** `modules/kisisel.py` eklendi: akılda tutma, pano, PC durumu, misafir modu. Ayrıntı
   `docs/ultron-karsilastirma.md`, test `tests/test_kisisel.py`. Mikrofonla sesli denenmedi. Geri almak: `git revert 62fd071` + servis durdur/baslat.
 - **23 Ara akşam (Deniz: talimat denetimi, "yapılacak her şeyi yap"):** CLAUDE.md'den 13 Kasım planı ve eski durum anlatısı çıktı, koda uymayan

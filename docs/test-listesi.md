@@ -148,6 +148,15 @@ Liste: [denetim-2026-12/04-yapilacaklar-ve-kararlar.md](denetim-2026-12/04-yapil
 - [ ] Aynı görevi sıradan bir sayfada ver → normal çalışmalı.
 - [ ] Telefonda 0.5.6: WhatsApp mesajı gelince Jarvis konuşmamalı; Ayarlar'da "Önemli mesajlar" bölümü olmamalı.
 
+## 13. OpenUltron özellikleri (24 Ara, PC + telefon 0.6.0)
+
+- [ ] PC: "ekranımda ne var", "teknoloji haberleri", "… araştır", "küreyi göster", "insansı görünüme geç".
+- [ ] PC: Gmail şifresini gir (docs/kurulum.md), "maillerime bak".
+- [ ] Telefon: "feneri aç", "yarın 8'e alarm kur", "10 dakika zamanlayıcı kur" (Samsung yerine alarm kurabilir), "annemi ara" (yalnız numarayı hazırlar).
+- [ ] Telefon: kamera düğmesi → menü/tabela çek → çevirsin.
+- [ ] Telefon: Pilot'u aç, "telefonda ayarlardan koyu modu aç". İş sürerken DUR'a bas → durmalı.
+- [ ] Telefon, PC kapalıyken: basılı tutup "feneri aç" de (telefonun kendi ses tanıması; emülatörde mikrofonla denenmedi).
+
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
 1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control
    Center ve Discord kalsın.** Tam listeyi Deniz eve gelince verecek (o zamana kadar eski liste geçerli).

@@ -126,7 +126,7 @@ object Komutlar {
 
     private val PILOT_FIIL = Regex(
         "(?:^| )(?:aç|yaz|gönder|at|yolla|ara|bul|göster|oku|kapat|ayarla|bak|gir|tıkla|bas|değiştir|ekle|kur|çal|oynat|paylaş|sil|beğen|" +
-            "listele|et|söyle|yap|başlat|durdur|geç|kaydet|indir|çevir|kaldır|seç|kıs|artır|al)$",
+            "listele|et|söyle|yap|başlat|durdur|geç|kaydet|indir|çevir|kaldır|seç|kıs|artır|al)(?:$|[:,])",
     )
     private const val CALGI = "kapı|kapıyı|zil|zili|telefonu|telefonumu|korna|ıslık|gitar|piyano|alarm|alarmı|saat|saati|bunu|onu|şunu|beni|bir|bi"
     private val ARANMAZ = Regex("google|youtube|internet|^web|(?:^| )(?:da|de|ta|te|dan|den|tan|ten|bunu|şunu|onu|dosya|dosyayı|bir şey|beni|bizi|seni)$")
@@ -193,7 +193,7 @@ object Komutlar {
         }
         // "telefonda WhatsApp'tan Ali'ye geliyorum yaz": adı geçen telefon başta, sonu emir. Ekranı Pilot kullanır.
         val p = Regex("^\\s*(?:jarvis[ ,]+)?(?:telefon(?:um)?(?:da|dan)|pilot)[ ,:]+(.+?)[.!?\\s]*$", RegexOption.IGNORE_CASE).find(metin.replace("İ", "i"))
-        if (p != null && p.groupValues[1].contains(' ') && PILOT_FIIL.containsMatchIn(ham)) return Komut.Pilot(p.groupValues[1])
+        if (p != null && p.groupValues[1].contains(' ') && (PILOT_FIIL.containsMatchIn(ham) || PILOT_FIIL.containsMatchIn(kucuk(metin)))) return Komut.Pilot(p.groupValues[1])
         return null
     }
 

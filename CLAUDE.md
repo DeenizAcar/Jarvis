@@ -378,6 +378,16 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   verir ve bildirimler gelmez. Cleartext HTTP sadece Tailscale IP'si ve `ts.net` için açık
   (`res/xml/network_security_config.xml`).
 
+## OpenUltron'dan gelenler (24 Ara; liste `docs/ultron-karsilastirma.md`)
+- **Güvenilmeyen içerik (ekran, web, mail, fotoğraf) Claude'a yalnız `kopru().tek(...)` ile gider:** ayrı oturum, cevap Jarvis'e komut veremez. Mail asla gönderilmez.
+- **Küre** (`modules/kure.py`) ayrı süreç; çizici stdin okuma iş parçacığından ÖNCE kurulur (numpy yüklenmesi boru okunurken kilitleniyor). Odak almaz, ekran görüntüsüne girmez.
+- **Telefon komutları** (`phone/Komut.kt`, saf Kotlin): fener/alarm/zamanlayıcı/pil/arama/kamera hep telefonda; ses/müzik/uygulama yalnız "telefonda…" denince ya da PC
+  yokken. Uymayan null → PC. Sesli komut önce `/api/stt`, sonra telefon ya da `/api/chat`. Yeni kalıp → `KomutTest.kt`.
+- **Pilot** (`pilot/`): kurallar `PilotKurallari.kt` + `PilotKurallariTest.kt`, talimat `modules/telefon.py`. Şifre/kart alanı, banka, e-Devlet ekranından hiçbir şey gitmez;
+  riskli düğme şeritte Evet ister. Android bazı ayar sayfalarını (Wi-Fi) erişilebilirlikten saklar, bu hata değil.
+- **Android testi:** `gradlew :app:testDebugUnitTest`. Emülatör: `-gpu auto -no-snapshot` (swiftshader takılıyor; HUD küresi emülatörde çizilmiyor, eski sürümde de).
+  Türkçe cümle: `Surucu.kt` (androidTest); `uiautomator dump` Pilot servisini susturur, `am instrument` servis iznini düşürür (başladıktan sonra yeniden aç).
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).
