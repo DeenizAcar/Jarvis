@@ -385,7 +385,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   yokken. Uymayan null → PC. Sesli komut önce `/api/stt`, sonra telefon ya da `/api/chat`. Yeni kalıp → `KomutTest.kt`.
 - **Pilot** (`pilot/`): kurallar `PilotKurallari.kt` + `PilotKurallariTest.kt`, talimat `modules/telefon.py`. Şifre/kart alanı, banka, e-Devlet ekranından hiçbir şey gitmez;
   riskli düğme şeritte Evet ister. Android bazı ayar sayfalarını (Wi-Fi) erişilebilirlikten saklar, bu hata değil.
-- **Android testi:** `gradlew :app:testDebugUnitTest`. Emülatör: `-gpu auto -no-snapshot` (swiftshader takılıyor; HUD küresi emülatörde çizilmiyor, eski sürümde de).
+- **Android testi:** `gradlew :app:testDebugUnitTest`. Emülatör: `-gpu auto -no-snapshot` (swiftshader takılıyor).
   Türkçe cümle: `Surucu.kt` (androidTest); `uiautomator dump` Pilot servisini susturur, `am instrument` servis iznini düşürür (başladıktan sonra yeniden aç).
 
 ## Ultron modu ve ikinci tur (24 Ara, APK 0.7.0)
