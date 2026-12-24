@@ -1,5 +1,37 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
+## EVDE İLK DENEME (24 Ara): buradan başla, sırayla
+Takılırsan o adımı atla, "3. adım olmadı, şunu dedi" diye yaz. Aşağıdaki numaralı bölümler ayrıntı içindir.
+
+**A. Telefonu hazırla (5 dk)**
+- [ ] 1. Jarvis → Ayarlar → "Güncellemeleri denetle" → kur. En altta **Sürüm 0.8.1** yazmalı.
+- [ ] 2. Ayarlar → Pilot → Erişilebilirlik ayarını aç → Yüklü uygulamalar → Jarvis Pilot → Aç. "Kısıtlı ayar" derse:
+      telefon Ayarlar → Uygulamalar → Jarvis → ⋮ → Kısıtlı ayarlara izin ver, sonra yeniden.
+
+**B. Telefon (10 dk)**
+- [ ] 3. "feneri aç", "feneri kapat" → hemen olmalı.
+- [ ] 4. "Jarvis, WhatsApp'tan <kendine yakın biri>ne selam yaz" → rehber iznine izin ver → üstteki şeritte Evet → gitmeli.
+- [ ] 5. "Ultron, WhatsApp'tan <aynı kişi>ye naber yaz" → sormadan gitmeli.
+- [ ] 6. "Jarvis, telefonda ayarlardan koyu modu aç" → kendisi dokunur; ortasında DUR'a bas → durmalı.
+- [ ] 7. "Java dersini kaydet" → bir dakika konuş, ekranı kapat → "dersi bitir" → birkaç dakika sonra not bildirimi.
+
+**C. PC, sesle (10 dk)**
+- [ ] 8. "Jarvis, saat kaç" → kürenin yanında kart, sesli cevap.
+- [ ] 9. "Ultron, saat kaç" → küre kırmızı, ses kalın. "Jarvis, hava nasıl" → geri döner.
+- [ ] 10. Tab'a basılı tut, "not defterini aç" de, bırak → Wispr kutusu açılır, Not Defteri açılır. Wispr izin sorarsa sen yanıtla.
+- [ ] 11. Jarvis uzun bir şey okurken "dur" de → susmalı.
+- [ ] 12. "önüme Chrome aç yanıma Discord aç", "film modu" (açık işini önce kaydet: bazı programları kapatır).
+
+**D. PC, yeni beceriler (15 dk)**
+- [ ] 13. "ekranımda ne var" → anlatmalı.
+- [ ] 14. "kamerayı aç" → elinde bir şey tut, "elimdeki ne" → "kamerayı kapat".
+- [ ] 15. "<derste geçen bir konu> hangi slaytta", "o sayfayı aç", "beni <konu>dan sına".
+- [ ] 16. "indirilenleri düzenle" → listeye bak, evet → "indirilenleri geri al".
+- [ ] 17. "Deniz sayfasını aç" → hakkında yazdıkları doğru mu, yanlışı sil.
+- [ ] 18. "kendine şu özelliği ekle: zar at deyince zar atsın" → bitince bildirim → "yeni özelliği al" → "zar at".
+
+**E. İstersen sonra:** Ayarlar → İnternetsiz yapay zekâ → İndir (2,5 GB), uçak modunda soru sor; Gmail şifresi (docs/kurulum.md) → "maillerime bak".
+
 **Gece Claude'un kendi yaptığı testler (geçti):** kapat → evet → iptal (Windows sayacı gerçekten başlayıp durdu);
 Spotify liste çalma, sonraki, duraklat, "ne çalıyor", "Tarkan çal" (ses kapalıyken); Discord/Steam/Chrome
 monitöre yerleştirme; Güzin film'in nazik kapatma adımı (Steam penceresi + GitHub Desktop kapandı);

@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **24 Ara 16:00, geçmişte takılan cümleler düzeltildi** (yalnız PC, APK 0.8.1 aynı): "film modu" ve yanlış duyulan "Güzin film", "yanıma Discord aç", "çöpü at diye hatırlat".
+  "5 dakika sonra ışığı kapat" artık Claude'a gidip hemen çalışmıyor, "kuramıyorum" diyor (`_gecikmeli`). **Deniz'e soruldu:** gecikmeli komut eklensin mi.
+  Deniz hiçbir yeni özelliği deneyemedi; sıralı liste `docs/test-listesi.md` en başta ("EVDE İLK DENEME"). Sıradaki: onun sonuçları.
+
 - **24 Ara, telefonda WhatsApp mesajı** (Deniz: "Ultron WhatsApp'tan … selam yaz dedim, yapamadı"): cümlede "telefonda" geçmeyince iş PC ajanına gidiyor, WhatsApp Web açılıp
   kalıyordu. Artık telefon kendisi yazıp gönderiyor (CLAUDE.md "Telefonda mesaj", denemeler `docs/test-listesi.md` §17), APK 0.8.1 (24). Emülatörde sahte WhatsApp ile denendi.
   **Denenmedi:** gerçek WhatsApp, gerçek ses. **Deniz'de:** 0.8.1'i kurmak, Pilot iznini açmak. Sıradaki: Deniz'in geri bildirimi.

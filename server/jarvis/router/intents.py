@@ -813,17 +813,21 @@ _MOD = re.compile(r"^(?P<m>[a-zçğıöşü ]+?) modu(nu|na)?( aç| başlat| ge�
 _ASCII = str.maketrans("çğıöşü", "cgiosu")
 
 
+def _mod_adi(m: re.Match) -> str | None:
+    from jarvis.modules import pc
+
+    ad = (m.group("m") or m.group("m2")).strip().replace(" ", "_")
+    # "güzin_film" → "guzin_film"; "film modu" → aynı adlı mod yoksa Güzin film (30 Kas: "bir aracım yok" demişti)
+    return next((a for a in (ad, ad.translate(_ASCII), "guzin_" + ad.translate(_ASCII)) if a in pc.modes()), None)
+
+
 def _mod(t: str) -> RouterReply | None:
     from jarvis.modules import pc
 
-    m = _MOD.match(t)
-    name = (m.group("m") or m.group("m2")).strip().replace(" ", "_")
-    modes = pc.modes()
-    if name not in modes:
-        name = name.translate(_ASCII)  # "güzin_film" → "guzin_film"
-    mode = modes.get(name)
-    if not mode:
+    name = _mod_adi(_MOD.match(t))
+    if name is None:
         return None
+    mode = pc.modes()[name]
     pc.run_mode_async(name)
     return _say("mod", mode.get("say") or f"{name.replace('_', ' ').capitalize()} modu açılıyor.")
 
@@ -1190,12 +1194,13 @@ def _zaman(t: str) -> RouterReply | None:
     sec = int(n * {"saniye": 1, "dakika": 60, "dk": 60, "saat": 3600}[unit])
     if not 5 <= sec <= 24 * 3600:
         return None
-    what = (g.get("what") or g.get("what5") or "").strip()
+    ham = (g.get("what") or g.get("what5") or "").strip()
+    what = ham.removesuffix(" diye")  # "çöpü at diye hatırlat"
     unit_s = "dakika" if unit == "dk" else unit
     amount = ("yarım" if n == 0.5 else "çeyrek" if n == 0.25 else str(int(n)))
     text = f"Hatırlatma: {what}." if what else f"{amount} {unit_s} doldu."
     at = commands.add_timer(sec, text, from_phone=_original["phone"])
-    tail = f" {what} için" if what else ""
+    tail = "" if not ham else f" {ham}" if ham != what else f" {what} için"
     return _say("zamanlayici", f"Tamam, {amount} {unit_s} sonra{tail} haber vereceğim.",
                 f"⏱ {at:%H:%M:%S}: {text}")
 
@@ -1220,11 +1225,12 @@ def _saat_hatirlat(t: str) -> RouterReply | None:
         if day == "bugün":
             return _say("zamanlayici", f"Saat {h:02d}:{mi:02d} bugün geçti.")
         at += timedelta(days=1)
-    what = (m.group("what") or "").strip()
+    ham = (m.group("what") or "").strip()
+    what = ham.removesuffix(" diye")
     commands.add_timer(int((at - now).total_seconds()), f"Hatırlatma: {what}." if what else f"Saat {h:02d}:{mi:02d} oldu.",
                        from_phone=_original["phone"])
     when = "yarın " if at.date() > now.date() else ""
-    return _say("zamanlayici", f"Tamam, {when}saat {h:02d}:{mi:02d} civarı{' ' + what + ' için' if what else ''} haber vereceğim.")
+    return _say("zamanlayici", f"Tamam, {when}saat {h:02d}:{mi:02d} civarı{'' if not ham else ' ' + ham if ham != what else ' ' + what + ' için'} haber vereceğim.")
 
 
 def _zaman_durum(_: str) -> RouterReply:
@@ -1266,9 +1272,12 @@ def _hava(t: str) -> RouterReply:
 
 # Hedef: "yan monitöre", "ön ekranıma" ya da çıplak "önüme"/"karşıma" (= ana monitör; 16 Ara: "önüme Chrome
 # diğer monitöre Cloud aç" ayrışmıyordu). Tek yakalama grubu: bölünce [metin, hedef, metin, hedef, ...].
-_BARE_MON = ("önüme", "karşıma")
+_BARE_MON = ("önüme", "karşıma", "yanıma")
 _MON = (r"(?:(?:ana|yan|ön|birinci|ikinci|1|2|sol|sağ|sağdaki|soldaki|önümdeki|öndeki|öbür|diğer|öteki) "
         r"(?:monitör|ekran)(?:ım|üm|ın|ün)?(?:e|a|de|da|ye|ya)|" + "|".join(_BARE_MON) + ")")
+# "10 saniye sonra", "saat 11 de": komutu ileri bir zamana bırakma
+_GECIKME = re.compile(r"\b(\d+|bir|yarım|çeyrek) (saniye|dakika|dk|saat) sonra(ya)?\b"
+                      r"|\b(saat|sabah|akşam|gece|öğlen) \d{1,2}( \d{2})? ?(de|da|te|ta)\b")
 _VERB = r"(aç|taşı|al|at|koy|yerleştir|gönder|geçir|getir)"
 _YERLESIM = re.compile(rf"\b{_MON}\b.* {_VERB}$")
 _MON_SPLIT = re.compile(rf"\b({_MON})\b")
@@ -1280,7 +1289,7 @@ def _pairs(clause: str) -> list[tuple[str, str]] | None:
     """Bir cümlecik ("spotifyı yan monitöre", "ön monitörüme de chrome", "1 monitöre chromeu yan monitöre
     spotifyı") → [(monitör sözcüğü, uygulama)]."""
     parts = _MON_SPLIT.split(clause)   # [önce, hedef, sonra, hedef, ...]
-    mons = ["ana" if p in _BARE_MON else p.split()[0] for p in parts[1::2]]
+    mons = ["yan" if p == "yanıma" else "ana" if p in _BARE_MON else p.split()[0] for p in parts[1::2]]
     texts = parts[0::2]
     clean = [_BAGLAC.sub("", x.strip()).strip() for x in texts]
     clean = [_BAGLAC.sub("", x).strip() for x in clean]
@@ -1310,8 +1319,10 @@ def _yerlesim(t: str) -> RouterReply | None:
         if not p:
             return None
         pairs += p
-    if not pairs or any(not a or len(a.split()) > 4 for _m, a in pairs):
-        return None
+    if not pairs or any(not a or len(a.split()) > 4 or _GECIKME.search(a) for _m, a in pairs):
+        return None  # "10 saniye sonra discord" bir uygulama adı değil
+    if "yanıma" in targets and not all(_known_target(a) for m, a in pairs if m == "yan"):
+        return None  # "yanıma şemsiye al" pencere işi değil
     done, missing = [], []
     for mword, app in pairs:
         key = commands.monitor_key(mword)
@@ -1752,6 +1763,7 @@ _NUMWORD = re.compile(r"\b(?:(?P<t>on|yirmi|otuz|kırk|elli|altmış|yetmiş|sek
                       r"(?P<suf>a|e|ya|ye|da|de|ta|te)?\b")
 _POLITE = [
     # Whisper/klavye yazımları
+    (r"\bf[iı]l[iı]m\b", "film"), (r"^g[üu]z[iıü]+n f[iı]l?m\b", "güzin film"), (r"^g[üu]z[iıü]+n (oyun|dizi)\b", r"güzin \1"),
     (r"\byut[uü][pb]e?(?=(u|yu|a|ya|da|dan)?\b)", "youtube"), (r"\bchat gpt\b|\bchatgbt\b", "chatgpt"),
     (r"\bvolumeu?\b", "sesi"), (r"\barttır\b", "artır"), (r"\bkapatt\b|\bkapa$", "kapat"), (r"^(sat|saat) ?kaç\b", "saat kaç"),
     (r"^(ışığı|ışıkları|sesi|müziği)(aç|kapat|kıs)$", r"\1 \2"), (r"^sessizden çık$", "sessizden çıkar"),
@@ -1872,10 +1884,7 @@ def _planned(part: str) -> bool:
             elif name == "muzik_cal":
                 ok = _cal_query(m.group("q")) is not None and len(v.split()) <= 6
             elif name == "mod":
-                from jarvis.modules import pc
-
-                mode = (m.group("m") or m.group("m2")).strip().replace(" ", "_")
-                ok = mode in pc.modes() or mode.translate(_ASCII) in pc.modes()
+                ok = _mod_adi(m) is not None
             elif name in ("git", "uygulama_kapat"):
                 ok = _known_target(m.group("x") if name == "git" else m.group("app"))
             else:
@@ -1883,6 +1892,22 @@ def _planned(part: str) -> bool:
             if ok:
                 return True
     return False
+
+
+_ZAMANLI_FIIL = re.compile(r" (aç|kapat|kıs|yap|çal|durdur|duraklat|uyut|kilitle|söndür|yak|artır|azalt|yükselt|düşür|başlat|taşı|geç|oynat)$")
+
+
+def _gecikmeli(t: str) -> RouterReply | None:
+    """"5 dakika sonra ışığı kapat": ileriye komut kurulamıyor. Claude'a gidince komut hemen çalışabilirdi; dürüst cevap verilir."""
+    kalan = re.sub(r"\s+", " ", _GECIKME.sub(" ", t, count=1)).strip()
+    m = _GECIKME.search(t)
+    if not m or not _ZAMANLI_FIIL.search(kalan):
+        return None
+    x = re.match(r"(.+) aç$", kalan)
+    if not (_planned(kalan) or _YERLESIM.search(kalan) or (x and _known_target(x.group(1)))):
+        return None
+    return _say("gecikmeli", "Bir komutu ileri bir saate kuramıyorum, o yüzden şimdi de yapmadım. "
+                f"İstersen “{m.group(0)} beni uyar” de, o zaman haber vereyim.")
 
 
 def _known_target(x: str) -> bool:
@@ -1958,6 +1983,8 @@ def _route_one(text: str, phone: bool = False, from_model: bool = False) -> Rout
             reply = _match(v)
             if reply is not None:
                 break
+    if reply is None:
+        reply = next((r for v in (t, *_variants(t)) if (r := _gecikmeli(v))), None)
     if reply is None and len(t.split()) >= 2:
         # Ajan görev üzerindeyken kalıba uymayan cümle bir düzeltmedir: göreve eklenir (Skydive raporu B2)
         from jarvis.agent import core as agent

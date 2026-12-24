@@ -124,6 +124,8 @@ CASES = [
     ("Jarvis önüme Chrome diğer monitöre Cloud aç", "yerlesim", ("place", "chrome", "ana")),
     ("Jarvis önüme Chrome diğer monitöre Cloud aç", "yerlesim", ("place", "cloud", "diğer")),
     ("önüme Spotify aç", "yerlesim", ("place", "spotify", "ana")),
+    ("Önüme Discord Aç Yanıma Spotify Aç", "yerlesim", ("place", "spotify", "yan")),
+    ("10 dakika sonra çöpü at diye hatırlat", "zamanlayici", ("timer", 600, "Hatırlatma: çöpü at.")),
     ("Chrome'u karşıma, Spotify'ı yan monitöre al", "yerlesim", ("place", "spotifyı", "yan")),
     ("Chrome'u önüme al", "yerlesim", ("place", "chromeu", "ana")),
     ("Chrome'u aç", "uygulama", None),     # açık: öne getirir, yeni pencere açmaz

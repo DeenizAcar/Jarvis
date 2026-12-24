@@ -698,3 +698,18 @@ youtube|youtube aç ve sesi aç|volume_up
 -|bilgisayarı sil
 -|dosyayı sil
 -|bütün dosyaları sil
+# 24 Ara: gerçek kullanımda takılan cümleler
+mod|film modu
+mod|GÜZİİN FİLİM
+mod|Güzin Fim
+mod|Güzün film
+gecikmeli|10 saniye sonra yan monitöre Discord aç
+gecikmeli|5 dakika sonra ışığı kapat
+gecikmeli|yarım saat sonra bilgisayarı kapat
+gecikmeli|saat 11'de ışığı kapat
+yerlesim|yanıma Discord aç
+-|yanıma şemsiye al
+-|yanıma gel
+-|yarın saat 8de takvimimde ne var
+-|2 saat sonra yağmur yağacak mı
+-|film önerir misin
