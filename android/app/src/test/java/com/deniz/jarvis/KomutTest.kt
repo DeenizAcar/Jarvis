@@ -49,6 +49,21 @@ class KomutTest {
         assertEquals(true, "mehmet" in Komutlar.adaylar("mehmedi"))
     }
 
+    @Test fun hitapVeMod() {
+        e("Ultron, feneri aç", Komut.Fener(true)); e("Hey Ultron feneri kapat", Komut.Fener(false)); e("Tamam Jarvis, feneri aç.", Komut.Fener(true))
+        e("Ultron, telefonda WhatsApp'tan Ali'ye geliyorum yaz", Komut.Pilot("WhatsApp'tan Ali'ye geliyorum yaz")); e("feneri aç Ultron", Komut.Fener(true))
+        for (c in listOf("Ultron moduna geç", "ultron modunu aç", "Jarvis'e dön", "Ultron'u aç", "Jarvis, ultron moduna geç", "Ultron", "ultrondan çık")) e(c, null, false)
+        for (c in listOf("Ultron, feneri aç", "hey ultron", "Altron ışığı aç", "selam Ultron ne var")) assertEquals(c, true, Komutlar.hitap(c))
+        for (c in listOf("Jarvis, saat kaç", "Hey Carvis feneri aç", "JARVİS")) assertEquals(c, false, Komutlar.hitap(c))
+        for (c in listOf("feneri aç", "bana ultronu anlat", "tamam", "")) assertEquals(c, null, Komutlar.hitap(c))
+    }
+
+    @Test fun modBilgisi() {
+        val u = com.deniz.jarvis.data.StatusDto(mod = "ultron", renk = "kırmızı", renkler = listOf("255,84,66", "205,40,40", "255,170,70")).tema()
+        assertEquals("Ultron", u.ad); assertEquals(true, u.gecerli(29 * 60_000L).ultron); assertEquals(false, u.gecerli(31 * 60_000L).ultron)
+        assertEquals("111,208,255", com.deniz.jarvis.data.StatusDto(renkler = listOf("x")).tema().renkler[0])
+    }
+
     @Test fun kameraPilot() {
         e("menüyü çevir", Komut.Bak("menüyü çevir")); e("kamerayla bak bu çiçek ne", Komut.Bak("bu çiçek ne")); e("şuna bak", Komut.Bak(Komutlar.BAK))
         e("kamerayı aç", Komut.KameraAc); e("elimdeki ne", Komut.Bak("elimdeki ne"))

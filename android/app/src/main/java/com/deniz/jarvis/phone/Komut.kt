@@ -52,13 +52,28 @@ object Komutlar {
         "yazar mısın" to "yaz", "gönderir misin" to "gönder", "bulur musun" to "bul", "gösterir misin" to "göster", "yapar mısın" to "yap",
     )
 
+    // PC'deki NAME ve hitap() ile aynı (server/jarvis/router/intents.py, modules/ultron.py)
+    private const val JARVIS = "(?:(?:[jcçgy]|ch|dj)[aeı]r[vw][iı][sz]|jar vis|jav[iı]s|ciarvis|jarvas|jarves)"
+    private const val ULTRON = "[uüoa]ltr[oa]n"
+    private val SELAM = Regex("^(?:hey|hay|hi|tamam|peki|ya|hadi|selam|günaydın|iyi geceler) (?=(?:$JARVIS|$ULTRON)(?: |$))")
+    private val AD_BAS = Regex("^(?:$JARVIS|$ULTRON) ")
+    private val AD_SON = Regex(" (?:$JARVIS|$ULTRON)$")
+    /** "ultron moduna geç", "ultronu aç", "jarvise dön": yalnız PC değiştirir, telefonda uygulama adı sanılmasın. */
+    private val MOD = Regex("^(?:$JARVIS |$ULTRON )?(?:$ULTRON|$JARVIS)(?:[ıiueoa]|dan)?(?: mod\\w*)?(?: (?:geç|aç|başlat|ol|dön|geri dön|açıl|uyan|çık|kapat|kapan))?$")
+
+    /** Cümle hangi adla BAŞLIYOR: "Ultron, …" true, "Jarvis, …" false, ad yoksa null. Mod buna göre değişir. */
+    fun hitap(metin: String): Boolean? {
+        val t = SELAM.replace(kucuk(metin).replace(Regex("[’'`´]"), "").replace(Regex("[^\\p{L}\\d]+"), " ").trim(), "")
+        return when { Regex("^$ULTRON(?: |$)").containsMatchIn(t) -> true; Regex("^$JARVIS(?: |$)").containsMatchIn(t) -> false; else -> null }
+    }
+
     fun kucuk(s: String) = s.replace('I', 'ı').replace("İ", "i").lowercase()
 
     /** Küçük harf, noktalama ve hitap yok, kibar biçim emir, kesme işareti ekiyle bitişik ("7'ye" → "7ye"). */
     fun sade(s: String): String {
         var t = kucuk(s).replace(Regex("[’'`´]"), "").replace(Regex("(?<=\\d)[.](?=\\d\\d\\b)"), ":")
             .replace(Regex("[?!.,;“”\"]"), " ").replace(Regex("\\s+"), " ").trim()
-        t = t.removePrefix("hey ").removePrefix("jarvis ").removeSuffix(" jarvis").replace(Regex("(^| )lütfen(?= |$)"), "").trim()
+        t = AD_SON.replace(AD_BAS.replace(SELAM.replace(t, "").removePrefix("hey "), ""), "").replace(Regex("(^| )lütfen(?= |$)"), "").trim()
         for ((k, v) in KIBAR) if (t.endsWith(k)) t = t.removeSuffix(k) + v
         return t.replace(Regex("\\s+"), " ").trim()
     }
@@ -134,6 +149,7 @@ object Komutlar {
     fun coz(metin: String, pcVar: Boolean): Komut? {
         val ham = sade(metin)
         if (ham.isEmpty() || ham.length > 300 || PC.containsMatchIn(ham)) return null
+        if (MOD.matches(kucuk(metin).replace(Regex("[’'`´]"), "").replace(Regex("[^\\p{L}\\d]+"), " ").trim())) return null
         val tel = TELEFON.containsMatchIn(ham)
         val yerel = tel || !pcVar
         val s = TELEFON.replace(ham, "").replace(Regex("\\s+"), " ").trim()
@@ -192,7 +208,7 @@ object Komutlar {
             if (ad.count { it == ' ' } <= 2 && !Regex("(?:dan|den|tan|ten|da|de|ta|te) ").containsMatchIn(ad)) return Komut.Uygulama(ad, tel)
         }
         // "telefonda WhatsApp'tan Ali'ye geliyorum yaz": adı geçen telefon başta, sonu emir. Ekranı Pilot kullanır.
-        val p = Regex("^\\s*(?:jarvis[ ,]+)?(?:telefon(?:um)?(?:da|dan)|pilot)[ ,:]+(.+?)[.!?\\s]*$", RegexOption.IGNORE_CASE).find(metin.replace("İ", "i"))
+        val p = Regex("^\\s*(?:(?:hey|tamam|peki|hadi|selam)[ ,]+)?(?:(?:$JARVIS|$ULTRON)[ ,]+)?(?:telefon(?:um)?(?:da|dan)|pilot)[ ,:]+(.+?)[.!?\\s]*$", RegexOption.IGNORE_CASE).find(metin.replace("İ", "i"))
         if (p != null && p.groupValues[1].contains(' ') && (PILOT_FIIL.containsMatchIn(ham) || PILOT_FIIL.containsMatchIn(kucuk(metin)))) return Komut.Pilot(p.groupValues[1])
         return null
     }

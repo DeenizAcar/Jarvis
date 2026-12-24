@@ -94,7 +94,35 @@ data class StatusDto(
     val wol: WolDto? = null,
     /** PC'de bu telefonun bildirim (FCM) kaydı duruyor mu. false = yeniden kaydol (22 Ara: kayıt düşmüştü). */
     val push: Boolean? = null,
-)
+    /** "jarvis" | "ultron" (APK 0.7.0). Eski servis göndermezse Jarvis, mavi. */
+    val mod: String = "jarvis",
+    val renk: String = "mavi",
+    /** "r,g,b": ana, bant, vurgu. */
+    val renkler: List<String> = MAVI,
+    val gorunum: String = "parcacik",
+    @SerialName("is") val calisiyor: Boolean = false,
+) {
+    fun tema() = Tema(mod == "ultron", renk, renkler.takeIf { l -> l.size == 3 && l.all(RGB::matches) } ?: MAVI, gorunum, calisiyor)
+}
+
+private val MAVI = listOf("111,208,255", "86,160,235", "255,214,74")
+private val RGB = Regex("""\d{1,3},\d{1,3},\d{1,3}""")
+
+/** Mod ve renk: arayüzün tamamı ve HUD bunu kullanır. */
+data class Tema(
+    val ultron: Boolean = false,
+    val renk: String = "mavi",
+    val renkler: List<String> = MAVI,
+    val gorunum: String = "parcacik",
+    val calisiyor: Boolean = false,
+) {
+    val ad get() = if (ultron) "Ultron" else "Jarvis"
+
+    /** 30 dk tazelenmeyen Ultron bilgisi Jarvis sayılır (PC de 30 dk kullanılmayınca Jarvis'e döner). */
+    fun gecerli(yasMs: Long): Tema = if (ultron && yasMs > SURE_MS) Tema(gorunum = gorunum) else this
+
+    companion object { const val SURE_MS = 30 * 60_000L }
+}
 
 @Serializable
 data class PanelDto(
@@ -213,7 +241,7 @@ class JarvisApi(private val settings: Settings) {
     suspend fun chat(text: String): ChatResponse =
         call("/api/chat", json.encodeToString(ChatRequest.serializer(), ChatRequest(text)), ChatResponse.serializer())
 
-    suspend fun status(): StatusDto = call("/api/status", null, StatusDto.serializer())
+    suspend fun status(): StatusDto = decode(StatusDto.serializer(), raw("/api/status", null, true, quick).first)
 
     suspend fun messages(limit: Int = 100): List<MessageDto> =
         call("/api/messages?limit=$limit", null, ListSerializer(MessageDto.serializer()))
@@ -345,7 +373,7 @@ class JarvisApi(private val settings: Settings) {
         raw(path, body?.toRequestBody(jsonType), auth).first
 
     /** Cevap gövdesi + X-Jarvis-TTS başlığı. */
-    private suspend fun raw(path: String, body: okhttp3.RequestBody?, auth: Boolean): Pair<ByteArray, String?> = withContext(Dispatchers.IO) {
+    private suspend fun raw(path: String, body: okhttp3.RequestBody?, auth: Boolean, http: OkHttpClient = client): Pair<ByteArray, String?> = withContext(Dispatchers.IO) {
         val request = builder(path)
         if (body != null) request.post(body)
         if (auth) {
@@ -354,7 +382,7 @@ class JarvisApi(private val settings: Settings) {
         }
         // Gövde okunurken de kopabilir (Wi-Fi ↔ mobil geçişi): IOException uygulamayı çökertmesin.
         try {
-            client.newCall(request.build()).execute().use {
+            http.newCall(request.build()).execute().use {
                 val bytes = it.body?.bytes() ?: ByteArray(0)
                 if (!it.isSuccessful) {
                     throw ApiException(detail(bytes.decodeToString()) ?: "Hata: HTTP ${it.code}", it.code)

@@ -5,12 +5,14 @@ import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import com.deniz.jarvis.BuildConfig
 import com.deniz.jarvis.Notifications
 import com.deniz.jarvis.data.ApkInfo
 import com.deniz.jarvis.data.Envelope
 import com.deniz.jarvis.data.PanelDto
 import com.deniz.jarvis.data.StatusDto
+import com.deniz.jarvis.data.Tema
 import com.deniz.jarvis.data.WakeOnLan
 import com.deniz.jarvis.data.checkServerUrl
 import com.deniz.jarvis.update.Updater
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
 data class ChatItem(
@@ -118,8 +121,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 vpnUp = vpnActive()
                 if (online == true) {
                     misses = 0
-                    if (was != true) onBackOnline()
-                } else misses++
+                    if (was != true) onBackOnline() else if (paired) modTazele()
+                } else {
+                    misses++
+                    tema = tema.gecerli(android.os.SystemClock.elapsedRealtime() - temaAni)
+                }
                 // Kapalı PC'yi sürekli yoklama: 5, 10, 20, en çok 30 sn. Ekrana dönünce hemen bakılır.
                 val wait = if (online == true) 15_000L else (5_000L shl (misses - 1).coerceIn(0, 3)).coerceAtMost(30_000L)
                 withTimeoutOrNull(wait) {
@@ -142,10 +148,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun onBackOnline() {
         wakeStatus = null
         if (!paired) return
-        val status = runCatching { api.status() }.getOrNull()
+        val status = modTazele()
         learnWol(status)
         if (status?.push == false) syncPush(force = true, renew = true)
         loadHistory()
+    }
+
+    // ── Mod ve renk (Jarvis / Ultron): PC söyler, HUD ve bütün arayüz uyar ──
+    var tema by mutableStateOf(Tema())
+        private set
+    private var temaAni = 0L
+    private var temaSira = 0
+    /** Ayarlar'daki mod/renk seçiminin sonucu. */
+    var modDurum by mutableStateOf<String?>(null)
+        private set
+    var modBekliyor by mutableStateOf(false)
+        private set
+
+    private suspend fun modTazele(): StatusDto? {
+        val sira = ++temaSira
+        val s = runCatching { api.status() }.getOrNull() ?: return null
+        if (sira != temaSira) return s // daha yeni bir istek yolda: eski cevap modu geri çevirmesin
+        temaAni = android.os.SystemClock.elapsedRealtime()
+        val yeni = s.tema()
+        if (yeni.ultron != tema.ultron) fillers.clear() // dolgu cümleleri modun sesiyle
+        tema = yeni
+        yerelSes.kalin = yeni.ultron
+        return s
+    }
+
+    /** Telefonda çalışan komut "Ultron, …" / "Jarvis, …" diye başladıysa PC'deki mod da değişsin. */
+    private suspend fun hitabaUy(metin: String) {
+        val ultron = Komutlar.hitap(metin) ?: return
+        if (!paired || online != true || ultron == tema.ultron) return
+        runCatching { api.chat(modCumlesi(ultron)) }
+        modTazele()
+    }
+
+    private fun modCumlesi(ultron: Boolean) = if (ultron) "ultron moduna geç" else "jarvis'e dön"
+
+    fun modSec(ultron: Boolean) { if (ultron != tema.ultron) modYolla(modCumlesi(ultron)) }
+
+    fun renkSec(renk: String) = modYolla("küreyi $renk yap")
+
+    private fun modYolla(cumle: String) {
+        if (modBekliyor) return
+        modBekliyor = true
+        viewModelScope.launch {
+            modDurum = try { api.chat(cumle).display } catch (e: ApiException) { e.message }
+            modTazele()
+            modBekliyor = false
+        }
     }
 
     fun loadHistory() {
@@ -181,6 +234,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (!paired) throw ApiException("Bunu PC'deki Jarvis yapabilir; önce Ayarlar'dan eşleştir.")
                 val r = api.chat(t)
                 items += ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id, music = r.intent in MUSIC_INTENTS)
+                launch { modTazele() }
             } catch (e: ApiException) {
                 showError(e)
                 if (e.status == 0 && draft.isBlank()) draft = t // PC'ye ulaşmadı: yeniden yazmak zorunda kalma
@@ -266,6 +320,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     replace(placeholder.key) { it.copy(local = false) }
                 }
                 val r = api.chat(duyulan.text)
+                launch { modTazele() }
                 filler.cancel()
                 withTimeoutOrNull(2_500) { while (fillerPlaying) delay(40) } // dolgu cümlesi bitsin, üst üste binmesin
                 lastReply = r.speak
@@ -392,8 +447,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** true: burada bitti. false: cümle PC'ye gitsin. */
     private suspend fun yerelYap(k: Komut, metin: String, sesli: Boolean): Boolean {
         when (k) {
-            is Komut.Bak -> { cek(if (k.soru == metin) metin else k.soru, sesli); return true }
-            is Komut.Pilot -> { pilot(k.istek, sesli); return true }
+            is Komut.Bak -> { viewModelScope.launch { hitabaUy(metin) }; cek(if (k.soru == metin) metin else k.soru, sesli); return true }
+            // Önce mod: "Ultron, telefonda …" sormadan yapacak
+            is Komut.Pilot -> { hitabaUy(metin); pilot(k.istek, sesli, jarvisDedi = Komutlar.hitap(metin) == false); return true }
             is Komut.KisiAra -> if (!telefon.rehberIzni() && !settings.rehberSoruldu) {
                 settings.rehberSoruldu = true
                 rehberCevap = CompletableDeferred()
@@ -402,7 +458,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             else -> {}
         }
-        yerelCevap(telefon.yap(k) ?: return false, sesli)
+        val cevap = telefon.yap(k) ?: return false // PC'ye giden cümlede modu PC değiştirir
+        viewModelScope.launch { hitabaUy(metin) }
+        yerelCevap(cevap, sesli)
         return true
     }
 
@@ -502,7 +560,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pilotKapat() { PilotService.acik?.disableSelf(); pilotAcik = false }
 
-    private fun pilot(istek: String, sesli: Boolean) {
+    private fun pilot(istek: String, sesli: Boolean, jarvisDedi: Boolean) {
         val p = PilotService.acik
         if (p == null) {
             yerelCevap("Bunun için Pilot'u açman gerek: Ayarlar sayfasında Pilot bölümü nasıl açılacağını anlatıyor.", sesli)
@@ -511,8 +569,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (online != true) return yerelCevap("Pilot'un beyni bilgisayarda, ona ulaşamıyorum.", sesli)
         yerelCevap("Tamam, telefonu kullanıyorum. Durdurmak için üstteki DUR'a ya da iki kez ses kısmaya bas.", sesli = false)
+        val ad = tema.ad
+        val renk = rgb(tema.renkler[0]).toArgb()
+        // Her riskli dokunuşta PC'ye taze sorulur (en çok 5 sn); ulaşılamazsa ya da "Jarvis, …" dendiyse Jarvis kuralları
+        val ultronMu = { !jarvisDedi && runBlocking { runCatching { api.status() }.getOrNull()?.tema()?.ultron == true } }
         viewModelScope.launch {
-            val said = withContext(Dispatchers.IO) { p.uc(istek, api::pilot).also { runCatching { api.pilotStop() } } }
+            val said = withContext(Dispatchers.IO) { p.uc(istek, ad, renk, ultronMu, api::pilot).also { runCatching { api.pilotStop() } } }
             yerelCevap(said, sesli)
         }
     }
@@ -539,6 +601,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         settings.token = null
         settings.sentFcmToken = null
         paired = false
+        tema = Tema()
         items.clear()
         pairStatus = null
         pushStatus = "Bildirimler için önce eşleştir."

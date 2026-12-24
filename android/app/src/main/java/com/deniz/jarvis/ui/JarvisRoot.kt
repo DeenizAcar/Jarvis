@@ -10,7 +10,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +19,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +31,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,12 +43,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.deniz.jarvis.phone.Foto
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 // Sayfalar soldan sağa: Sohbet · Jarvis (HUD, ortada, açılış) · Panel · Ayarlar. Yana kaydırarak geçilir.
@@ -97,49 +112,81 @@ fun JarvisRoot(vm: MainViewModel) {
             dismissButton = { TextButton(onClick = { askExit = false }) { Text("Vazgeç") } },
         )
     }
+    val renkler = MaterialTheme.colorScheme
+    val klavye = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(renkler.background)
+            .drawBehind {
+                // Kürenin sayfasından uzaklaştıkça arkadan süzülen ışık; kürenin kendi sayfası düz zemin (HUD ile aynı)
+                val uzak = abs(pager.currentPage + pager.currentPageOffsetFraction - PAGE_HUD).coerceIn(0f, 1f)
+                fun isik(renk: Color, guc: Float, x: Float, y: Float, r: Float) = Offset(size.width * x, size.height * y).let { m ->
+                    drawRect(Brush.radialGradient(listOf(renk.copy(alpha = guc * uzak), Color.Transparent), m, size.width * r))
+                }
+                isik(renkler.primary, 0.26f, 0.95f, 0.02f, 1.05f)
+                isik(renkler.primary, 0.15f, 0f, 0.62f, 0.9f)
+                isik(renkler.secondary, 0.07f, 0.9f, 1f, 0.8f)
+            }
             .systemBarsPadding()
             .imePadding()
     ) {
         UpdateBanner(vm)
         WakeBanner(vm)
-        Box(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f).clipToBounds()) { // WebView şeritlerin üstüne taşmasın
             HorizontalPager(
                 state = pager,
                 beyondViewportPageCount = 1,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
-                when (page) {
+                // Sayfalar geçerken hafifçe küçülüp solar; HUD'un WebView'i olduğu gibi kalır
+                val gecis = if (page == PAGE_HUD) Modifier else Modifier.graphicsLayer {
+                    val u = abs(pager.currentPage - page + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                    alpha = 1f - 0.6f * u; scaleX = 1f - 0.06f * u; scaleY = scaleX
+                }
+                Box(gecis.fillMaxSize()) { when (page) {
                     PAGE_CHAT -> ChatScreen(vm, onOpenSettings = { scope.launch { pager.animateScrollToPage(PAGE_SETTINGS) } })
                     PAGE_HUD -> HudScreen(vm)
                     PAGE_PANEL -> PanelScreen(vm)
                     else -> SettingsScreen(vm)
-                }
+                } }
             }
             // PC bağlantı durumu her zaman görünür (brief §7): köşede küçük nokta.
             ConnectionDot(vm.online, Modifier.align(Alignment.TopEnd).padding(10.dp))
         }
-        PageDots(pager.currentPage, 4)
+        if (!klavye) SayfaSecici(pager, vm.tema.ad) { scope.launch { pager.animateScrollToPage(it) } }
     }
 }
 
+/** Alttaki cam şerit: ışıklı parça parmakla birlikte kayar, ada dokununca o sayfaya gidilir. */
 @Composable
-private fun PageDots(current: Int, count: Int) {
+private fun SayfaSecici(pager: PagerState, ad: String, git: (Int) -> Unit) {
+    val renkler = MaterialTheme.colorScheme
+    val adlar = listOf("Sohbet", ad, "Panel", "Ayarlar")
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.Center,
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).height(48.dp).cam(CircleShape)
+            .drawBehind {
+                val w = size.width / adlar.size
+                val p = 5.dp.toPx()
+                val x = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, adlar.size - 1f) * w
+                val yer = Offset(x + p, p); val boy = Size(w - 2 * p, size.height - 2 * p); val kose = CornerRadius(boy.height / 2)
+                drawRoundRect(Brush.verticalGradient(listOf(renkler.primary.copy(alpha = 0.42f), renkler.primary.copy(alpha = 0.18f))), yer, boy, kose)
+                drawRoundRect(renkler.primary, Offset(x + w / 2 - 9.dp.toPx(), size.height - p - 3.dp.toPx()), Size(18.dp.toPx(), 2.dp.toPx()), CornerRadius(9f))
+            },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        repeat(count) { i ->
+        adlar.forEachIndexed { i, yazi ->
+            val secili = pager.currentPage == i
             Box(
-                Modifier
-                    .padding(horizontal = 4.dp)
-                    .size(if (i == current) 8.dp else 6.dp)
-                    .clip(CircleShape)
-                    .background(if (i == current) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.5f))
-            )
+                Modifier.weight(1f).height(48.dp).clip(CircleShape).selectable(secili, role = Role.Tab) { git(i) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    yazi, maxLines = 1, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (secili) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (secili) lerp(renkler.primary, Color.White, 0.55f) else renkler.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -158,7 +205,7 @@ private fun UpdateBanner(vm: MainViewModel) {
     }
     val info = vm.update
     if (info == null && vm.updateProgress == null) return
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).cam(MaterialTheme.shapes.medium, guc = 1.6f)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -182,7 +229,7 @@ private fun UpdateBanner(vm: MainViewModel) {
 private fun WakeBanner(vm: MainViewModel) {
     if (vm.online == false && !vm.vpnUp) {
         // Tailscale kapalıyken PC'ye hiç ulaşılamaz; "uyuyor" demek yanıltıyordu (16 Ara test raporu, hata 18)
-        Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).cam(MaterialTheme.shapes.medium, MaterialTheme.colorScheme.error, 1.6f)) {
             Text(
                 "Tailscale bağlı değil: telefonda Tailscale'i aç (PC'ye sadece onunla ulaşılır).",
                 Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -192,7 +239,7 @@ private fun WakeBanner(vm: MainViewModel) {
         return
     }
     if (vm.online != false || !vm.canWake) return
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).cam(MaterialTheme.shapes.medium)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 vm.wakeStatus ?: "PC'ye ulaşılamıyor (uyuyor ya da kapalı).",
@@ -208,8 +255,8 @@ private fun WakeBanner(vm: MainViewModel) {
 @Composable
 private fun ConnectionDot(online: Boolean?, modifier: Modifier = Modifier) {
     val color = when (online) {
-        true -> Color(0xFF2E7D32)
-        false -> Color(0xFFC62828)
+        true -> Color(0xFF4ADE80)
+        false -> Color(0xFFFF5A4F)
         null -> Color.Gray
     }
     val label = when (online) {
