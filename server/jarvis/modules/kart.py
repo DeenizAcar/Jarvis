@@ -27,7 +27,7 @@ class Kart:
         self.g.GdipCreateStringFormat(0, 0, byref(self.fmt))
         self.g.GdipSetStringFormatTrimming(self.fmt, 3)  # sözcükte üç nokta
         self.en, self.ek = int(372 * olcek), int(18 * olcek)
-        self.yazi = {ad: self._font(ad, px, st) for ad, px, st in (("ust", 10.5, 1), ("sen", 13, 0), ("ben", 15.5, 0))}
+        self.yazi = {ad: self._font(ad, px, st) for ad, px, st in (("ust", 12, 1), ("sen", 13, 0), ("ben", 15.5, 0))}
 
     def _font(self, ad, px, stil):
         for aile in ("Segoe UI Variable Display" if ad == "ben" else "Segoe UI Variable Text", "Segoe UI"):
@@ -89,7 +89,7 @@ class Kart:
         y = e * 0.8
         self.g.GdipFillEllipse(gr, b, F(e + 2 * k), F(y + 5 * k), F(6 * k), F(6 * k))
         self.g.GdipDeleteBrush(b)
-        self._yaz(gr, baslik.upper().replace("i", "İ"), "ust", e + 12 * k, y, ic, h0 + 4 * k, 0xFF000000 | rgb)
+        self._yaz(gr, baslik, "ust", e + 12 * k, y, ic, h0 + 4 * k, 0xFF000000 | rgb)
         y += h0 + 4 * k
         if sen:
             self._yaz(gr, sen, "sen", e, y, ic, h1, 0xFF8FA3B8 if not kirmizi else 0xFFB89A98)

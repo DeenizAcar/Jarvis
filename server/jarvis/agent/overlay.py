@@ -27,6 +27,17 @@ SWP_NOACTIVATE, SWP_SHOWWINDOW = 0x10, 0x40
 BG, FG, ACCENT, DIM = "#0b1622", "#d8ecff", "#3fa9f5", "#7f93a8"
 
 
+def _tema() -> str:
+    """Şerit, HUD'la aynı renkte olsun: "111,208,255|Jarvis"."""
+    try:
+        from jarvis.modules import ultron
+
+        d = ultron.durum()
+        return f"{d['renkler'][0]}|{'Ultron' if d['mod'] == 'ultron' else 'Jarvis'}"
+    except Exception:  # noqa: BLE001 - renk yüzünden şerit açılmamazlık etmesin
+        return "111,208,255|Jarvis"
+
+
 class Overlay:
     """Servis tarafı: şerit sürecini yönetir. Şerit açılamazsa sessizce devam eder (onay telefondan/sesle)."""
 
@@ -42,7 +53,7 @@ class Overlay:
             import ctypes
 
             fg = ctypes.windll.user32.GetForegroundWindow() or 0  # şerit açılınca odak buna geri verilir
-            self.proc = subprocess.Popen([exe, "-m", "jarvis.agent.overlay", str(fg)], cwd=str(SERVER_DIR),
+            self.proc = subprocess.Popen([exe, "-m", "jarvis.agent.overlay", str(fg), _tema()], cwd=str(SERVER_DIR),
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                          encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             threading.Thread(target=self._read, daemon=True).start()
@@ -120,6 +131,9 @@ def _ui() -> None:
         sys.stdout.write(json.dumps({"answer": v, "id": asking.get("id")}) + "\n")
         sys.stdout.flush()
 
+    renk, _, ad = (sys.argv[2] if len(sys.argv) > 2 else "111,208,255|Jarvis").partition("|")
+    ACCENT = "#%02x%02x%02x" % tuple(int(v) for v in renk.split(","))
+    BG = "#1a0a0c" if ad == "Ultron" else "#0a1220"
     prev = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 0
     root = tk.Tk()
     root.withdraw()
@@ -129,13 +143,13 @@ def _ui() -> None:
         ctypes.windll.user32.SetForegroundWindow(prev)
     root.overrideredirect(True)
     root.configure(bg=BG, highlightthickness=1, highlightbackground=ACCENT)
-    tk.Label(root, text="JARVIS  ·  bilgisayar ajanı", bg=BG, fg=ACCENT, font=("Segoe UI", 9, "bold"),
-             anchor="w").pack(fill="x", padx=12, pady=(8, 0))
-    msg = tk.Label(root, text="", bg=BG, fg=FG, font=("Segoe UI", 10), justify="left", anchor="w", wraplength=440)
-    msg.pack(fill="x", padx=12, pady=(2, 4))
+    tk.Label(root, text=f"{ad} çalışıyor", bg=BG, fg=ACCENT, font=("Segoe UI Variable Text", 10, "bold"),
+             anchor="w").pack(fill="x", padx=18, pady=(12, 0))
+    msg = tk.Label(root, text="", bg=BG, fg=FG, font=("Segoe UI Variable Text", 11), justify="left", anchor="w", wraplength=440)
+    msg.pack(fill="x", padx=18, pady=(3, 5))
     hint = tk.Label(root, text="Durdurmak: Esc'e iki kez bas ya da \"dur\" de  ·  ekran Gemini'ye (Google) gider",
                     bg=BG, fg=DIM, font=("Segoe UI", 8), anchor="w")
-    hint.pack(fill="x", padx=12, pady=(0, 8))
+    hint.pack(fill="x", padx=18, pady=(0, 12))
     buttons = tk.Frame(root, bg=BG)
     asking = {"on": False}
 
@@ -162,6 +176,10 @@ def _ui() -> None:
     except (AttributeError, OSError):
         pass
 
+    try:  # Windows 11: yuvarlak köşe (DWMWA_WINDOW_CORNER_PREFERENCE = yuvarlak)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(ctypes.c_int(2)), 4)
+    except (AttributeError, OSError):
+        pass
     shown = {"on": False}
 
     def place() -> None:
