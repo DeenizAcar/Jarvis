@@ -353,17 +353,42 @@ _WMO = {0: "açık", 1: "çoğunlukla açık", 2: "parçalı bulutlu", 3: "kapal
         99: "dolu ihtimalli fırtınalı"}
 
 
-def weather(day: int = 0) -> str:
-    """day: 0 bugün, 1 yarın. Konum config `[pc] weather_*` (varsayılan İzmir)."""
-    from jarvis.config import load_config
-
-    c = load_config().pc
+def _hava_al(c) -> dict:
     q = urllib.parse.urlencode({
         "latitude": c.weather_lat, "longitude": c.weather_lon, "timezone": "Europe/Istanbul", "forecast_days": 2,
         "current": "temperature_2m,weather_code", "daily": "weather_code,temperature_2m_max,temperature_2m_min,"
                                                             "precipitation_probability_max"})
     with urllib.request.urlopen("https://api.open-meteo.com/v1/forecast?" + q, timeout=10) as r:  # noqa: S310
-        d = json.load(r)
+        return json.load(r)
+
+
+_hava: tuple[float, dict | None] = (-1e9, None)
+
+
+def hava_ozet() -> dict | None:
+    """HUD köşesi için bugünün havası; 20 dakikada bir alınır, alınamazsa 5 dakika sonra yeniden denenir."""
+    global _hava
+    from jarvis.config import load_config
+
+    if time.monotonic() - _hava[0] > 1200:
+        c = load_config().pc
+        try:
+            d = _hava_al(c)
+            g = d["daily"]
+            _hava = (time.monotonic(), {"sehir": c.weather_city, "derece": round(d["current"]["temperature_2m"]),
+                                        "durum": _WMO.get(d["current"]["weather_code"], ""), "dusuk": round(g["temperature_2m_min"][0]),
+                                        "yuksek": round(g["temperature_2m_max"][0]), "yagis": g["precipitation_probability_max"][0] or 0})
+        except Exception:  # noqa: BLE001 - internet yoksa eskisi kalır
+            _hava = (time.monotonic() - 900, _hava[1])
+    return _hava[1]
+
+
+def weather(day: int = 0) -> str:
+    """day: 0 bugün, 1 yarın. Konum config `[pc] weather_*` (varsayılan İzmir)."""
+    from jarvis.config import load_config
+
+    c = load_config().pc
+    d = _hava_al(c)
     daily = d["daily"]
     desc = _WMO.get(daily["weather_code"][day], "")
     hi, lo = round(daily["temperature_2m_max"][day]), round(daily["temperature_2m_min"][day])

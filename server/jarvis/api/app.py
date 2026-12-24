@@ -817,6 +817,40 @@ def _panel() -> dict:
     return out
 
 
+def _pano() -> dict:
+    """PC'deki HUD'un kartları (5 sn'de bir). Misafir modunda kişisel olan hiçbir şey dönmez."""
+    from jarvis.modules import commands, kisisel, school
+
+    out: dict = {"misafir": kisisel.misafir(), "pc": kisisel.gosterge(), "hava": commands.hava_ozet()}
+    if out["misafir"]:
+        return out
+    learn = school._load("learn_snapshot")
+    out["gunler"] = (_calendar_panel() or {}).get("days", [])
+    out["odev"] = [{"ad": i.get("title") or "", "ders": school.short_course(i.get("course") or ""), "kalan": school.fmt_left(i["due"]),
+                    "acil": _saat_kaldi(i["due"]) < 24} for i in (school.pending_work(learn) if learn else [])]
+    out["sayac"] = [{"ad": t.get("text") or "Zamanlayıcı", "at": t["at"].isoformat()} for t in commands.timers()]
+    try:
+        from jarvis.modules import sure
+
+        out["sure"] = sure.bugun_ozet()
+    except Exception:  # noqa: BLE001 - süre takibi kapalı ya da yok
+        out["sure"] = []
+    return out
+
+
+def _saat_kaldi(iso: str | None) -> float:
+    try:
+        t = datetime.fromisoformat(iso or "")
+        return (t - datetime.now(t.tzinfo)).total_seconds() / 3600
+    except ValueError:
+        return 1e9
+
+
+@app.get("/api/pano")
+async def api_pano(device: Device = Depends(require_device)) -> dict:
+    return await asyncio.to_thread(_pano)
+
+
 @app.get("/api/panel")
 async def api_panel(device: Device = Depends(require_device)) -> dict:
     return await asyncio.to_thread(_panel)

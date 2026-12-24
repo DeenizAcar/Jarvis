@@ -151,6 +151,25 @@ class _Pil(ctypes.Structure):
                 ("kalan", ctypes.c_ulong), ("tam", ctypes.c_ulong)]
 
 
+_cpu_son: tuple[int, int] | None = None
+
+
+def gosterge() -> dict:
+    """HUD halkaları: işlemci, bellek, pil yüzdesi ve C diskinde boş GB. İşlemci, önceki çağrıdan bu yana ortalamadır."""
+    global _cpu_son
+    b, p, z = _Bellek(), _Pil(), [ctypes.c_ulonglong() for _ in range(3)]
+    b.boy = ctypes.sizeof(b)
+    k = ctypes.windll.kernel32
+    k.GlobalMemoryStatusEx(ctypes.byref(b))
+    k.GetSystemTimes(*(ctypes.byref(x) for x in z))  # boş, çekirdek (boş dahil), kullanıcı
+    simdi, once = (z[0].value, z[1].value + z[2].value), _cpu_son
+    _cpu_son = simdi
+    top = simdi[1] - once[1] if once else 0
+    pil = k.GetSystemPowerStatus(ctypes.byref(p)) and p.yuzde <= 100
+    return {"cpu": round(100 * (1 - (simdi[0] - once[0]) / top)) if top > 0 else 0, "ram": b.yuzde,
+            "pil": p.yuzde if pil else None, "sarj": bool(pil and p.fis == 1), "disk": shutil.disk_usage("C:\\").free // 2**30}
+
+
 def pc_durumu() -> str:
     b, p = _Bellek(), _Pil()
     b.boy = ctypes.sizeof(b)
