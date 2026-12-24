@@ -43,11 +43,12 @@ class Mikrofon:
     """Varsayılan mikrofon. `kareler()` None verirse aygıt gitti (kulaklık çıktı, uyku): yeniden açılır."""
 
     @real_effect(None)
-    def ac(self):
+    def ac(self, no: int = -1):
+        """no: aygıt sırası, -1 = Windows varsayılanı."""
         mm = self.mm = ctypes.WinDLL("winmm")
         self.h = ctypes.c_void_p()
         f = _WFX(1, 1, SR, SR * 2, 2, 16, 0)
-        if mm.waveInOpen(ctypes.byref(self.h), ctypes.c_uint(0xFFFFFFFF), ctypes.byref(f), None, None, 0):
+        if mm.waveInOpen(ctypes.byref(self.h), ctypes.c_uint(no & 0xFFFFFFFF), ctypes.byref(f), None, None, 0):
             self.h = None
             raise OSError("mikrofon açılamadı")
         self.tampon = [ctypes.create_string_buffer(KARE * 2) for _ in range(16)]
@@ -83,6 +84,40 @@ class Mikrofon:
                 self.mm.waveInUnprepareHeader(self.h, ctypes.byref(d), ctypes.sizeof(d))
             self.mm.waveInClose(self.h)
             self.h = None
+
+
+class Secici:
+    """Hangi mikrofon? Varsayılan, kapalı bir kablosuz kulaklıksa tam sessizlik gelir (24 Ara: JBL): sıradaki aygıta geçilir.
+    Yedekteyken 5 dakikada bir varsayılana dönülüp bakılır. Hepsi sessizse en yüksek gürültülü olanda kalınır."""
+
+    OLU, BEKLE, DON = 6e-5, 2.5, 300.0
+
+    def __init__(self, sayi):
+        self.sayi, self.no, self.denenen = sayi, -1, {}
+        self.t0 = self.canli = 0.0
+
+    def acildi(self, simdi: float) -> None:
+        self.t0, self.canli, self.tepe = simdi, 0.0, 0.0
+
+    def kare(self, rms: float, simdi: float, mesgul: bool = False) -> bool:
+        """True: başka aygıta geç (`no` değişti)."""
+        self.tepe = max(self.tepe, rms)
+        if rms > self.OLU:
+            self.canli, self.denenen = simdi, {}
+        if mesgul:
+            return False
+        if self.no != -1 and simdi - self.t0 > self.DON:
+            self.no, self.denenen = -1, {}
+            return True
+        if simdi - max(self.t0, self.canli) < (self.BEKLE if not self.canli else 20) or self.denenen.get("bitti"):
+            return False
+        self.denenen[self.no] = self.tepe
+        kalan = [i for i in range(self.sayi()) if i not in self.denenen]
+        yeni = kalan[0] if kalan else max((k for k in self.denenen), key=lambda k: self.denenen[k])
+        if not kalan:
+            self.denenen["bitti"] = 1
+        degisti, self.no = yeni != self.no, yeni
+        return degisti
 
 
 def _wav(pcm) -> bytes:
@@ -308,6 +343,7 @@ class Kulak:
     # Sürekli çalışan döngü
     def calis(self) -> None:
         mik = None
+        sec = Secici(lambda: ctypes.WinDLL("winmm").waveInGetNumDevs())
         while True:
             try:
                 istenen = self.tab is not None or (acik() and not self.hud_dinliyor())
@@ -318,7 +354,8 @@ class Kulak:
                     time.sleep(0.1)
                     continue
                 if mik is None:
-                    mik = Mikrofon().ac()
+                    mik = Mikrofon().ac(sec.no)
+                    sec.acildi(time.monotonic())
                     self.gecmis = []
                 k = mik.kareler()
                 if k is None:
@@ -326,12 +363,20 @@ class Kulak:
                     mik = None
                     time.sleep(1)
                     continue
+                gec = False
                 for f in k:
                     self.besle(f)
+                    gec = sec.kare(self.gecmis[-1], time.monotonic(), self.parca is not None and self.tab is None) or gec
+                if gec:
+                    mik.kapat()
+                    mik = None
+                    continue
                 time.sleep(0.03)
             except OSError:
                 mik = None
-                time.sleep(5)
+                if sec.no != -1:
+                    sec.no = -1
+                time.sleep(2 if self.tab is not None else 5)
             except Exception:  # noqa: BLE001
                 log.exception("Kulak döngüsü")
                 time.sleep(2)

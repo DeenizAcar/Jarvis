@@ -66,6 +66,19 @@ metin[0] = "hava çok"; K.ses.dur.clear()
 bak("kendi yankısı kesmez", k.isle(np.zeros(16000), "kes", "Bugün hava çok güzel") is None and not K.ses.dur.is_set())
 K.ses.metin = ""
 
+# ── Mikrofon seçimi ──
+def dene(rmsler, sure, s=None, t=100.0):
+    s = s or K.Secici(lambda: len(rmsler) - 1); s.acildi(t); gecis = []
+    son = t + sure
+    while t < son:
+        t += 0.064
+        if s.kare(rmsler[s.no + 1], t): gecis.append(s.no); s.acildi(t)
+    return s, gecis, t
+s, g, t = dene([1e-5, 1e-5, 0.001], 60); bak("kapalı kulaklık → öbür mikrofon", s.no == 1 and g == [0, 1], g)
+s, g, t = dene([0.001, 1e-5, 0.001], 60); bak("varsayılan çalışıyorsa değişmez", g == [], g)
+s, g, t = dene([1e-5, 1e-5, 3e-5], 200); bak("hepsi sessizse dönüp durmaz", s.no == 1 and len(g) <= 3, g)
+s, g, t = dene([0.001, 0.001, 0.001], 400, (lambda s: (setattr(s, "no", 1), s)[1])(K.Secici(lambda: 2))); bak("5 dk sonra varsayılana döner", g == [-1], g)
+
 # ── Tab tuşu ──
 def tab(**k):
     o, g = [], []

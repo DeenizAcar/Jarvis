@@ -606,4 +606,5 @@ if __name__ == "__main__":
     for s in (sys.stdin, sys.stdout):
         if s is not None:
             s.reconfigure(encoding="utf-8")
+    sys.setswitchinterval(0.001)  # klavye kancası çizimi beklemesin
     _pencere(json.loads(sys.argv[1]) if len(sys.argv) > 1 else {})
