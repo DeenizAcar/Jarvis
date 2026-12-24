@@ -33,7 +33,8 @@ KORUMALI = ("server/jarvis/testguard.py", "server/jarvis/auth.py", "server/jarvi
             "server/jarvis/modules/gelistir.py", "server/jarvis/router/ek_gelisim.py", "server/jarvis/router/ek_ogren.py",
             "server/jarvis/modules/aliskanlik.py", "server/jarvis/modules/tanima.py", "server/jarvis/router/pending.py",
             "server/jarvis/agent/risk.py", "server/jarvis/agent/privacy.py", "server/jarvis/agent/stopkeys.py",
-            "server/jarvis/brain/claude_bridge.py", "server/jarvis/modules/ultron.py", "server/jarvis/modules/production.py")
+            "server/jarvis/brain/claude_bridge.py", "server/jarvis/modules/ultron.py", "server/jarvis/modules/production.py",
+            "server/jarvis/agent/ocr.py", "server/jarvis/router/ek_ders.py", "server/jarvis/modules/ders.py", "server/jarvis/modules/duzen.py", "server/jarvis/modules/canli.py")
 SEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}, "ozet": {"type": "string"}, "nasil": {"type": "string"}},
         "required": ["ok", "ozet", "nasil"], "additionalProperties": False}
 _kilit = threading.Lock()

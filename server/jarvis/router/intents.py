@@ -90,6 +90,12 @@ def _help(_: str) -> RouterReply:
         "- \"aklında tut: arabayı B2'ye park ettim\", \"aklında ne var\", \"araba notunu sil\"\n"
         "- \"panoda ne var\", \"panoyu özetle / çevir / düzelt / açıkla\"\n"
         "- \"bilgisayar ne durumda\", \"en çok ram ne yiyor\"; \"misafir var\" / \"misafir gitti\"\n"
+        "- Ders: \"Java dersini kaydet\", \"dersi bitir\" (özet ve yapılacaklar gelir), \"dersin özeti\"\n"
+        "- Belgelerin: \"notlarımda kalıtım ne demek\", \"kalıtım hangi slaytta\", \"o sayfayı aç\"; \"beni kalıtımdan sına\"\n"
+        "- \"Unity 6 takip et\", \"takip ettiklerim\": yeni bir şey çıkınca haber veririm\n"
+        "- \"indirilenleri düzenle\" (önce listeyi gösterir), \"indirilenleri geri al\", \"aynı dosyaları bul\"\n"
+        "- \"kamerayı aç\": açık kalır, arka arkaya sorarsın; avucunu gösterince susarım; \"kamerayı kapat\"\n"
+        "- \"Ultron moduna geç\", \"Jarvis'e dön\"; \"kendine şu özelliği ekle: …\"\n"
         "- \"hava nasıl\", \"yarın yağmur yağacak mı\"\n"
         "- Bilgisayarda çok adımlı işler: \"bilgisayarda …\" (ekranı görerek yapar; Esc'e iki kez basınca durur)\n"
         "- Spotify (PC'de): \"omagad listemi çal\", \"<sanatçı ya da şarkı> çal\", \"müziği durdur\", \"sonraki şarkı\", "
@@ -102,7 +108,7 @@ def _help(_: str) -> RouterReply:
         "Yakında: TikTok istatistikleri."
     )
     return _say("yardim", "Ödevlerini, notlarını ve takvimini söylerim; ışığı, sesi, müziği, oyunları, siteleri ve "
-                          "uygulamaları açıp kapatırım, hatırlatma kurarım, hava durumunu söylerim; bilgisayarda "
+                          "uygulamaları açıp kapatırım, hatırlatma kurarım, dersini kaydedip özetlerim, notlarından cevap veririm; bilgisayarda "
                           "çok adımlı işleri de ekranı görerek yaparım. Geri kalan her şeyi sorabilirsin.",
                 display)
 

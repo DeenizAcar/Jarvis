@@ -17,6 +17,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
+import com.deniz.jarvis.ders.DersKaydi
 import com.deniz.jarvis.pilot.PilotKurallari.kat
 import java.util.Calendar
 import kotlin.math.roundToInt
@@ -55,12 +56,22 @@ class Telefon(private val ctx: Context) {
             is Komut.Ayar -> { git(Intent(SAYFA.getValue(k.sayfa))); "Ayarları açtım." }
             Komut.KameraAc -> { git(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)); "Kamerayı açtım." }
             is Komut.Olmaz -> k.neden
+            is Komut.DersKaydet -> DersKaydi.basla(ctx, k.ad) ?: ("${k.ad.ifEmpty { "Ders" }.let { if (it == "Ders") "Dersi" else "$it dersini" }} kaydediyorum, ekranı kapatabilirsin. Bitince \"dersi bitir\" de." + izinHatirlat())
+            Komut.DersBitir -> if (DersKaydi.suren.value == null) null else { DersKaydi.bitir(ctx); "Kaydı bitirdim, PC'ye gönderiyorum. Notu hazır olunca haber gelecek." }
             is Komut.Bak, is Komut.Pilot -> null // MainViewModel yapar
         }
     } catch (_: ActivityNotFoundException) {
         "Telefonda bunu yapacak bir uygulama bulamadım."
     } catch (_: SecurityException) {
         "Telefon buna izin vermedi."
+    }
+
+    /** İlk kayıtta bir kez. */
+    private fun izinHatirlat(): String {
+        val p = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        if (p.getBoolean("ders_izin", false)) return ""
+        p.edit().putBoolean("ders_izin", true).apply()
+        return " Hocandan izin aldığından emin ol."
     }
 
     private fun git(i: Intent) = ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

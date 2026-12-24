@@ -7,6 +7,8 @@ Lisans: http://www.apache.org/licenses/LICENSE-2.0
 Uyarlanan dosyalar (hepsi değiştirildi: Türkçe, beyin PC'de, ek güvenlik kuralları):
 - `pilot/PilotKurallari.kt` ← `PilotRules.kt`; talimatı `server/jarvis/modules/telefon.py` içinde
 - `pilot/PilotService.kt`, `res/xml/pilot.xml` ← `PilotService.kt`, `pilot.xml`
+- `phone/Gemma.kt` ← `BrainPlugin.kt` (yalnız Gemma bölümü); model Google'ın Gemma 4 E2B'si (Apache 2.0), telefona Deniz indirir
+- `scripts/ocr.ps1` ← `ocr.ps1`
 - `phone/Telefon.kt` ← `CommandPlugin.kt` (Vikas Kashyap'ın telefon uygulamasından, https://github.com/vikas-kashyap97)
 
 ## OpenPhoneUse (MIT)

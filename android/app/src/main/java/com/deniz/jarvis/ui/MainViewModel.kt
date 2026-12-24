@@ -77,6 +77,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val player = Player(app)
     private val telefon = Telefon(app)
     private val yerelSes = YerelSes(app)
+    val gemma = jarvis.gemma
+
+    // ── Ders kaydı (ders/DersKaydi.kt) ──
+    val dersSuren = com.deniz.jarvis.ders.DersKaydi.suren
+    val dersBekleyen = com.deniz.jarvis.ders.DersKutusu.bekleyen
+    val dersDurum = com.deniz.jarvis.ders.DersKutusu.durum
+    fun dersBasla() { viewModelScope.launch { telefon.yap(Komut.DersKaydet(""))?.let { com.deniz.jarvis.ders.DersKutusu.bildir(it) } } }
+    fun dersBitir() = com.deniz.jarvis.ders.DersKaydi.bitir(getApplication())
+    fun dersYolla() = com.deniz.jarvis.ders.DersKutusu.yolla(jarvis)
+
+    // ── İnternetsiz yapay zekâ: yalnız PC'ye ulaşılamıyorken ──
+    fun gemmaSil() { viewModelScope.launch { gemma.sil() } }
+
+    /** true: telefondaki model cevapladı. */
+    private suspend fun gemmaCevapla(soru: String, sesli: Boolean): Boolean {
+        if (!gemma.hazir) return false
+        val gecmis = items.filter { !it.failed && it.photo == null }.map { it.fromUser to it.text.take(600) }
+            .let { if (it.lastOrNull() == (true to soru.take(600))) it.dropLast(1) else it }.takeLast(6).dropWhile { !it.first }
+        val item = ChatItem(nextKey++, false, "…", "gemma", local = true)
+        items += item
+        val cevap = gemma.sor(soru, gecmis, tema.ultron) { m -> viewModelScope.launch { replace(item.key) { it.copy(text = m) } } }
+        val metin = cevap ?: "Telefondaki model şu an çalışamadı. Öbür uygulamaları kapatıp yeniden dene."
+        delay(30) // son parça sıradaysa önce o yazılsın
+        replace(item.key) { it.copy(text = metin, failed = cevap == null) }
+        lastReply = metin
+        if (sesli) yerelSoyle(item.copy(text = metin))
+        return true
+    }
 
     val items = mutableStateListOf<ChatItem>()
     var sending by mutableStateOf(false)
@@ -107,6 +135,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setForeground(on: Boolean) {
         foreground.value = on
+        if (!on) gemma.birak()
         if (!on) finishRecording(cancel = true) // ekran kapanınca/uygulamadan çıkınca mikrofon açık kalmasın
     }
 
@@ -148,6 +177,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun onBackOnline() {
         wakeStatus = null
         if (!paired) return
+        dersYolla()
         val status = modTazele()
         learnWol(status)
         if (status?.push == false) syncPush(force = true, renew = true)
@@ -225,17 +255,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val t = text.trim()
         if (t.isEmpty() || sending) return false
         val komut = Komutlar.coz(t, pcVar = online == true)
-        if (komut == null && !paired) return false
+        if (komut == null && !paired && !gemma.hazir) return false
         if (komut !is Komut.Bak) items += ChatItem(nextKey++, fromUser = true, text = t, local = komut != null)
         sending = true
         viewModelScope.launch {
             try {
                 if (komut != null && yerelYap(komut, t, sesli = false)) return@launch
+                if ((!paired || online == false) && gemmaCevapla(t, sesli = false)) return@launch
                 if (!paired) throw ApiException("Bunu PC'deki Jarvis yapabilir; önce Ayarlar'dan eşleştir.")
                 val r = api.chat(t)
                 items += ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id, music = r.intent in MUSIC_INTENTS)
                 launch { modTazele() }
             } catch (e: ApiException) {
+                if (e.status == 0 && gemmaCevapla(t, sesli = false)) return@launch
                 showError(e)
                 if (e.status == 0 && draft.isBlank()) draft = t // PC'ye ulaşmadı: yeniden yazmak zorunda kalma
             } finally {
@@ -499,8 +531,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             sending = true
             viewModelScope.launch {
                 try {
-                    if (k == null || !yerelYap(k, duyulan, sesli = true))
-                        yerelCevap("Bilgisayara ulaşamıyorum. Şu an yalnız telefonun kendi işlerini yapabilirim: alarm, fener, ses, arama, uygulama açma.", sesli = true)
+                    if ((k == null || !yerelYap(k, duyulan, sesli = true)) && !gemmaCevapla(duyulan, sesli = true))
+                        yerelCevap("Bilgisayara ulaşamıyorum. Şu an yalnız telefonun kendi işlerini yapabilirim: alarm, fener, ses, arama, uygulama açma. Ayarlar'dan internetsiz yapay zekâyı indirirsen soruları da cevaplarım.", sesli = true)
                 } finally { sending = false }
             }
         }

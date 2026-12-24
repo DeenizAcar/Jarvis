@@ -64,6 +64,14 @@ class KomutTest {
         assertEquals("111,208,255", com.deniz.jarvis.data.StatusDto(renkler = listOf("x")).tema().renkler[0])
     }
 
+    @Test fun ders() {
+        for (pc in listOf(true, false)) {
+            e("Dersi kaydet.", Komut.DersKaydet(""), pc); e("Java dersini kaydet", Komut.DersKaydet("Java"), pc); e("ingilizce dersini kaydetmeye başla", Komut.DersKaydet("İngilizce"), pc)
+            e("Jarvis, dersi kayda al", Komut.DersKaydet(""), pc); e("dersi bitir", Komut.DersBitir, pc); e("ders bitti", Komut.DersBitir, pc)
+        }
+        e("ders bitti mi", null); e("bu dersi seviyorum", null); e("ders kayıtlarını sil", null); e("java dersinin notunu aç", null); e("dersi kaydetme", null)
+    }
+
     @Test fun kameraPilot() {
         e("menüyü çevir", Komut.Bak("menüyü çevir")); e("kamerayla bak bu çiçek ne", Komut.Bak("bu çiçek ne")); e("şuna bak", Komut.Bak(Komutlar.BAK))
         e("kamerayı aç", Komut.KameraAc); e("elimdeki ne", Komut.Bak("elimdeki ne"))

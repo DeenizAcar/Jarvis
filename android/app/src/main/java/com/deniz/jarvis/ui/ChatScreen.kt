@@ -280,6 +280,7 @@ private fun Bubble(item: ChatItem, speaking: Boolean, onSpeak: () -> Unit) {
                     "claude" -> "Claude"
                     "router" -> "Hızlı komut"
                     "telefon" -> "Telefon"
+                    "gemma" -> "Telefondaki model"
                     else -> "Hata"
                 }
                 val voice = when (item.voice) {

@@ -59,7 +59,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.produceState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deniz.jarvis.phone.Foto
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
@@ -133,6 +136,7 @@ fun JarvisRoot(vm: MainViewModel) {
     ) {
         UpdateBanner(vm)
         WakeBanner(vm)
+        DersSeridi(vm)
         Box(Modifier.weight(1f).clipToBounds()) { // WebView şeritlerin üstüne taşmasın
             HorizontalPager(
                 state = pager,
@@ -247,6 +251,23 @@ private fun WakeBanner(vm: MainViewModel) {
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(onClick = { vm.wakePc() }) { Text("PC'yi uyandır") }
+        }
+    }
+}
+
+/** Ders kaydı sürerken her sayfada görünür. */
+@Composable
+private fun DersSeridi(vm: MainViewModel) {
+    val d by vm.dersSuren.collectAsStateWithLifecycle()
+    val k = d ?: return
+    val gecen by produceState(0L, k.id) { while (true) { value = (System.currentTimeMillis() - k.baslangic) / 1000; delay(1000) } }
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).cam(MaterialTheme.shapes.medium, MaterialTheme.colorScheme.error, 1.6f)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${k.ad.ifBlank { "Ders" }} kaydediliyor  %02d:%02d:%02d".format(gecen / 3600, gecen / 60 % 60, gecen % 60),
+                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(onClick = { vm.dersBitir() }) { Text("Bitir") }
         }
     }
 }

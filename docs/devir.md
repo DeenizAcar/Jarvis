@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **24 Ara akşamüstü, ders paketi turu** (Deniz: "Ekle hepsini"): ders kaydı, belgelere soru, sınav, konu takibi, İndirilenler düzeni, yazıya tıklama, canlı kamera, telefonda
+  Gemma (CLAUDE.md "Ders paketi turu", denemeler `docs/test-listesi.md` §16), APK 0.8.0 (23). Gerçek Whisper + Claude ile kısa ders ve emülatörden kayıt gönderme denendi.
+  **Denenmedi:** gerçek kamera, uzun gerçek ders, Gemma'nın telefonda cevap vermesi (model indirilmedi). Sıradaki: Deniz'in geri bildirimi.
 - **24 Ara öğleden sonra, Wispr ve öğrenen Jarvis yazıldı** (CLAUDE.md "Wispr ve öğrenme", denemeler `docs/test-listesi.md` §15), APK 0.7.1 (22).
   **Denenmedi:** Wispr'ın gerçek sesle yazması (uzaktan ses verilemedi), alışkanlık ve günlük/haftalık Claude soruları canlı. Sıradaki: Deniz'in Tab denemesi.
 - **24 Ara öğlen, Ultron turu bitti:** Ultron modu, yeni arayüz, hep görünen küre, Tab, sürekli dinleme, 9 özellik (CLAUDE.md "Ultron modu ve ikinci tur", liste

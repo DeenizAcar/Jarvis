@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +69,22 @@ fun PanelScreen(vm: MainViewModel) {
             }
             vm.panelError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             if (!vm.paired) Text("Panel için önce Ayarlar'dan eşleştir.")
+        }
+        item {
+            val suren by vm.dersSuren.collectAsStateWithLifecycle()
+            val bekleyen by vm.dersBekleyen.collectAsStateWithLifecycle()
+            val durum by vm.dersDurum.collectAsStateWithLifecycle()
+            CamKart {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Ders kaydı", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    OutlinedButton(onClick = { if (suren == null) vm.dersBasla() else vm.dersBitir() }) { Text(if (suren == null) "Dersi kaydet" else "Bitir") }
+                }
+                Text(
+                    durum ?: "Ses PC'ne gider, orada yazıya dökülür. Özeti ve yapılacakları bildirimle gelir.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (bekleyen > 0) OutlinedButton(onClick = { vm.dersYolla() }) { Text("Bekleyen $bekleyen dersi şimdi gönder") }
+            }
         }
         if (p == null) return@LazyColumn
 

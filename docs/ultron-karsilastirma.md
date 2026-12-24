@@ -30,6 +30,14 @@ Spotify, ışık, zamanlayıcı, özetler, video üretimi/paylaşımı, onaylı 
 | 22 | Uygulama süresi | **Eklendi**: "bugün en çok neye baktım". |
 | 23 | Sabah önerileri | **Eklendi**: sabah özetinde en çok üç öneri; "birincisini yap". |
 | 24 | Kendini geliştirme | **Eklendi**: "kendine şu özelliği ekle: …", "yeni özelliği al". |
+| 25 | Ders kaydı | **Eklendi** (PC + telefon): "Java dersini kaydet", "dersi bitir". Yazıya PC'de dökülür; özet, önemli noktalar, yapılacaklar. |
+| 26 | Belgelere soru | **Eklendi**: "kalıtım hangi slaytta", "notlarımda … ne diyor", "o sayfayı aç". Cevapta dosya ve sayfa. |
+| 27 | Konu takibi | **Eklendi**: "Unity 6 takip et". Konu başına günde en fazla bir kez bakar. |
+| 28 | Ekrandaki yazıya tıklama | **Eklendi**: Windows'un yazı tanıması, görüntü PC'den çıkmaz. |
+| 29 | Canlı kamera | **Eklendi**: "kamerayı aç"; avuç gösterince susar. |
+| 30 | İndirilenler düzeni | **Eklendi**: önce liste, sonra taşır; "indirilenleri geri al". Hiç silmez. |
+| 31 | İnternetsiz yapay zekâ | **Eklendi** (telefon): Gemma 4 E2B, 2,5 GB, Ayarlar'dan indirilir. |
+| – | Sınav (OpenUltron'da yok) | **Eklendi**: "beni kalıtımdan sına", notlardan beş soru. |
 | 12 | Ses kimliği (Voice ID) | Deniz: şimdilik hayır (24 Ara). |
 | 13 | Telegram, API anahtarlı modeller | Kurallar gereği eklenmeyecek. |
 

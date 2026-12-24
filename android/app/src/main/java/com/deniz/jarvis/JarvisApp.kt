@@ -11,6 +11,8 @@ class JarvisApp : Application() {
     lateinit var api: JarvisApi
         private set
 
+    val gemma by lazy { com.deniz.jarvis.phone.Gemma(this) }
+
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)

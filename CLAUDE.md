@@ -363,7 +363,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   (API 34–36). `adb` PATH'te değil: `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`.
 - Sistem Java'sı 25 (Gradle/AGP ile uyumsuz olabilir). Gradle için
   `JAVA_HOME=C:\Program Files\Android\Android Studio\jbr` (JDK 21) kullan.
-- Sürümler: Gradle 8.14.3, AGP 8.13.0, Kotlin 2.2.10 (önbellekte). Kütüphaneleri Kotlin 2.2 ile
+- Sürümler: Gradle 8.14.3, AGP 8.13.0, Kotlin 2.4.10 (litertlm 0.21 istiyor). Kütüphaneleri buna
   uyumlu döneme göre seç (`gradle/libs.versions.toml`); çok yeni sürümler Kotlin metadata hatası verebilir.
 - Paket `com.deniz.jarvis`, minSdk 26. Her yeni APK'da `versionCode`/`versionName` artır.
 - **Güncelleme:** uygulama kendini günceller (0.2.2+). Yeni APK derlenince servis 1 dk içinde telefona
@@ -409,6 +409,15 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Alışkanlık** `modules/aliskanlik.py`: `message` tablosundan yerel; belirginse KENDİ yapar, kararsızsa sorar. Yeni iş eklenecekse `IZINLI`/`SOR`; gönderme, silme, ajan, ödeme asla girmez.
 - **Tarz** `modules/tarz.py` (üslup kuralları her Claude sorusuna eklenir). **Tanıma** `modules/tanima.py`: günde bir `tek` ile takvim + program süresi + mail gönderen/konu (gövde asla) → kaynaklı not;
   haftada bir özellik fikri, Deniz "fikrini yap" demeden yazılmaz. **Deniz sayfası** `/deniz` (`hud/deniz.html`, yalnız bu PC). Kalıplar `router/ek_ogren.py`, test `tests/test_ogren.py`.
+
+## Ders paketi turu (24 Ara, APK 0.8.0)
+- Kalıplar `router/ek_ders.py`, test `tests/test_ders.py`. Kayıt ve kamera yalnız Deniz'in sözüyle başlar (`from_model` sorar).
+- **Ders** `modules/ders.py`: PC mikrofonu ya da telefon (`ders/DersKaydi.kt` → `DersKutusu` → `POST /api/ders`; PC'ye ulaşılamazsa telefonda bekler). Ses `DATA_DIR/ders`, not `Belgeler\Jarvis Dersler`.
+  Kart/anahtar geçen cümle Claude'a gitmez. **Belge** `modules/belge.py`: yerel FTS5 dizini, "hangi slaytta" Claude'suz. **Sınav** `modules/sinav.py`.
+- **Takip** `modules/takip.py`: konu başına günde bir arama. **Düzen** `modules/duzen.py`: asla silmez, önce liste, geri alınır, son bir saatte inene dokunmaz.
+- **OCR** `agent/ocr.py` + `scripts/ocr.ps1` (Windows, yerel): UIA az öğe verince; şifre/kart yazısı görünürse ajan durur. **Canlı kamera** `modules/canli.py`: Claude'a yalnız soru anının karesi.
+- **Gemma** `phone/Gemma.kt`: yalnız PC'ye ulaşılamıyorken. Model sürümü ve SHA256 sabit, birlikte değiştir. APK yalnız arm64; emülatör için `-Pemulator`.
+- Emülatörde PC'ye ulaşılamıyorsa: `settings get global http_proxy` (AVD'de eski bir vekil ayarı var) ve `svc wifi disable; svc data enable`.
 
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,

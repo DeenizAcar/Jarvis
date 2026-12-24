@@ -47,7 +47,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deniz.jarvis.BuildConfig
+import com.deniz.jarvis.phone.Gemma
 
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
@@ -132,6 +135,8 @@ fun SettingsScreen(vm: MainViewModel) {
             }) { Text(if (vm.pilotAcik) "Pilot'u kapat" else "Erişilebilirlik ayarını aç") }
         }
 
+        InternetsizZeka(vm)
+
         Section("PC adresi") {
             OutlinedTextField(
                 value = vm.urlDraft,
@@ -160,6 +165,46 @@ fun SettingsScreen(vm: MainViewModel) {
 
         Text("Jarvis ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall)
     }
+}
+
+/** Gemma'nın tek seferlik indirmesi: PC'ye ulaşılamıyorken soruları telefon kendi cevaplar. */
+@Composable
+private fun InternetsizZeka(vm: MainViewModel) = Section("İnternetsiz yapay zekâ") {
+    val d by vm.gemma.durum.collectAsStateWithLifecycle()
+    var silSor by rememberSaveable { mutableStateOf(false) }
+    var birakSor by rememberSaveable { mutableStateOf(false) }
+    when (val x = d) {
+        Gemma.Durum.Hazir -> {
+            Text("Hazır. PC'ye ulaşılamayınca soruları telefon kendi cevaplar; yazdıkların telefondan çıkmaz. Haber, hava, ödev gibi güncel bilgileri göremez.")
+            OutlinedButton(onClick = { silSor = true }) { Text("Modeli sil") }
+        }
+        is Gemma.Durum.Iniyor -> {
+            Text(if (x.bekliyor) "Wi-Fi bekleniyor…" else "İniyor: yüzde ${(x.oran * 100).toInt()}. Uygulamayı kapatabilirsin, indirme sürer.")
+            LinearProgressIndicator(progress = { x.oran }, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(onClick = { birakSor = true }) { Text("İndirmeyi durdur") }
+        }
+        Gemma.Durum.Denetleniyor -> Text("İnen dosya denetleniyor, bir dakika sürebilir…")
+        else -> {
+            Text("PC kapalıyken ya da internet yokken de soru sorabilmen için Google'ın Gemma modeli telefona iner. Bir kez, 2,5 GB, yalnız Wi-Fi'da. Cevapları PC'deki Claude kadar iyi değildir.")
+            if (vm.gemma.azBellek) Text("Bu telefonun belleği az, yavaş çalışabilir.", color = MaterialTheme.colorScheme.error)
+            if (x is Gemma.Durum.Hata) Text(x.neden, color = MaterialTheme.colorScheme.error)
+            Button(onClick = { vm.gemma.indir() }) { Text("İndir (2,5 GB)") }
+        }
+    }
+    if (silSor) AlertDialog(
+        onDismissRequest = { silSor = false },
+        title = { Text("İnternetsiz model silinsin mi?") },
+        text = { Text("2,5 GB'lık Gemma dosyası telefondan silinecek. Yeniden istersen baştan inmesi gerekir.") },
+        confirmButton = { TextButton(onClick = { silSor = false; vm.gemmaSil() }) { Text("Sil") } },
+        dismissButton = { TextButton(onClick = { silSor = false }) { Text("Vazgeç") } },
+    )
+    if (birakSor) AlertDialog(
+        onDismissRequest = { birakSor = false },
+        title = { Text("İndirme durdurulsun mu?") },
+        text = { Text("Şimdiye kadar inen kısım silinecek.") },
+        confirmButton = { TextButton(onClick = { birakSor = false; vm.gemma.vazgec() }) { Text("Sil") } },
+        dismissButton = { TextButton(onClick = { birakSor = false }) { Text("Vazgeç") } },
+    )
 }
 
 // PC'deki modules/ultron.py RENKLER ile aynı adlar ve ana renkler

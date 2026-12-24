@@ -19,8 +19,10 @@ android {
         applicationId = "com.deniz.jarvis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.7.1"
+        versionCode = 23
+        versionName = "0.8.0"
+        // Yapay zekâ kütüphanesi işlemci başına ~20 MB: telefon arm64. Emülatör için: gradlew … -Pemulator
+        ndk { abiFilters += if (project.hasProperty("emulator")) listOf("x86_64") else listOf("arm64-v8a") }
         testInstrumentationRunner = "com.deniz.jarvis.Surucu" // emülatör denemesi (src/androidTest)
         // PC'nin Tailscale adresi (Ayarlar'dan değiştirilebilir).
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"http://100.119.168.10:8765\"")
@@ -65,5 +67,6 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.litertlm) // internetsiz yapay zekâ (Gemma), yalnız telefonda
     testImplementation(libs.junit)
 }

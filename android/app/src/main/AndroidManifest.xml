@@ -14,6 +14,10 @@
     <!-- Kendi kendini güncelleme (APK PC servisinden, Tailscale üzerinden iner) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Ders kaydı: ekran kapalıyken de sürsün (bildirimi hep görünür); ses yalnız PC'ye (Tailscale) gider -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
     <!-- Anında komutlar: alarm kurmak (saat uygulamasına), "annemi ara" için rehber (yalnız telefonda okunur) -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
@@ -69,6 +73,15 @@
             android:name=".push.SyncJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".ders.DersKaydi"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <!-- İnternetsiz yapay zekâ telefonun ekran kartını kullanabilsin -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
 
         <!-- Pilot: Deniz Erişilebilirlik ayarından açana kadar kapalı; yalnız Android başlatabilir -->
         <service

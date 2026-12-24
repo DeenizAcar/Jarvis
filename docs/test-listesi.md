@@ -174,6 +174,15 @@ Liste: [denetim-2026-12/04-yapilacaklar-ve-kararlar.md](denetim-2026-12/04-yapil
 - [ ] "Deniz sayfasını aç": düzelt, sil, ekle. "Bundan sonra kısa konuş".
 - [ ] Bir iki hafta sonra: "alışkanlıklarım neler", "fikrin ne".
 
+## 16. Ders paketi, takip, kamera, internetsiz zekâ (24 Ara, APK 0.8.0)
+
+- [ ] Telefon: "Java dersini kaydet", ekranı kapat, birkaç dakika sonra "dersi bitir". Not hazır olunca bildirim gelmeli (hocadan izin al).
+- [ ] Telefon: Tailscale kapalıyken kısa bir kayıt yap; Panel'de "bekleyen" görünmeli, Tailscale açılınca kendiliğinden gitmeli.
+- [ ] Telefon: Ayarlar → İnternetsiz yapay zekâ → İndir (2,5 GB, Wi-Fi). Uçak modunda bir soru sor.
+- [ ] PC: "kalıtım hangi slaytta", "o sayfayı aç", "beni kalıtımdan sına", cevap "B şıkkı".
+- [ ] PC: "Unity 6 takip et", "indirilenleri düzenle" (listeye bak, sonra evet), "indirilenleri geri al".
+- [ ] PC: "kamerayı aç", "elimdeki ne", "peki rengi ne", avucunu göster, "kamerayı kapat".
+
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
 1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control
    Center ve Discord kalsın.** Tam listeyi Deniz eve gelince verecek (o zamana kadar eski liste geçerli).

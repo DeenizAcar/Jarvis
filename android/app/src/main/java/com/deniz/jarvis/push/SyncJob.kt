@@ -31,6 +31,7 @@ class SyncJob : JobService() {
                     if (app.api.status().push == false) FcmRegistrar.sync(app.settings, app.api, force = true, renew = true)
                     else FcmRegistrar.sync(app.settings, app.api)
                 }
+                runCatching { com.deniz.jarvis.ders.DersKutusu.gonder(app) }
                 runCatching { CalendarSync.sync(this@SyncJob, app.settings, app.api) }
             } finally {
                 jobFinished(params, false)

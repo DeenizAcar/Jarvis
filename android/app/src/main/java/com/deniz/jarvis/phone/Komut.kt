@@ -21,6 +21,8 @@ sealed interface Komut {
     data object KameraAc : Komut
     data class Bak(val soru: String) : Komut
     data class Pilot(val istek: String) : Komut
+    data class DersKaydet(val ad: String) : Komut
+    data object DersBitir : Komut
     /** Yapılamayan istek: nedenini söyle. */
     data class Olmaz(val neden: String) : Komut
 }
@@ -169,6 +171,10 @@ object Komutlar {
             tam("(?:pilim|şarjım|pil|şarj) yüzde kaç|kaç (?:şarjım|pilim) (?:var|kaldı)|ne kadar (?:şarjım|pilim) (?:var|kaldı)|(?:pil|şarj) (?:durumu|yüzdesi)") ||
             tel && tam("(?:pili|şarjı|pil|şarj)(?: durumu)?(?: yüzde)?(?: kaç| ne kadar| ne durumda)?(?: kaldı)?")
         ) return Komut.Pil
+
+        Regex("^(?:şimdi )?(?:(?!(?:bu|şu|o|son|bugünkü|yarınki|ilk) )(.{2,30}?) )?ders(?:i|ini) (?:kaydet|kayda al|kaydetmeye başla)$|^(?:bu |şu )?dersi (?:kaydet|kayda al)$|^ders kayd(?:ını|ı) (?:başlat|aç)$")
+            .find(s)?.let { m -> return Komut.DersKaydet(m.groupValues[1].replaceFirstChar { if (it == 'i') "İ" else it.uppercase() }) }
+        if (tam("ders(?:i| kaydı| kaydını)? (?:bitir|bitti|durdur|kapat|sonlandır)|dersi kaydetmeyi (?:bitir|bırak|durdur)|kaydı (?:bitir|durdur)")) return Komut.DersBitir
 
         zaman(t, pcVar)?.let { return it }
         kamera(t)?.let { return it }

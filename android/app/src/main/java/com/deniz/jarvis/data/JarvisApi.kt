@@ -15,6 +15,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 @Serializable
@@ -348,6 +349,22 @@ class JarvisApi(private val settings: Settings) {
     suspend fun look(question: String, jpeg: ByteArray): ChatResponse {
         val image = android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP)
         return call("/api/look", json.encodeToString(LookRequest.serializer(), LookRequest(question, image)), ChatResponse.serializer())
+    }
+
+    /** Ders sesini PC'ye yollar, dersin PC'deki adını döner. Dosya belleğe alınmaz. */
+    suspend fun ders(id: String, ad: String, baslangic: Long, saniye: Int, ses: java.io.File): String = withContext(Dispatchers.IO) {
+        val istek = builder("/api/ders").post(ses.asRequestBody("audio/aac".toMediaType()))
+            .header("Authorization", "Bearer ${settings.token ?: throw ApiException("Önce Ayarlar'dan PC ile eşleştir.", 401)}")
+            .header("X-Ders-Id", id).header("X-Ders-Ad", android.net.Uri.encode(ad)).header("X-Ders-Baslangic", "$baslangic").header("X-Ders-Sn", "$saniye")
+        try {
+            client.newCall(istek.build()).execute().use {
+                val govde = it.body?.string().orEmpty()
+                if (!it.isSuccessful) throw ApiException(detail(govde) ?: "Hata: HTTP ${it.code}", it.code)
+                runCatching { json.parseToJsonElement(govde).jsonObject["ad"]?.jsonPrimitive?.content }.getOrNull() ?: ad.ifBlank { "Ders" }
+            }
+        } catch (e: IOException) {
+            throw ApiException(UNREACHABLE)
+        }
     }
 
     /** Pilot'un bir adımı: ekranın yazılı özeti → komut satırları. */

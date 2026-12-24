@@ -10,6 +10,7 @@ import com.deniz.jarvis.ui.MainViewModel
 
 /**
  * Emülatörde cümle denemek için (adb Türkçe harf yazamıyor). UiAutomation kullanmaz: o, Pilot'un servisini susturur.
+ * -e url <adres> -e kod <eşleşme kodu>: deneme sunucusuna bağlar. "bekle 25" satırı 25 sn bekler.
  * am instrument -w -e c <base64, satır başına bir cümle> -e sn <cümle başına en çok saniye> com.deniz.jarvis.test/com.deniz.jarvis.Surucu
  */
 class Surucu : Instrumentation() {
@@ -19,7 +20,9 @@ class Surucu : Instrumentation() {
         val ac = Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val vm = ViewModelProvider(startActivitySync(ac) as MainActivity)[MainViewModel::class.java]
         Thread.sleep(args.getString("bekle", "4000").toLong())
+        args.getString("url")?.let { u -> runOnMainSync { vm.urlDraft = u; vm.saveServerUrl(); args.getString("kod")?.let(vm::pair) }; Thread.sleep(6000); sendStatus(0, Bundle().apply { putString("sonuc", "eşleşme: ${vm.pairStatus} ${vm.serverUrl} online=${vm.online} ders=${vm.dersDurum.value}") }) }
         for (c in String(Base64.decode(args.getString("c"), 0)).lines().filter { it.isNotBlank() }) {
+            if (c.startsWith("bekle ")) { Thread.sleep(c.removePrefix("bekle ").toLong() * 1000); continue }
             var once = 0; var gitti = false
             runOnMainSync { once = vm.items.size; gitti = vm.send(c) }
             val son = System.currentTimeMillis() + args.getString("sn", "15").toLong() * 1000
