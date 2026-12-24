@@ -1,0 +1,100 @@
+"""Kulak (sürekli dinleme, Tab), Tab tuşu mantığı, kart.   uv run python tests/test_kulak.py"""
+import os, sys, tempfile, time
+os.environ["JARVIS_DATA_DIR"] = tempfile.mkdtemp()
+os.environ["JARVIS_NO_SCHEDULER"] = "1"
+sys.stdout.reconfigure(encoding="utf-8")
+from jarvis.storage import db  # noqa: E402
+if hasattr(db, "init_db"):
+    db.init_db()
+import numpy as np  # noqa: E402
+from jarvis.modules import kure, tus, ultron  # noqa: E402
+from jarvis.voice import kulak as K  # noqa: E402
+bad = 0
+def bak(ad, ok, ek=""):
+    global bad
+    bad += not ok
+    print("OK  " if ok else "FAIL", ad, "" if ok else ek)
+giden = []
+kure._yolla = lambda **k: giden.append(k)
+komut, metin = [], [""]
+okunan = []
+K.ses.soyle = lambda m, kart=None: okunan.append(m)
+def yeni():
+    komut.clear(); okunan.clear(); giden.clear()
+    k = K.Kulak(lambda c: komut.append(c) or ("cevap", "**cevap**"), lambda b: (metin[0], True))
+    return k
+rg = np.random.default_rng(1)
+def ver(k, sn, gen):
+    for _ in range(int(sn * 16000 / 1024)):
+        k.besle((rg.normal(0, gen, 1024)).astype(np.float32))
+def bekle(k):
+    t = time.time()
+    while (k.is_.qsize() or k.mesgul) and time.time() - t < 5: time.sleep(0.02)
+    time.sleep(0.1)
+
+k = yeni(); metin[0] = "Jarvis, saat kaç?"
+ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
+bak("adla başlayan cümle çalışır", komut == ["Jarvis, saat kaç?"], komut)
+bak("cevap okunur, kart gösterilir", okunan == ["cevap"] and any(g.get("kart", {}).get("ben") == "cevap" for g in giden))
+metin[0] = "peki yarın nasıl"
+ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
+bak("cevaptan sonra 8 sn adsız da dinler", komut[-1] == "peki yarın nasıl", komut)
+k = yeni(); metin[0] = "Ultron ışığı aç"
+ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
+bak("Ultron adı komutta kalır", komut == ["Ultron, ışığı aç"], komut)
+k = yeni(); metin[0] = "anne yemek hazır mı"
+ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
+bak("adsız konuşma atılır, kart çıkmaz", komut == [] and not giden, giden[:2])
+cagri = []
+k = yeni(); k.yaz = lambda b: cagri.append(1) or ("", True)
+ver(k, 4, 0.0008); ver(k, 60, 0.004); bekle(k)
+bak("sürekli gürültü Whisper'ı doldurmaz", len(cagri) <= 2, len(cagri))
+k = yeni(); metin[0] = "Jarvis saat kaç"; k.hud_son = time.monotonic()
+ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
+bak("HUD dinlerken kulak susar", komut == [])
+K.acik(False); k = yeni()
+ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
+bak("dinleme kapalıyken duymaz", komut == [])
+metin[0] = "ışığı kapat"; k.tab_bas(); ver(k, 1, 0.02); time.sleep(0.3); k.tab_birak(); bekle(k)
+bak("Tab: adsız ve kapalıyken de çalışır", komut == ["ışığı kapat"], komut)
+bak("Tab: HUD aynı cümleyi almaz", k.tabda())
+k = yeni(); k.tab_bas(); ver(k, 1, 0.02); time.sleep(0.3); k.tab_birak(True); bekle(k)
+bak("Tab + Esc vazgeçer", komut == [] and giden[-1]["kart"]["sure"] == 0)
+K.acik(True)
+k = yeni(); metin[0] = "Sus artık"; K.ses.metin = "Bugün hava çok güzel"; K.ses.dur.clear()
+bak("konuşurken sus", k.isle(np.zeros(16000), "kes", "Bugün hava çok güzel") == "dur" and K.ses.dur.is_set() and komut == [])
+metin[0] = "hava çok"; K.ses.dur.clear()
+bak("kendi yankısı kesmez", k.isle(np.zeros(16000), "kes", "Bugün hava çok güzel") is None and not K.ses.dur.is_set())
+K.ses.metin = ""
+
+# ── Tab tuşu ──
+def tab(**k):
+    o, g = [], []
+    return tus.TabBas(o.append, gonder=lambda x: g.append(x), basili=lambda v: v in k.get("bas", ()), engel=lambda: k.get("engel", False)), o, g
+T, S = tus.TAB, 0.32
+b, o, g = tab(); r = [b.tus(T, True, False), b.tus(T, False, False)]
+bak("kısa Tab aynen gider", r == [True, True] and g == [[(T, True), (T, False)]] and o == [])
+b, o, g = tab(); b.tus(T, True, False); b.tus(T, True, False); time.sleep(S); b.tus(T, True, False); b.tus(T, False, False)
+bak("basılı Tab konuşma, yazıya gitmez", o == [1, 0] and g == [], (o, g))
+b, o, g = tab(); b.tus(T, True, False); r = b.tus(0x41, True, False); b.tus(T, False, False); time.sleep(S)
+bak("hızlı yazışta sıra korunur", r and g == [[(T, True), (T, False), (0x41, True)]] and o == [] and b.durum == "")
+b, o, g = tab(); r = b.tus(T, True, True)
+bak("Alt+Tab'a karışmaz", r is False and b.durum == "")
+b, o, g = tab(bas=(0x10,)); bak("Shift+Tab'a karışmaz", b.tus(T, True, False) is False)
+b, o, g = tab(engel=True); bak("tam ekranda karışmaz", b.tus(T, True, False) is False and b.tus(T, False, False) is False)
+b, o, g = tab(); b.tus(T, True, False); time.sleep(S); r = b.tus(tus.ESC, True, False); b.tus(T, False, False)
+bak("Esc vazgeçirir", r and o == [1, -1] and b.durum == "")
+bak("boşta başka tuşa karışmaz", b.tus(0x41, True, False) is False)
+
+# ── Ayar ──
+bak("küre varsayılan açık", kure.ayar()["acik"] and kure.ayar()["yer"] == "alt")
+db.kv_set("kure", '{"acik": false, "gorunum": "insansi"}')
+bak("eski gizli ayarı bir kez açılır", kure.ayar()["acik"] and kure.ayar()["gorunum"] == "insansi")
+kure._kaydet(acik=False); bak("yeni gizleme kalıcı", not kure.ayar()["acik"])
+from jarvis.router.intents import route as R
+kure.baslat = lambda: True
+bak("küreyi üste al", R("küreyi üst ortaya al").speak == "Üst ortadayım." and kure.ayar()["yer"] == "ust")
+bak("dinlemeyi kapat", R("sürekli dinlemeyi kapat").intent == "dinleme" and not K.acik())
+R("hep dinle"); bak("hep dinle", K.acik())
+sys.stdout.flush()
+print("HATALI:", bad); os._exit(bool(bad))

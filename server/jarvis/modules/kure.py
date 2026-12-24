@@ -1,9 +1,9 @@
-"""Masaüstü küresi (24 Ara): masaüstünde duran küçük, yarı saydam küre ya da insansı yüz. Dinlerken, düşünürken,
-konuşurken canlanır. Tıkla: HUD. Sürükle: taşı. Sağ tık: menü.
+"""Ekran küresi (24 Ara): hep görünen küçük, saydam küre ya da insansı yüz; yanında konuşma kartı. Dinlerken, düşünürken,
+konuşurken biçim değiştirir. Tıkla: HUD. Sürükle: taşı. Sağ tık: menü. Tab basılı: dinler (`modules/tus.py`).
 
 AYRI SÜREÇ (`python -m jarvis.modules.kure`), ajan şeridi gibi: stdin'den {"durum"|"gorunum"|...}, stdout'a {"olay": ...}.
 Çizim numpy ile, piksel piksel saydam pencereye (UpdateLayeredWindow). Odak çalmaz, ekran görüntüsüne girmez, önde tam ekran
-bir program (oyun, video) varken gizlenir. Ayar KV `kure`: {"acik", "gorunum": "kure"|"insansi", "x", "y"}.
+bir program (oyun, video) varken gizlenir. Ayar KV `kure`: {"acik", "gorunum": "kure"|"insansi", "yer": "alt"|"ust", "x", "y"}.
 """
 
 from __future__ import annotations
@@ -31,7 +31,10 @@ def ayar() -> dict:
         d = json.loads(kv_get(KV) or "{}")
     except ValueError:
         d = {}
-    return {"acik": False, "gorunum": "kure", "x": None, "y": None, **(d if isinstance(d, dict) else {})}
+    d = d if isinstance(d, dict) else {}
+    if d.get("surum") != 2:  # 24 Ara, Deniz: küre hep görünsün → eski "gizli" ayarı bir kez sıfırlanır
+        d.pop("acik", None)
+    return {"acik": True, "gorunum": "kure", "yer": "alt", "x": None, "y": None, **d, "surum": 2}
 
 
 def _kaydet(**k) -> dict:
@@ -66,6 +69,16 @@ def _oku(p: subprocess.Popen) -> None:
             _kaydet(gorunum=d["ad"])
         elif olay == "gizle":
             _kaydet(acik=False)
+        elif olay == "yer" and d.get("ad") in ("alt", "ust"):
+            _kaydet(yer=d["ad"], x=None, y=None)
+        elif olay == "tab":
+            from jarvis.voice.kulak import kulak
+
+            kulak.tab_bas() if d["d"] == 1 else kulak.tab_birak(d["d"] < 0)
+        elif olay == "dinleme":
+            from jarvis.voice import kulak
+
+            kulak.acik(bool(d["ac"]))
         elif olay == "hud":
             from jarvis import service
 
@@ -81,7 +94,10 @@ def baslat() -> bool:
         from jarvis.config import SERVER_DIR
 
         exe = sys.executable.replace("python.exe", "pythonw.exe") if sys.executable.endswith("python.exe") else sys.executable
-        a = {**ayar(), "renk": _renk()}
+        from jarvis.modules import ultron
+        from jarvis.voice import kulak
+
+        a = {**ayar(), "renk": _renk(), "mod": ultron.durum()["mod"], "dinleme": kulak.acik()}
         try:
             _proc = subprocess.Popen([exe, "-m", "jarvis.modules.kure", json.dumps(a)], cwd=str(SERVER_DIR), stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8",
@@ -104,7 +120,26 @@ def _renk() -> list:
 
 
 def renk_yolla() -> None:
-    _yolla(renk=_renk())
+    from jarvis.modules import ultron
+
+    _yolla(renk=_renk(), mod="ultron" if ultron.aktif() else "jarvis")
+
+
+def kart(sen: str | None = None, ben: str | None = None, baslik: str = "", sure: float = 8) -> None:
+    """Kürenin yanındaki kart. sure=0 kapatır; None olan satır boş kalır."""
+    _yolla(kart={"sen": (sen or "")[:220], "ben": (ben or "")[:600], "baslik": baslik, "sure": sure})
+
+
+def seviye(v: list[float]) -> None:
+    """Ses yüksekliği: tek değer = mikrofon (anlık), uzun liste = okunan sesin 30 fps zarfı, boş = bitti."""
+    _yolla(seviye=[round(float(x), 2) for x in v[:9000]])
+
+
+def yer(ad: str) -> bool:
+    _kaydet(acik=True, yer=ad, x=None, y=None)
+    ok = baslat()
+    _yolla(yer=ad)
+    return ok
 
 
 def kapat() -> None:
@@ -176,6 +211,7 @@ class Cizer:
         self.gorunum = gorunum
         self.karisim = {k: float(k == "idle") for k in DURUMLAR}
         self.t = self.don = self.sev = 0.0
+        self.gercek: float | None = None  # gerçek ses yüksekliği (varsa salınım yerine bu)
 
     def _yuz(self, rg):
         """Baş, boyun, omuz nokta bulutu: x sağ, y aşağı, z öne. (noktalar, parlaklık)"""
@@ -244,6 +280,8 @@ class Cizer:
             self.karisim[k] += ((k == durum) - self.karisim[k]) * min(1, dt * 6)
         m, t = self.karisim, self.t
         hedef = (0.55 + 0.45 * np.sin(t * 9.0) * np.sin(t * 5.3 + 1)) * m["speaking"] + (0.35 + 0.3 * np.sin(t * 3)) * m["listening"]
+        if self.gercek is not None:
+            hedef = self.gercek
         self.sev += (max(0.0, float(hedef)) - self.sev) * min(1, dt * 14)
         self.don += dt * (0.35 + 1.3 * m["thinking"] + 0.4 * m["speaking"])
         nefes = 1 + 0.02 * np.sin(t * 1.3)
@@ -328,7 +366,7 @@ def _pencere(a: dict) -> None:
 
     # ÖNCE çizici: başka bir iş parçacığı stdin borusunu beklerken numpy'nin DLL yüklemesi kilitleniyor (pencere hiç açılmıyordu)
     olcek = max(1.0, u.GetDpiForSystem() / 96)
-    n = int(150 * olcek)
+    n = int(132 * olcek)
     c = Cizer(n, a.get("gorunum") or "kure", a.get("renk"))
     c.kare("idle", 0.01)
     gelen: queue.Queue = queue.Queue()
@@ -355,12 +393,19 @@ def _pencere(a: dict) -> None:
         u.GetMonitorInfoW(h, ctypes.byref(m))
         return m
 
+    def yerlestir(ad: str) -> tuple[int, int]:
+        r = monitor(u.MonitorFromPoint(w.POINT(0, 0), 1)).work
+        if ad == "ust":
+            return (r.left + r.right - n) // 2, r.top + int(2 * olcek)
+        return r.right - n - int(10 * olcek), r.bottom - n - int(8 * olcek)
+
     x, y = a.get("x"), a.get("y")
-    # Kayıtlı yer artık bir monitörde değilse (yan ekran çıkarıldı) sağ alta dön
+    # Kayıtlı yer artık bir monitörde değilse (yan ekran çıkarıldı) köşesine dön
     if x is None or y is None or not u.MonitorFromPoint(w.POINT(int(x) + n // 2, int(y) + n // 2), 0):
-        is_ = monitor(u.MonitorFromPoint(w.POINT(0, 0), 1)).work
-        x, y = is_.right - n - int(16 * olcek), is_.bottom - n - int(16 * olcek)
-    st = {"x": int(x), "y": int(y), "sur": None, "oynadi": False, "bitti": False, "durum": "idle", "zaman": time.monotonic()}
+        x, y = yerlestir(a.get("yer") or "alt")
+    st = {"x": int(x), "y": int(y), "sur": None, "oynadi": False, "bitti": False, "durum": "idle", "zaman": time.monotonic(),
+          "mod": a.get("mod") or "jarvis", "dinleme": bool(a.get("dinleme", True)), "seviye": [], "sev0": 0.0, "gizli": True}
+    kr = {"sen": "", "ben": "", "baslik": "", "bitis": 0.0, "alfa": 0.0, "h": 0, "ciz": False}
 
     def fare() -> tuple[int, int]:
         p = w.POINT()
@@ -371,6 +416,9 @@ def _pencere(a: dict) -> None:
         m = u.CreatePopupMenu()
         u.AppendMenuW(m, 0, 1, "HUD'u aç")
         u.AppendMenuW(m, 0, 2, "Küre görünümü" if c.gorunum == "insansi" else "İnsansı görünüm")
+        u.AppendMenuW(m, 0, 4, "Üst ortaya al")
+        u.AppendMenuW(m, 0, 5, "Sağ alta al")
+        u.AppendMenuW(m, 8 if st["dinleme"] else 0, 6, "Sürekli dinle (\"Jarvis, …\")")
         u.AppendMenuW(m, 0x800, 0, None)
         u.AppendMenuW(m, 0, 3, "Gizle (\"küreyi göster\" ile geri gelir)")
         u.SetForegroundWindow(h)  # yoksa dışarı tıklayınca menü kapanmaz
@@ -384,6 +432,13 @@ def _pencere(a: dict) -> None:
         elif s == 3:
             soyle(olay="gizle")
             st["bitti"] = True
+        elif s in (4, 5):
+            ad = "ust" if s == 4 else "alt"
+            st["x"], st["y"] = yerlestir(ad)
+            soyle(olay="yer", ad=ad)
+        elif s == 6:
+            st["dinleme"] = not st["dinleme"]
+            soyle(olay="dinleme", ac=st["dinleme"])
 
     def olay(h, msg, wp, lp):
         if msg == 0x201:  # sol tuş
@@ -426,6 +481,51 @@ def _pencere(a: dict) -> None:
     bits = vp()
     bih = BIH(s=40, w=n, h=-n, p=1, bit=32)
     g.SelectObject(mdc, g.CreateDIBSection(mdc, ctypes.byref(bih), 0, ctypes.byref(bits), None, 0))
+    # Konuşma kartı: ikinci saydam pencere, tıklama geçirmez
+    from jarvis.modules.kart import Kart
+
+    kc = Kart(olcek)
+    ken, kboy = kc.en, int(330 * olcek)
+    hk = u.CreateWindowExW(0x80000 | 0x8 | 0x80 | 0x08000000 | 0x20, "JarvisKure", "Jarvis kartı", 0x80000000, 0, 0, ken, kboy,
+                           None, None, inst, None)
+    if not a.get("yakala"):
+        u.SetWindowDisplayAffinity(hk, 0x11)
+    kdc = g.CreateCompatibleDC(sdc)
+    kbits = vp()
+    kbih = BIH(s=40, w=ken, h=-kboy, p=1, bit=32)
+    g.SelectObject(kdc, g.CreateDIBSection(kdc, ctypes.byref(kbih), 0, ctypes.byref(kbits), None, 0))
+
+    def kart_bas(simdi: float, dt: float) -> None:
+        hedef = 1.0 if simdi < kr["bitis"] else 0.0
+        if hedef == kr["alfa"] == 0:
+            return
+        kr["alfa"] += (hedef - kr["alfa"]) * min(1, dt * 12)
+        if abs(hedef - kr["alfa"]) < 0.01:
+            kr["alfa"] = hedef
+        if kr["ciz"]:
+            kr["ciz"] = False
+            ad = "Ultron" if st["mod"] == "ultron" else "Jarvis"
+            kr["h"] = kc.ciz(kbits, ken, kboy, kr["baslik"] or ad, kr["sen"], kr["ben"], c.RENK["idle"], st["mod"] == "ultron")
+        al = monitor(u.MonitorFromWindow(h, 2)).work
+        orta_x, orta_y = st["x"] + n // 2, st["y"] + n // 2
+        bos = int(4 * olcek)
+        if orta_x > (al.left + al.right) * 0.62 and orta_x + n // 2 + ken > al.right:
+            kx, ky = st["x"] - ken - bos, orta_y - kr["h"] // 2  # küre sağda: kart solunda
+        elif orta_x < al.left + n * 2:
+            kx, ky = st["x"] + n + bos, orta_y - kr["h"] // 2
+        else:
+            kx = orta_x - ken // 2
+            ky = st["y"] + n if orta_y < (al.top + al.bottom) // 2 else st["y"] - kr["h"]
+        kx = max(al.left + bos, min(kx, al.right - ken - bos))
+        ky = max(al.top + bos, min(ky, al.bottom - kr["h"] - 2 * bos)) + int((1 - kr["alfa"]) * 14 * olcek)
+        u.UpdateLayeredWindow(hk, None, ctypes.byref(w.POINT(kx, ky)), ctypes.byref(w.SIZE(ken, max(1, kr["h"]))), kdc,
+                              ctypes.byref(w.POINT(0, 0)), 0, ctypes.byref(BLEND(0, 0, int(255 * kr["alfa"]), 1)), 2)
+        u.ShowWindow(hk, 4 if kr["alfa"] > 0 else 0)
+
+    if a.get("tab", True):
+        from jarvis.modules.tus import TabBas
+
+        threading.Thread(target=TabBas(lambda d: soyle(olay="tab", d=d), lambda: st["gizli"]).calis, daemon=True, name="tab").start()
     u.ReleaseDC(None, sdc)
     blend = BLEND(0, 0, 255, 1)
 
@@ -460,6 +560,17 @@ def _pencere(a: dict) -> None:
                     c.gorunum = d["gorunum"]
                 if d.get("renk"):
                     c.RENK = c.renkler(*d["renk"])
+                if d.get("mod"):
+                    st["mod"], kr["ciz"] = d["mod"], True
+                if d.get("yer") in ("alt", "ust"):
+                    st["x"], st["y"] = yerlestir(d["yer"])
+                if "seviye" in d:
+                    st["seviye"], st["sev0"] = d["seviye"], time.monotonic()
+                if isinstance(d.get("kart"), dict):
+                    k = d["kart"]
+                    kr["bitis"] = time.monotonic() + float(k.get("sure") or 0)
+                    if k.get("sure"):
+                        kr.update(sen=k.get("sen") or "", ben=k.get("ben") or "", baslik=k.get("baslik") or "", ciz=True)
         except queue.Empty:
             pass
         simdi = time.monotonic()
@@ -471,18 +582,24 @@ def _pencere(a: dict) -> None:
             bak = simdi
             g2 = tam_ekran()
             if g2 != gizli:
-                gizli = g2
+                gizli = st["gizli"] = g2
                 u.ShowWindow(h, 0 if gizli else 4)
+                if gizli:
+                    u.ShowWindow(hk, 0)
             if not gizli:
                 u.SetWindowPos(h, w.HWND(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10)  # üstte kal; taşıma, boyutlama, etkinleştirme yok
         if not gizli:
+            sv = st["seviye"]
+            i = int((simdi - st["sev0"]) * 30)
+            c.gercek = None if not sv else sv[0] if len(sv) == 1 else sv[i] if i < len(sv) else 0.0
+            kart_bas(simdi, min(0.1, simdi - son))
             img = c.kare(st["durum"], min(0.1, simdi - son))
             ctypes.memmove(bits, img.ctypes.data, n * n * 4)
             u.UpdateLayeredWindow(h, None, ctypes.byref(w.POINT(st["x"], st["y"])), ctypes.byref(w.SIZE(n, n)), mdc,
                                   ctypes.byref(w.POINT(0, 0)), 0, ctypes.byref(blend), 2)
         son = simdi
-        hizli = st["durum"] != "idle" or st["sur"]
-        time.sleep(max(0.004, (0.3 if gizli else 1 / 30 if hizli else 1 / 14) - (time.monotonic() - simdi)))
+        hizli = st["durum"] != "idle" or st["sur"] or (0 < kr["alfa"] < 1) or simdi < kr["bitis"] and kr["alfa"] < 1
+        time.sleep(max(0.004, (0.3 if gizli else 1 / 40 if hizli else 1 / 20) - (time.monotonic() - simdi)))
 
 
 if __name__ == "__main__":

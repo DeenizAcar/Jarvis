@@ -438,7 +438,7 @@
   }
 
   async function tema() {
-    try { hud.setTheme(await (await api("/api/mod", {}, 5000)).json()); } catch (_) {}
+    try { hud.setTheme(await (await api("/api/mod?dinle=" + (listenOn && lsNode ? 1 : 0), {}, 5000)).json()); } catch (_) {}
   }
 
   function stopAudio() {

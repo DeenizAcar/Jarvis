@@ -1580,6 +1580,26 @@ def _kure(t: str) -> RouterReply:
     return _say("kure", "Buradayım, masaüstünde." if ok else "Küreyi açamadım.")
 
 
+_KURE_YER = re.compile(r"^küreyi (ekranın )?(?P<y>üste|yukarı|üst ortaya|orta üste|sağ alta|aşağı|alta|köşeye)( al| taşı| koy| getir)$")
+_DINLEME = re.compile(r"^(sürekli |beni )?dinlemeyi (?P<v>aç|kapat|bırak|başlat|durdur)$|^(?P<h>beni dinleme|dinleme artık)$|^(?P<e>(hep|sürekli) dinle)$")
+
+
+def _kure_yer(t: str) -> RouterReply:
+    from jarvis.modules import kure
+
+    ust = _KURE_YER.match(t).group("y") in ("üste", "yukarı", "üst ortaya", "orta üste")
+    ok = kure.yer("ust" if ust else "alt")
+    return _say("kure", ("Üst ortadayım." if ust else "Sağ alttayım.") if ok else "Küreyi açamadım.")
+
+
+def _dinleme(t: str) -> RouterReply:
+    from jarvis.voice import kulak
+
+    m = _DINLEME.match(t)
+    ac = kulak.acik(bool(m.group("e")) or m.group("v") in ("aç", "başlat"))
+    return _say("dinleme", "Dinliyorum. Adımla seslen yeter." if ac else "Sürekli dinlemeyi kapattım. Tab'a basılı tutunca yine duyarım.")
+
+
 _RENK = re.compile(r"^(küre(nin|yi)?|jarvis|jarvisin|arayüz(ün|ü)?|hud(un|unu|u)?|temay?ı?|tema)? ?(rengi(ni)?|renk)? ?(?P<r>mavi|kırmızı|yeşil|mor|turuncu|pembe|beyaz)"
                    r"( renk)?( yap| olsun|ya çevir|ye çevir|ya dön)$")
 _GORUNUM = re.compile(r"^(?P<a>halka|eski|parçacık|yeni) (hud |arayüz )?görünüm(e|ü|üne)?( geç| aç| dön| yap)?$")
@@ -1605,6 +1625,8 @@ def _gorunum(t: str) -> RouterReply:
 
 INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("kure", _KURE, _kure),
+    ("kure_yer", _KURE_YER, _kure_yer),
+    ("dinleme", _DINLEME, _dinleme),
     ("renk", _RENK, _renk),
     ("gorunum", _GORUNUM, _gorunum),
     ("ekran", _EKRAN_BAK, _ekran_bak),

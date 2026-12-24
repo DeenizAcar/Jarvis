@@ -79,7 +79,7 @@ for c in ("dün Ultron'u izledik", "saat kaç Ultron", "ultronun rengi ne"):
     R(c) if c.startswith("saat") else None
     bak(f"başta değilse geçmez: {c}", not ultron.hitap(c) and not ultron.aktif())
 R("Ultron saat kaç", from_model=True); bak("Claude adla da açamaz", not ultron.aktif())
-from jarvis.api.app import _hitapli
+from jarvis.voice.kulak import _hitapli
 bak("dinleme adı taşır", _hitapli("Ultron ışığı aç", "ışığı aç") == "Ultron, ışığı aç" and _hitapli("ışığı aç", "ışığı aç") == "ışığı aç" and _hitapli("Jarvis?", "") == "Jarvis")
 intents._do_power, core.start = eski, eski_start
 

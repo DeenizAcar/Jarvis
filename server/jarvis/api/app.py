@@ -47,6 +47,8 @@ async def lifespan(_app: FastAPI):
         threading.Thread(target=apps.start_apps, daemon=True, name="apps-warmup").start()
         _wol()
         from jarvis.modules import kure
+        from jarvis.voice import kulak
+        kulak.baslat(asyncio.get_running_loop())
         threading.Thread(target=kure.acilis, daemon=True, name="kure-acilis").start()
     yield
     if scheduler:
@@ -270,10 +272,14 @@ def _wol_refresh() -> None:
 
 
 @app.get("/api/mod")
-def api_mod(device: Device = Depends(require_device)) -> dict:
+def api_mod(dinle: int = 0, device: Device = Depends(require_device)) -> dict:
     """Ultron modu ve renkler: HUD birkaç saniyede bir bakar."""
     from jarvis.modules import ultron
 
+    if dinle and device.id is None:  # HUD dinliyor: kulak aynı cümleyi ikinci kez işlemesin
+        from jarvis.voice.kulak import kulak
+
+        kulak.hud_son = time.monotonic()
     return ultron.durum()
 
 
@@ -527,23 +533,16 @@ async def api_pilot_stop(device: Device = Depends(require_device)) -> dict:
     return {"ok": True}
 
 
-def _hitapli(duyulan: str, komut: str) -> str:
-    """Hangi adla başladıysa komutun başına konur: modu yönlendirici buna göre değiştirir."""
-    from jarvis.modules import ultron
-
-    ad = {True: "Ultron", False: "Jarvis"}.get(ultron.hitap(duyulan))
-    if not ad or ultron.komut(komut) is not None:
-        return komut or "jarvis"
-    return f"{ad}, {komut}" if komut else ad
-
-
 @app.post("/api/voice/listen")
 async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0,
                            device: Device = Depends(require_device)) -> dict:
     """HUD sürekli dinleme: bir konuşma parçası → Jarvis'e mi söylendi? Komutu ÇALIŞTIRMAZ (HUD /api/chat'e yollar).
     Jarvis'e söylenmeyen konuşmanın metni döndürülmez, loglanmaz, saklanmaz."""
-    from jarvis.voice import wake
+    from jarvis.voice import kulak, wake
+    from jarvis.voice.kulak import _hitapli
 
+    if device.id is None and kulak.kulak.tabda():
+        return {"addressed": False}  # Tab basılı: aynı cümleyi kulak işliyor
     try:
         heard = await _hear(request, device, vad=False)  # HUD konuşmayı zaten ayırdı
     except HTTPException as e:

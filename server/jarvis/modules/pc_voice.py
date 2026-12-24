@@ -6,10 +6,8 @@
 from __future__ import annotations
 
 import ctypes
-import io
 import logging
 import threading
-import wave
 
 from jarvis.testguard import real_effect
 
@@ -48,31 +46,9 @@ def session_unlocked() -> bool:
 def speak_on_pc(text: str) -> bool:
     """Metni PC hoparlöründen söyler (HUD açık olmasa da). Engellemez."""
     def run():
-        import winsound
+        from jarvis.voice import kulak
 
-        import numpy as np
-        from faster_whisper.audio import decode_audio
-
-        from jarvis.voice import tts
-
-        try:
-            speech = tts.synthesize(text)
-            pcm = decode_audio(io.BytesIO(speech.audio), sampling_rate=22050)
-            buf = io.BytesIO()
-            with wave.open(buf, "wb") as w:
-                w.setnchannels(1)
-                w.setsampwidth(2)
-                w.setframerate(22050)
-                w.writeframes((np.clip(pcm, -1, 1) * 32767).astype("<i2").tobytes())
-            from jarvis.modules import kure
-
-            kure.durum("speaking")
-            try:
-                winsound.PlaySound(buf.getvalue(), winsound.SND_MEMORY)
-            finally:
-                kure.durum("idle")
-        except Exception:
-            log.exception("PC'de seslendirilemedi")
+        kulak.ses.soyle(text, {"ben": text, "sure": max(6, len(text) / 12)})
 
     threading.Thread(target=run, daemon=True, name="pc-speak").start()
     return True
