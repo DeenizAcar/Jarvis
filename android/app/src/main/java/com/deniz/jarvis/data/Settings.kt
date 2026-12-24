@@ -40,6 +40,16 @@ class Settings(context: Context) {
         get() = prefs.getString("wol_broadcast", null)
         set(value) = prefs.edit { putString("wol_broadcast", value) }
 
+    /** Rehber izni bir kez sorulur ("annemi ara"); reddedilirse her aramada yeniden sorulmaz. */
+    var rehberSoruldu: Boolean
+        get() = prefs.getBoolean("rehber_soruldu", false)
+        set(value) = prefs.edit { putBoolean("rehber_soruldu", value) }
+
+    /** Kamera açıkken bekleyen soru. */
+    var fotoSoru: String
+        get() = prefs.getString("foto_soru", null) ?: ""
+        set(value) = prefs.edit { putString("foto_soru", value) }
+
     val deviceName: String
         get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 }

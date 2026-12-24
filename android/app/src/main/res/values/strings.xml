@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Jarvis</string>
+    <string name="pilot_ad">Jarvis Pilot</string>
+    <string name="pilot_aciklama">Jarvis\'e "telefonda ..." diye bir iş verdiğinde ekranı okur ve senin yerine dokunur. Sen istemeden hiçbir şey okumaz. Göndermeden, satın almadan, silmeden ya da aramadan önce sorar. Banka, ödeme, şifre ve e-Devlet ekranlarına girmez. Durdurmak için üstteki DUR düğmesine ya da iki kez ses kısma tuşuna bas.</string>
 </resources>

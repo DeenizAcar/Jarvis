@@ -96,6 +96,19 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
+        Section("Pilot (telefonu Jarvis kullansın)") {
+            Text(
+                if (vm.pilotAcik) "Açık. Örnek: \"telefonda ayarlardan koyu modu aç\". Göndermeden, satın almadan, silmeden ya da aramadan önce sorar; " +
+                    "banka, ödeme, şifre ve e-Devlet ekranlarına girmez. İş sırasında ekrandaki yazılar PC'ndeki Claude'a gider."
+                else "Kapalı. Açmak için: Erişilebilirlik → Yüklü uygulamalar → Jarvis Pilot → Aç.\n\n\"Kısıtlı ayar\" derse: " +
+                    "Ayarlar → Uygulamalar → Jarvis → sağ üst ⋮ → Kısıtlı ayarlara izin ver, sonra yeniden dene.\n\n" +
+                    "Bazı banka uygulamaları bu izin açıkken uyarı verebilir ya da açılmayabilir; öyle olursa buradan kapat.",
+            )
+            OutlinedButton(onClick = {
+                if (vm.pilotAcik) vm.pilotKapat() else context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }) { Text(if (vm.pilotAcik) "Pilot'u kapat" else "Erişilebilirlik ayarını aç") }
+        }
+
         Section("PC adresi") {
             OutlinedTextField(
                 value = vm.urlDraft,

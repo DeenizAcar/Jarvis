@@ -139,4 +139,52 @@ for g in ("kure", "insansi"):
     bak(f"küre çizimi {g}: dolu, köşeler saydam, durum rengi değişir", k[-1][..., 3].max() > 150 and not k[-1][:8, :8, 3].any()
         and k[2][..., 0].sum() > k[2][..., 2].sum() and k[-1][..., 2].sum() > k[-1][..., 0].sum()
         and (k[-1][..., :3].max(-1) <= k[-1][..., 3].astype(int) + 1).all())
+# ── Telefon: kamera ve Pilot beyni ──
+import base64  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from jarvis.api import app as api  # noqa: E402
+from jarvis.api.app import require_device  # noqa: E402
+from jarvis.brain.claude_bridge import BrainReply  # noqa: E402
+from jarvis.modules import telefon  # noqa: E402
+from jarvis.storage.db import Device  # noqa: E402
+c = TestClient(api.app)
+bak("telefon uçları anahtarsız kapalı", all(c.post(u, json={}).status_code in (401, 403) for u in ("/api/look", "/api/pilot", "/api/pilot/stop")))
+api.app.dependency_overrides[require_device] = lambda: Device(id=1, name="t", token_hash="x")
+gelen = {}
+class SahteKopru:
+    class cfg: model = "sonnet"
+    exe, workdir = "claude", "."
+    def tek(s, sistem, istem, png=None, araclar="", sure=90, tur="image/png"):
+        gelen.update(istem=istem, png=png, tur=tur, araclar=araclar)
+        return BrainReply(True, "Kahve.", "Kahve fincanı.")
+    def _reply(s, d, *a): return BrainReply(False, "Limit doldu.", "Limit doldu.", error="quota")
+eski_kopru, cb.kopru = cb.kopru, lambda: SahteKopru()
+jpg = b"\xff\xd8\xff" + b"0" * 200
+r = c.post("/api/look", json={"question": "bu ne", "image": base64.b64encode(jpg).decode()})
+bak("kamera: fotoğraf Claude'a jpeg gider, aracı yok", r.status_code == 200 and r.json()["speak"] == "Kahve." and gelen["png"] == jpg and gelen["tur"] == "image/jpeg" and gelen["araclar"] == "", r.text)
+bak("kamera: jpeg olmayan reddedilir", c.post("/api/look", json={"question": "x", "image": base64.b64encode(b"MZ" + b"0" * 200).decode()}).status_code == 422)
+bak("kamera: çok büyük reddedilir", c.post("/api/look", json={"question": "x", "image": "A" * 2_200_000}).status_code == 413)
+acilan = []
+class SahteCanli:
+    def __init__(s, args, env, cwd, sid, sig):
+        s.sig, s.turns, s.args = sig, 0, args; s.kapali = False; acilan.append(s)
+    def alive(s): return not s.kapali
+    def ask(s, m, sure):
+        s.turns += 1; s.son = m
+        if s.sig == ("bir",): return {"is_error": True, "result": "limit"}
+        return {"result": 'open "Ayarlar"'}
+    def close(s): s.kapali = True
+eski = cb._Live, cb._token_order
+cb._Live, cb._token_order = SahteCanli, lambda: [("bir", "t1"), ("iki", "t2")]
+def adim(ilk=False): return c.post("/api/pilot", json={"request": "koyu modu aç", "done": ["a -> ok"], "screen": "App: X", "first": ilk})
+r = adim(True)
+bak("pilot: ilk hesap dolunca ikincisi cevaplar", r.json() == {"text": 'open "Ayarlar"'} and acilan[0].kapali and "koyu modu aç" in acilan[1].son, r.text)
+bak("pilot: aracı ve PC komutu yok", acilan[1].args[acilan[1].args.index("--tools") + 1] == "" and "--json-schema" not in acilan[1].args)
+cb._token_order = lambda: [("iki", "t2")]
+n = len(acilan); [adim() for _ in range(9)]
+bak("pilot: süreç sürer, 8 ekranda bir yenilenir", len(acilan) == n + 1, len(acilan) - n)
+c.post("/api/pilot/stop"); bak("pilot: bitince süreç kapanır", telefon._surec is None and all(a.kapali for a in acilan))
+cb._token_order = lambda: [("bir", "t1")]
+r = adim(True); bak("pilot: limit dolunca anlaşılır hata", r.status_code == 503 and r.json()["detail"] == "Limit doldu.", r.text)
+cb._Live, cb._token_order = eski; cb.kopru = eski_kopru; api.app.dependency_overrides.clear()
 print("HATALI:", bad); sys.exit(1 if bad else 0)

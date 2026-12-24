@@ -22,9 +22,18 @@ import androidx.lifecycle.viewModelScope
 import com.deniz.jarvis.JarvisApp
 import com.deniz.jarvis.data.ApiException
 import com.deniz.jarvis.data.CalendarSync
+import com.deniz.jarvis.phone.Foto
+import com.deniz.jarvis.phone.Komut
+import com.deniz.jarvis.phone.Komutlar
+import com.deniz.jarvis.phone.Telefon
+import com.deniz.jarvis.pilot.PilotService
 import com.deniz.jarvis.push.FcmRegistrar
 import com.deniz.jarvis.voice.Player
 import com.deniz.jarvis.voice.Recorder
+import com.deniz.jarvis.voice.YerelSes
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -44,6 +53,9 @@ data class ChatItem(
     val voice: String? = null,
     /** Günaydın/sabah özeti: arkada kısık müzikle okunur. */
     val music: Boolean = false,
+    /** Telefonun kendi yaptığı iş: PC'nin geçmişinde yok. */
+    val local: Boolean = false,
+    val photo: ImageBitmap? = null,
 )
 
 /** Arkasında müzik çalınan cevaplar (PC'deki hud/index.html ile aynı liste). */
@@ -60,6 +72,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var nextKey = 0L
     private val recorder = Recorder(app)
     private val player = Player(app)
+    private val telefon = Telefon(app)
+    private val yerelSes = YerelSes(app)
 
     val items = mutableStateListOf<ChatItem>()
     var sending by mutableStateOf(false)
@@ -139,7 +153,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { api.messages() }.onSuccess { list ->
                 if (sending || recording || speakingKey != null) return@onSuccess // süren konuşmayı bozma
                 // PC'ye hiç gitmemiş son mesajlar (bağlantı yokken yazılan + hata balonu) listede kalsın
-                val unsent = if (items.lastOrNull()?.failed == true) items.takeLastWhile { it.serverId == null } else emptyList()
+                val unsent = if (items.lastOrNull()?.let { it.failed || it.local } == true) items.takeLastWhile { it.serverId == null } else emptyList()
                 items.clear()
                 list.forEach {
                     items += ChatItem(nextKey++, it.role == "user", it.text, it.source, it.source == "error",
@@ -156,11 +170,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Gönderildiyse true (giriş kutusu ancak o zaman temizlenir). */
     fun send(text: String): Boolean {
         val t = text.trim()
-        if (t.isEmpty() || sending || !paired) return false
-        items += ChatItem(nextKey++, fromUser = true, text = t)
+        if (t.isEmpty() || sending) return false
+        val komut = Komutlar.coz(t, pcVar = online == true)
+        if (komut == null && !paired) return false
+        if (komut !is Komut.Bak) items += ChatItem(nextKey++, fromUser = true, text = t, local = komut != null)
         sending = true
         viewModelScope.launch {
             try {
+                if (komut != null && yerelYap(komut, t, sesli = false)) return@launch
+                if (!paired) throw ApiException("Bunu PC'deki Jarvis yapabilir; önce Ayarlar'dan eşleştir.")
                 val r = api.chat(t)
                 items += ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id, music = r.intent in MUSIC_INTENTS)
             } catch (e: ApiException) {
@@ -198,6 +216,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (recording || sending || !paired) return
         stopSpeaking()
         voiceHint = null
+        if (online == false && yerelSes.duyabilir()) return yerelDinle()
         if (!recorder.start()) {
             voiceHint = "Mikrofon açılamadı."
             return
@@ -219,6 +238,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun finishRecording(cancel: Boolean = false) {
         if (!recording) return
         recording = false
+        if (yerelKulak) {
+            if (cancel) { yerelKulak = false; yerelSes.kapat() } else { sending = true; yerelSes.birak() }
+            return
+        }
         val file = recorder.stop()
         if (cancel) return
         if (file == null) {
@@ -231,11 +254,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val filler = startFiller()
         viewModelScope.launch {
             try {
-                val r = api.voice(file)
+                val duyulan = api.stt(file)
+                if (duyulan.unsure) throw ApiException("Tam anlayamadım (“${duyulan.text.take(60)}” gibi duydum). Tekrar söyler misin?", 422)
+                if (duyulan.text.isBlank()) throw ApiException("Seni duyamadım, tekrar söyler misin?", 422)
+                replace(placeholder.key) { it.copy(text = duyulan.text) }
+                lastHeard = duyulan.text
+                val komut = Komutlar.coz(duyulan.text, pcVar = true)
+                if (komut != null) {
+                    replace(placeholder.key) { it.copy(local = true) }
+                    if (yerelYap(komut, duyulan.text, sesli = true)) return@launch
+                    replace(placeholder.key) { it.copy(local = false) }
+                }
+                val r = api.chat(duyulan.text)
                 filler.cancel()
                 withTimeoutOrNull(2_500) { while (fillerPlaying) delay(40) } // dolgu cümlesi bitsin, üst üste binmesin
-                replace(placeholder.key) { it.copy(text = r.heard ?: "🎤") }
-                lastHeard = r.heard ?: ""
                 lastReply = r.speak
                 val reply = ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id, music = r.intent in MUSIC_INTENTS)
                 items += reply
@@ -316,6 +348,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopSpeaking() {
         player.stop()
+        yerelSes.sus()
         speakingKey = null
     }
 
@@ -346,6 +379,142 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         recorder.stop()
         player.stop()
+        yerelSes.bitir()
+    }
+
+    // ── Telefonun kendi işleri (24 Ara): anında komutlar, kamera, Pilot ──
+    /** "annemi ara" ilk kez denince rehber izni istenir; cevap gelince komut sürer (JarvisRoot). */
+    var rehberSor by mutableStateOf(false)
+    private var rehberCevap: CompletableDeferred<Unit>? = null
+
+    fun rehberCevaplandi() { rehberSor = false; rehberCevap?.complete(Unit) }
+
+    /** true: burada bitti. false: cümle PC'ye gitsin. */
+    private suspend fun yerelYap(k: Komut, metin: String, sesli: Boolean): Boolean {
+        when (k) {
+            is Komut.Bak -> { cek(if (k.soru == metin) metin else k.soru, sesli); return true }
+            is Komut.Pilot -> { pilot(k.istek, sesli); return true }
+            is Komut.KisiAra -> if (!telefon.rehberIzni() && !settings.rehberSoruldu) {
+                settings.rehberSoruldu = true
+                rehberCevap = CompletableDeferred()
+                rehberSor = true
+                rehberCevap?.await()
+            }
+            else -> {}
+        }
+        yerelCevap(telefon.yap(k) ?: return false, sesli)
+        return true
+    }
+
+    private fun yerelCevap(metin: String, sesli: Boolean) {
+        val item = ChatItem(nextKey++, false, metin, "telefon", local = true)
+        items += item
+        lastReply = metin
+        if (sesli) yerelSoyle(item)
+    }
+
+    private fun yerelSoyle(item: ChatItem) {
+        stopSpeaking()
+        speakingKey = item.key
+        playing = true
+        yerelSes.soyle(item.text) { viewModelScope.launch { if (speakingKey == item.key) { speakingKey = null; playing = false; speechLevel = 0f } } }
+        viewModelScope.launch { // telefonun kendi sesinin zarfı yok: HUD yumuşak bir dalgayla konuşur
+            var t = 0.0
+            while (speakingKey == item.key) { t += 0.033; speechLevel = (0.35 + 0.25 * kotlin.math.sin(t * 17) * kotlin.math.sin(t * 5)).toFloat(); delay(33) }
+        }
+    }
+
+    // PC kapalıyken bas-konuş: telefonun kendi ses tanıması
+    private var yerelKulak = false
+
+    private fun yerelDinle() {
+        yerelKulak = true
+        recording = true
+        yerelSes.dinle { duyulan ->
+            val iptal = !yerelKulak
+            yerelKulak = false; recording = false; sending = false; micLevel = 0f
+            if (iptal) return@dinle
+            if (duyulan == null) { voiceHint = "Seni duyamadım, tekrar söyler misin?"; return@dinle }
+            lastHeard = duyulan
+            val k = Komutlar.coz(duyulan, pcVar = false)
+            if (k !is Komut.Bak) items += ChatItem(nextKey++, true, duyulan, local = true)
+            sending = true
+            viewModelScope.launch {
+                try {
+                    if (k == null || !yerelYap(k, duyulan, sesli = true))
+                        yerelCevap("Bilgisayara ulaşamıyorum. Şu an yalnız telefonun kendi işlerini yapabilirim: alarm, fener, ses, arama, uygulama açma.", sesli = true)
+                } finally { sending = false }
+            }
+        }
+        viewModelScope.launch { while (yerelKulak && recording) { micLevel = yerelSes.seviye; delay(80) } }
+    }
+
+    // Kamera
+    /** Kamera açılsın mı (JarvisRoot okuyup sıfırlar). */
+    var kameraIste by mutableStateOf(false)
+    private var fotoSesli = false
+
+    fun cek(soru: String, sesli: Boolean = false) {
+        if (!paired) { voiceHint = "Fotoğrafa PC'deki Claude bakıyor; önce Ayarlar'dan eşleştir."; return }
+        settings.fotoSoru = soru.trim() // kamera açıkken Android uygulamayı öldürebilir: soru kaybolmasın
+        fotoSesli = sesli
+        kameraIste = true
+    }
+
+    /** Galeriden seçilecek fotoğrafın sorusu. */
+    fun fotoSorusu(soru: String) { settings.fotoSoru = soru.trim(); fotoSesli = false }
+
+    /** Çekmekten vazgeçildi: yazılan soru kutuya geri döner. */
+    fun fotoVazgecildi() {
+        if (draft.isBlank() && !fotoSesli && settings.fotoSoru != Komutlar.BAK) draft = settings.fotoSoru
+        settings.fotoSoru = ""
+    }
+
+    fun fotoGeldi(uri: android.net.Uri) {
+        val soru = settings.fotoSoru.ifBlank { Komutlar.BAK }
+        settings.fotoSoru = ""
+        if (sending) return
+        sending = true
+        viewModelScope.launch {
+            try {
+                val (jpeg, kucuk) = withContext(Dispatchers.IO) { Foto.hazirla(getApplication(), uri) }
+                    ?: throw ApiException("Fotoğraf okunamadı, tekrar çeker misin?")
+                items += ChatItem(nextKey++, true, soru, photo = kucuk.asImageBitmap())
+                lastHeard = soru
+                val r = api.look(soru, jpeg)
+                val cevap = ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id)
+                items += cevap
+                lastReply = r.speak
+                if (fotoSesli) speak(cevap)
+            } catch (e: ApiException) {
+                showError(e)
+            } finally {
+                sending = false
+                Foto.sil(getApplication())
+            }
+        }
+    }
+
+    // Pilot
+    /** Erişilebilirlik ayarından açık mı (Ayarlar ekranı gösterir). */
+    var pilotAcik by mutableStateOf(PilotService.acik != null)
+        private set
+
+    fun pilotKapat() { PilotService.acik?.disableSelf(); pilotAcik = false }
+
+    private fun pilot(istek: String, sesli: Boolean) {
+        val p = PilotService.acik
+        if (p == null) {
+            yerelCevap("Bunun için Pilot'u açman gerek: Ayarlar sayfasında Pilot bölümü nasıl açılacağını anlatıyor.", sesli)
+            requestedTab = 2
+            return
+        }
+        if (online != true) return yerelCevap("Pilot'un beyni bilgisayarda, ona ulaşamıyorum.", sesli)
+        yerelCevap("Tamam, telefonu kullanıyorum. Durdurmak için üstteki DUR'a ya da iki kez ses kısmaya bas.", sesli = false)
+        viewModelScope.launch {
+            val said = withContext(Dispatchers.IO) { p.uc(istek, api::pilot).also { runCatching { api.pilotStop() } } }
+            yerelCevap(said, sesli)
+        }
     }
 
     fun pair(code: String) {
@@ -406,6 +575,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshPermissions() {
         canNotify = Notifications.canPost(getApplication())
+        pilotAcik = PilotService.acik != null
     }
 
     // ── PC'yi uyandır (Aşama 5, Wake-on-LAN) ──

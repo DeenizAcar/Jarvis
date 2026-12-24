@@ -458,6 +458,62 @@ async def api_voice(request: Request, device: Device = Depends(require_device)) 
     return out
 
 
+class LookIn(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    image: str = Field(min_length=100, max_length=MAX_JSON_BYTES)  # base64 JPEG
+
+
+@app.post("/api/look", response_model=ChatOut)
+async def api_look(body: LookIn, device: Device = Depends(require_device)) -> ChatOut:
+    """Telefonun kamerası: fotoğraf + soru. Fotoğraf saklanmaz, geçmişe yalnız soru ve cevap yazılır."""
+    import base64
+    import binascii
+
+    from jarvis.modules import telefon
+
+    try:
+        jpeg = base64.b64decode(body.image, validate=True)
+    except (binascii.Error, ValueError):
+        jpeg = b""
+    if jpeg[:3] != b"\xff\xd8\xff":
+        raise HTTPException(422, "Fotoğraf okunamadı, tekrar çeker misin?")
+    _save(Message(device_id=device.id, role="user", text="📷 " + body.question))
+    r = await asyncio.to_thread(telefon.foto, body.question, jpeg)
+    kaynak = "claude" if r.ok else "error"
+    msg = _save(Message(device_id=device.id, role="jarvis", text=r.display, speak=r.speak, source=kaynak, intent="kamera"))
+    return ChatOut(id=msg.id, ok=r.ok, speak=r.speak, display=r.display, source=kaynak, intent="kamera", error=r.error,
+                   created_at=msg.created_at)
+
+
+class PilotIn(BaseModel):
+    request: str = Field(min_length=1, max_length=1000)
+    done: list[str] = Field(default_factory=list, max_length=40)
+    screen: str = Field(max_length=12000)
+    first: bool = False
+
+
+@app.post("/api/pilot")
+async def api_pilot(body: PilotIn, device: Device = Depends(require_device)) -> dict:
+    """Telefondaki Pilot'un bir adımı: ekranın yazılı özeti → komut satırları. Ekran metni loglanmaz, saklanmaz."""
+    from jarvis.modules import telefon
+
+    t0 = time.perf_counter()
+    try:
+        metin = await asyncio.to_thread(telefon.pilot, body.request, body.done, body.screen, body.first)
+    except telefon.PilotHata as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e))
+    _timing.info("Pilot adımı: %d ms", (time.perf_counter() - t0) * 1000)
+    return {"text": metin}
+
+
+@app.post("/api/pilot/stop")
+async def api_pilot_stop(device: Device = Depends(require_device)) -> dict:
+    from jarvis.modules import telefon
+
+    await asyncio.to_thread(telefon._bosta)
+    return {"ok": True}
+
+
 @app.post("/api/voice/listen")
 async def api_voice_listen(request: Request, follow: bool = False, device: Device = Depends(require_device)) -> dict:
     """HUD sürekli dinleme: bir konuşma parçası → Jarvis'e mi söylendi? Komutu ÇALIŞTIRMAZ (HUD /api/chat'e yollar).

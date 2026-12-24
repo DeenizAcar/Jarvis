@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -40,6 +42,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +52,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -126,14 +133,35 @@ fun ChatScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                     keyboardActions = KeyboardActions(onSend = { send() }),
                 )
             }
+            if (!vm.recording) KameraDugmesi(vm)
             if (vm.draft.isNotBlank() && !vm.recording) {
-                IconButton(onClick = { send() }, enabled = vm.paired && !vm.sending) {
+                IconButton(onClick = { send() }, enabled = !vm.sending) {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gönder")
                 }
             } else {
                 Spacer(Modifier.width(8.dp))
                 MicButton(vm)
             }
+        }
+    }
+}
+
+/** Fotoğraf çek ya da galeriden seç; kutuda yazı varsa soru odur. */
+@Composable
+private fun KameraDugmesi(vm: MainViewModel) {
+    var acik by remember { mutableStateOf(false) }
+    val sec = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.fotoGeldi(uri) else vm.fotoVazgecildi() }
+    Box {
+        IconButton(onClick = { acik = true }, enabled = vm.paired && !vm.sending) {
+            Icon(painterResource(R.drawable.ic_camera), contentDescription = "Fotoğraf göster")
+        }
+        DropdownMenu(expanded = acik, onDismissRequest = { acik = false }) {
+            DropdownMenuItem(text = { Text("Fotoğraf çek") }, onClick = { acik = false; vm.cek(vm.draft); vm.draft = "" })
+            DropdownMenuItem(text = { Text("Galeriden seç") }, onClick = {
+                acik = false
+                vm.fotoSorusu(vm.draft); vm.draft = ""
+                sec.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            })
         }
     }
 }
@@ -225,6 +253,9 @@ private fun Bubble(item: ChatItem, speaking: Boolean, onSpeak: () -> Unit) {
                 .background(bg)
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
+            item.photo?.let {
+                Image(it, contentDescription = "Çektiğin fotoğraf", Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(10.dp)))
+            }
             SelectionContainer {
                 Text(boldMarkdown(item.text), color = fg, style = MaterialTheme.typography.bodyLarge)
             }
@@ -232,6 +263,7 @@ private fun Bubble(item: ChatItem, speaking: Boolean, onSpeak: () -> Unit) {
                 val label = when (item.source) {
                     "claude" -> "Claude"
                     "router" -> "Hızlı komut"
+                    "telefon" -> "Telefon"
                     else -> "Hata"
                 }
                 val voice = when (item.voice) {

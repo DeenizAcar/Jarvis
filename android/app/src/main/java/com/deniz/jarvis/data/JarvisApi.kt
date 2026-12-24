@@ -26,6 +26,19 @@ data class PairResponse(val token: String)
 @Serializable
 data class ChatRequest(val text: String)
 
+/** Sadece yazıya çevirme (/api/stt). */
+@Serializable
+data class SttResponse(val text: String, val unsure: Boolean = false)
+
+@Serializable
+data class LookRequest(val question: String, val image: String)
+
+@Serializable
+data class PilotRequest(val request: String, val done: List<String>, val screen: String, val first: Boolean)
+
+@Serializable
+data class PilotResponse(val text: String)
+
 @Serializable
 data class ChatResponse(
     val id: Long,
@@ -297,11 +310,23 @@ class JarvisApi(private val settings: Settings) {
     }
 
     // ── Ses (Aşama 3) ──
-    /** Kaydedilen sesi gönderir; PC yazıya çevirip komutu çalıştırır. */
-    suspend fun voice(audio: java.io.File): ChatResponse {
+    /** Kaydedilen sesi yazıya çevirir. Komutu çalıştırmaz: telefonun kendi komutu olabilir. */
+    suspend fun stt(audio: java.io.File): SttResponse {
         val body = withContext(Dispatchers.IO) { audio.readBytes() }.toRequestBody("audio/mp4".toMediaType())
-        return decode(ChatResponse.serializer(), raw("/api/voice", body, true).first)
+        return decode(SttResponse.serializer(), raw("/api/stt", body, true).first)
     }
+
+    /** Fotoğraf + soru → PC'deki Claude. */
+    suspend fun look(question: String, jpeg: ByteArray): ChatResponse {
+        val image = android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP)
+        return call("/api/look", json.encodeToString(LookRequest.serializer(), LookRequest(question, image)), ChatResponse.serializer())
+    }
+
+    /** Pilot'un bir adımı: ekranın yazılı özeti → komut satırları. */
+    suspend fun pilot(request: String, done: List<String>, screen: String, first: Boolean): String =
+        call("/api/pilot", json.encodeToString(PilotRequest.serializer(), PilotRequest(request, done, screen, first)), PilotResponse.serializer()).text
+
+    suspend fun pilotStop() { call<Unit>("/api/pilot/stop", "{}", null) }
 
     /** Bir cevabın sesli hali (mp3). */
     suspend fun tts(messageId: Long): Speech {

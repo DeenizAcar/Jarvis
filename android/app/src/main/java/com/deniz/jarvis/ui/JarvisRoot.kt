@@ -1,10 +1,14 @@
 package com.deniz.jarvis.ui
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.deniz.jarvis.phone.Foto
 import kotlinx.coroutines.launch
 
 // Sayfalar soldan sağa: Sohbet · Jarvis (HUD, ortada, açılış) · Panel · Ayarlar. Yana kaydırarak geçilir.
@@ -64,6 +69,18 @@ fun JarvisRoot(vm: MainViewModel) {
     LaunchedEffect(vm.requestedTab) {
         vm.requestedTab?.let { pager.animateScrollToPage(tabToPage(it)); vm.requestedTab = null }
     }
+    // Kamera ve rehber izni: hangi sayfada olursak olalım buradan açılır
+    val ctx = LocalContext.current
+    val foto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) vm.fotoGeldi(Foto.uri(ctx)) else { Foto.sil(ctx); vm.fotoVazgecildi() } }
+    LaunchedEffect(vm.kameraIste) {
+        if (vm.kameraIste) {
+            vm.kameraIste = false
+            try { foto.launch(Foto.uri(ctx)) } catch (_: ActivityNotFoundException) {}
+        }
+    }
+    val rehber = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.rehberCevaplandi() }
+    LaunchedEffect(vm.rehberSor) { if (vm.rehberSor) rehber.launch(Manifest.permission.READ_CONTACTS) }
+
     // Geri tuşu: önce Jarvis ekranına dön, oradaysan çıkış onayı sor
     var askExit by rememberSaveable { mutableStateOf(false) }
     val activity = LocalActivity.current
