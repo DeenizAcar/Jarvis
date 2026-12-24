@@ -3,16 +3,247 @@
 INTENTS: (isim, derlenmiş kalıp, işleyici) — intents.INTENTS ile aynı biçim. Kalıp normalize edilmiş cümleye uygulanır.
 EVET: {pending türü: işleyici(data) -> RouterReply} — "evet" denince çağrılır (router/pending.ask(tür, **data)).
 isler(s): APScheduler'a iş ekler.   sonra(soru, cevap): Claude'la her sohbet cevabından sonra arka planda çağrılır.
+
+PC kamerası, bakım (geçici dosyalar, açılış programları, geri dönüşüm kutusu) ve uygulama süresi.
 """
 
 from __future__ import annotations
 
-INTENTS: list = []
-EVET: dict = {}
+import re
+from datetime import date, timedelta
+
+from jarvis.modules import bakim, kamera, sure
+
+
+def _say(intent: str, text: str, display: str | None = None):
+    from jarvis.router import intents  # intents bu dosyayı içe aktarıyor
+
+    return intents._say(intent, text, display)
+
+
+def _ctx() -> dict:
+    from jarvis.router import intents
+
+    return intents._ctx.get()
+
+
+def _onayla(intent: str, soru: str, is_: str, **data):
+    """Jarvis modunda (ve cümleyi Claude yazdıysa) önce sorar; Ultron'da doğrudan yapar."""
+    from jarvis.modules import ultron
+    from jarvis.router import pending
+
+    if ultron.aktif() and not _ctx()["model"]:
+        return EVET[is_](data)
+    pending.ask(is_, **data)
+    return _say(intent, soru)
+
+
+# ── Kamera ──
+
+def _kamera(t: str):
+    c = _ctx()
+    if c["phone"]:
+        return None  # telefondan soruluyorsa PC kamerası değil
+    soru = c["text"] or t
+    if c["model"]:  # kamerayı yalnız Deniz'in sözü açar
+        from jarvis.router import pending
+
+        pending.ask("kamera", soru=soru)
+        return _say("kamera", "Bilgisayarın kamerasıyla bakayım mı?")
+    return _say("kamera", *kamera.bak(soru))
+
+
+def _kamera_evet(d: dict):
+    return _say("kamera", *kamera.bak(d["soru"]))
+
+
+# ── Bakım ──
+
+def _temp(_: str):
+    kok = bakim.temp_koku()
+    if kok is None:
+        return _say("bakim", "Geçici dosya klasörünü bulamadım.")
+    dosyalar, _k = bakim.tara(kok)
+    if not dosyalar:
+        return _say("bakim", "Temizlenecek eski geçici dosya yok.")
+    ozet = f"{len(dosyalar)} dosya, yaklaşık {bakim.boyut(sum(b for _, b in dosyalar))}"
+    return _onayla("bakim", f"Geçici klasörde 24 saatten eski {ozet} var. Kalıcı olarak sileyim mi?", "temp_temizle")
+
+
+def _temp_evet(_: dict):
+    n, bayt, atlanan = bakim.temizle()
+    ek = f" {atlanan} dosya kullanımda olduğu için kaldı." if atlanan else ""
+    return _say("bakim", f"{n} geçici dosya silindi, {bakim.boyut(bayt)} yer açıldı.{ek}")
+
+
+def _acilis_liste(_: str):
+    g = bakim.girdiler()
+    acik = [bakim.guzel_ad(x["ad"]) for x in g if x["acik"]]
+    kapali = [bakim.guzel_ad(x["ad"]) for x in g if not x["acik"]]
+    if not g:
+        return _say("acilis", "Hesabının açılış listesi boş.")
+    metin = f"Açılışta {len(acik)} program açılıyor: {', '.join(acik)}." if acik else "Açılışta açılan program yok."
+    ek = f"\nKapalı olanlar: {', '.join(kapali)}." if kapali else ""
+    return _say("acilis", metin, metin + ek)
+
+
+def _acilis(t: str, ac: bool, x: str):
+    bulunan = bakim.bul(x)
+    if not bulunan:
+        adlar = ", ".join(bakim.guzel_ad(g["ad"]) for g in bakim.girdiler()) or "hiçbiri"
+        return _say("acilis", f"Açılış listende {x} diye bir şey yok.", f"Açılış listende {x} yok. Olanlar: {adlar}.")
+    if len(bulunan) > 1:
+        return _say("acilis", "Birden çok eşleşti: " + ", ".join(bakim.guzel_ad(g["ad"]) for g in bulunan)
+                    + ". Hangisi?")
+    g = bulunan[0]
+    ad = bakim.guzel_ad(g["ad"])
+    if not ac and bakim.jarvis_mi(g):
+        return _say("acilis", "Kendimi açılıştan kaldırmıyorum.")
+    if g["acik"] == ac:
+        return _say("acilis", f"{ad} zaten açılışta {'açılıyor' if ac else 'kapalı'}.")
+    soru = f"{ad} bilgisayar açılınca {'yine açılsın' if ac else 'artık açılmasın'}, öyle mi?"
+    return _onayla("acilis", soru, "acilis", tur=g["tur"], ad=g["ad"], ac=ac)
+
+
+def _acilis_evet(d: dict):
+    ad = bakim.guzel_ad(d["ad"])
+    if not bakim.acilis_yaz(d["tur"], d["ad"], d["ac"]):
+        return _say("acilis", f"{ad} için açılış ayarını değiştiremedim.")
+    return _say("acilis", f"{ad} {'yine açılışta açılacak' if d['ac'] else 'artık açılışta açılmayacak'}.")
+
+
+_KAPAT_P = re.compile(r"^(?:açılışta (?P<a>.+?)|(?P<b>.+?) (?:bilgisayar )?(?:açılışta|açılırken|başlangıçta))(?: artık)? "
+                      r"(?:açılmasın|başlamasın|çalışmasın)(?: artık)?$")
+_AC_P = re.compile(r"^(?P<b>.+?) (?:bilgisayar )?(?:açılışta|açılırken|başlangıçta) (?:yine|tekrar|yeniden) "
+                   r"(?:açılsın|başlasın|çalışsın)$|^(?P<a>.+?) (?:yine|tekrar|yeniden) açılışta (?:açılsın|başlasın)$")
+
+
+def _acilis_degis(kalip: re.Pattern, ac: bool):
+    def f(t: str):
+        m = kalip.match(t)
+        x = (m.group("a") or m.group("b")).strip()
+        return None if len(x.split()) > 4 else _acilis(t, ac, x)
+    return f
+
+
+def _cop(_: str):
+    d = bakim.cop_durumu()
+    if d is None:
+        return _say("bakim", "Geri dönüşüm kutusunu okuyamadım.")
+    if not d[0]:
+        return _say("bakim", "Geri dönüşüm kutusu zaten boş.")
+    return _onayla("bakim", f"Geri dönüşüm kutusunda {d[0]} öğe ({bakim.boyut(d[1])}) var. Kalıcı olarak sileyim mi?",
+                   "cop_bosalt")
+
+
+def _cop_evet(_: dict):
+    ok = bakim.cop_bosalt()
+    return _say("bakim", "Geri dönüşüm kutusu boşaltıldı." if ok else "Geri dönüşüm kutusunu boşaltamadım.")
+
+
+# ── Uygulama süresi ──
+
+def _aralik(soz: str) -> tuple[date, date, str]:
+    b = date.today()
+    if soz == "dün":
+        return b - timedelta(days=1), b - timedelta(days=1), "Dün"
+    if soz == "bu hafta":
+        return b - timedelta(days=b.weekday()), b, "Bu hafta"
+    return b, b, "Bugün"
+
+
+def _bos(etiket: str):
+    ek = "" if sure.acik() else " Süre takibi kapalı."
+    return _say("sure", f"{etiket} için süre kaydı yok.{ek}")
+
+
+_ZAMAN = r"(?P<z>bugün|dün|bu hafta)"
+_EN = re.compile(rf"^{_ZAMAN} (?:(?:bilgisayarda|pcde) )?(?:en (?:çok|fazla) (?:neye baktım|ne(?:yi)? kullandım|"
+                 rf"hangi (?:programı|uygulamayı) kullandım|nede vakit geçirdim)|(?:bilgisayarda )?neye ne kadar baktım)$")
+_OYUN = re.compile(rf"^{_ZAMAN} (?:ne kadar|kaç saat) oyun oynadım$")
+_PROG = re.compile(rf"^{_ZAMAN} (?:ne kadar|kaç saat) (?P<x>.+?) (?:kullandım|oynadım|baktım|açıktı)$"
+                   rf"|^(?P<x2>.+?) {_ZAMAN.replace('z', 'z2')} (?:ne kadar|kaç saat) (?:kullandım|oynadım)$")
+
+
+def _en(t: str):
+    bas, son, etiket = _aralik(_EN.match(t).group("z"))
+    d = sure.toplam(bas, son)
+    birlesik: dict[str, float] = {}
+    for ad, sn in d.items():
+        birlesik[sure.guzel(ad)] = birlesik.get(sure.guzel(ad), 0) + sn
+    sirali = sorted(birlesik.items(), key=lambda x: -x[1])[:5]
+    if not sirali:
+        return _bos(etiket)
+    ad, sn = sirali[0]
+    liste = "\n".join(f"- {a}: {sure.metin(s)}" for a, s in sirali)
+    return _say("sure", f"{etiket} en çok {ad}: {sure.metin(sn)}.", f"{etiket}:\n{liste}")
+
+
+def _oyun(t: str):
+    bas, son, etiket = _aralik(_OYUN.match(t).group("z"))
+    oyunlar = sorted(((a[1:], s) for a, s in sure.toplam(bas, son).items() if a.startswith("*")), key=lambda x: -x[1])
+    if not oyunlar:
+        return _say("sure", f"{etiket} oyun süresi kaydım yok." + ("" if sure.acik() else " Süre takibi kapalı."))
+    metin = f"{etiket} toplam {sure.metin(sum(s for _, s in oyunlar))} oyun oynadın."
+    return _say("sure", metin, metin + "\n" + "\n".join(f"- {a}: {sure.metin(s)}" for a, s in oyunlar))
+
+
+def _prog(t: str):
+    m = _PROG.match(t)
+    x, z = m.group("x") or m.group("x2"), m.group("z") or m.group("z2")
+    bas, son, etiket = _aralik(z)
+    d = sure.toplam(bas, son)
+    q = bakim._sade(x)
+    adlar = {q, *(q[: -len(e)] for e in ("yi", "yu", "i", "u") if q.endswith(e) and len(q) > len(e) + 2)}
+    esit = lambda ad: bakim._sade(sure.guzel(ad)) in adlar or bakim._sade(ad) in adlar  # noqa: E731
+    bulunan = [a for a in d if esit(a)]
+    if not bulunan:
+        bilinen = [a for a in sure.ADLAR if esit(a)]
+        if not bilinen:
+            return None  # "bugün ne kadar su kullandım" süre sorusu değil
+        return _say("sure", f"{etiket} {sure.guzel(bilinen[0])} kullandığını görmedim.")
+    return _say("sure", f"{etiket} {sure.guzel(bulunan[0])}: {sure.metin(sum(d[a] for a in bulunan))}.")
+
+
+def _takip(t: str):
+    ac = t.endswith(("aç", "başlat"))
+    sure.ayarla(ac)
+    return _say("sure", "Süre takibi açık." if ac else "Süre takibini kapattım.")
+
+
+def _sil(_: str):
+    return _onayla("sure", "Bütün uygulama süresi kayıtlarını sileyim mi? Geri alınamaz.", "sure_sil")
+
+
+def _sil_evet(_: dict):
+    sure.sil()
+    return _say("sure", "Süre kayıtlarını sildim.")
+
+
+INTENTS: list = [
+    ("kamera", re.compile(r"^(?!.*\b(?:deme|demedim|dedi|dediğimde|bakma)\b)(?:(?:şu )?elimdeki(?: şey)? (?:ne|nedir)(?: bu)?"
+                          r"|elimde (?:ne var|tuttuğum (?:şey )?(?:ne|nedir))"
+                          r"|(?:kameraya|kameradan) (?:bir |bi )?bak(?: .+)?)$"), _kamera),
+    ("bakim", re.compile(r"^(?:(?:bilgisayardaki|pcdeki) )?(?:geçici|temp) dosyalar(?:ı|ını)? (?:temizle|sil)$"
+                         r"|^temp klasörünü temizle$"), _temp),
+    ("acilis", re.compile(r"^(?:bilgisayar )?(?:açılışta|açılırken|başlangıçta) (?:neler|ne|hangi (?:programlar|uygulamalar)) "
+                          r"(?:açılıyor|başlıyor|çalışıyor)$|^(?:açılış|başlangıç) (?:programları|uygulamaları)"
+                          r"(?:nı (?:göster|söyle)| neler)?$"), _acilis_liste),
+    ("acilis", _KAPAT_P, _acilis_degis(_KAPAT_P, False)),
+    ("acilis", _AC_P, _acilis_degis(_AC_P, True)),
+    ("bakim", re.compile(r"^(?:geri dönüşüm|çöp) kutusunu (?:boşalt|temizle)$"), _cop),
+    ("sure", _EN, _en),
+    ("sure", _OYUN, _oyun),
+    ("sure", _PROG, _prog),
+    ("sure", re.compile(r"^(?:uygulama )?süre takibini (?:kapat|durdur|aç|başlat)$"), _takip),
+    ("sure", re.compile(r"^(?:uygulama )?süre kayıtlarını (?:sil|temizle|sıfırla)$"), _sil),
+]
+EVET: dict = {"kamera": _kamera_evet, "temp_temizle": _temp_evet, "acilis": _acilis_evet, "cop_bosalt": _cop_evet,
+              "sure_sil": _sil_evet}
 
 
 def isler(s) -> None:
-    pass
+    sure.baslat()
 
 
 def sonra(soru: str, cevap: str) -> None:
