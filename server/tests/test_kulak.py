@@ -29,8 +29,7 @@ def ver(k, sn, gen):
         k.besle((rg.normal(0, gen, 1024)).astype(np.float32))
 def bekle(k):
     t = time.time()
-    while (k.is_.qsize() or k.mesgul) and time.time() - t < 5: time.sleep(0.02)
-    time.sleep(0.1)
+    while k.is_.unfinished_tasks and time.time() - t < 20: time.sleep(0.02)
 
 k = yeni(); metin[0] = "Jarvis, saat kaç?"
 ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
@@ -96,5 +95,5 @@ kure.baslat = lambda: True
 bak("küreyi üste al", R("küreyi üst ortaya al").speak == "Üst ortadayım." and kure.ayar()["yer"] == "ust")
 bak("dinlemeyi kapat", R("sürekli dinlemeyi kapat").intent == "dinleme" and not K.acik())
 R("hep dinle"); bak("hep dinle", K.acik())
-sys.stdout.flush()
-print("HATALI:", bad); os._exit(bool(bad))
+print("HATALI:", bad)
+sys.stdout.flush(); os._exit(bool(bad))

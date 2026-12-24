@@ -125,7 +125,7 @@ def _spawn() -> subprocess.Popen:
     # pythonw.exe (pencere-siz) ile aynı klasördeki python.exe: gizli konsolu olur,
     # böylece sunucunun kendi alt süreçleri (claude.exe, tailscale.exe) de pencere açmaz.
     python = Path(sys.executable).with_name("python.exe")
-    env = dict(os.environ, PYTHONUTF8="1", PYTHONUNBUFFERED="1")
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONUNBUFFERED="1", JARVIS_GOZETMEN="1")
     return subprocess.Popen(
         [str(python), "-m", "jarvis.main", "--wait-tailscale"],
         cwd=SERVER_DIR,

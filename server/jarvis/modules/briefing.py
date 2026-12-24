@@ -153,11 +153,20 @@ def build(kind: str = "morning", now: datetime | None = None) -> tuple[str, str]
             h_speak = [f"Bir de: {bad[0]}." + (f" ({len(bad) - 1} sorun daha var, 'kendini kontrol et' de.)"
                                               if len(bad) > 1 else "")]
             h_disp = ["**Sistem:** " + "; ".join(bad)]
+    o_speak, o_disp = [], []
+    if kind != "ask":  # gece gelenlere bakıp önerilen işler (24 Ara); "birincisini yap" deyince yapılır
+        from jarvis.modules import oneri
+
+        try:
+            o, d = oneri.metin(oneri.uret(now))
+            o_speak, o_disp = [o] if o else [], [d] if d else []
+        except Exception:
+            log.exception("Öneriler hazırlanamadı")
     # Sıra Deniz'in senaryosundaki gibi: selam → hesap raporları → takvim → okul → (varsa) sistem sorunu
-    speak = " ".join(head + v_speak + c_speak + s_speak + h_speak)
+    speak = " ".join(head + v_speak + c_speak + s_speak + o_speak + h_speak)
     title = {"morning": "Sabah özeti", "startup": "Açılış özeti"}.get(kind, "Özet")
     display = f"**{title}** · {now.day} {cal.AY[now.month - 1]} {cal.GUN[now.weekday()]}\n\n" + \
-        "\n\n".join(v_disp + c_disp + s_disp + h_disp)
+        "\n\n".join(v_disp + c_disp + s_disp + o_disp + h_disp)
     return speak, display
 
 

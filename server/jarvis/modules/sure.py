@@ -182,3 +182,9 @@ def baslat() -> None:
     if _is is None:
         _is = threading.Thread(target=_dongu, daemon=True, name="sure")
         _is.start()
+
+
+def bugun_ozet(n: int = 4) -> list[tuple[str, str]]:
+    """HUD kartı: bugün en çok kullanılan programlar, kısa süreyle ("3 sa 12 dk")."""
+    t = sorted(toplam(date.today(), date.today()).items(), key=lambda x: -x[1])[:n]
+    return [(ad, metin(sn).replace("saat", "sa").replace("dakika", "dk")) for ad, sn in t if sn >= 60]

@@ -250,11 +250,15 @@ class Kulak:
     def _isle_hep(self) -> None:
         while True:
             try:
-                self.isle(*self.is_.get(timeout=30))
+                p = self.is_.get(timeout=30)
             except queue.Empty:
                 return
+            try:
+                self.isle(*p)
             except Exception:  # noqa: BLE001
                 log.exception("Kulak")
+            finally:
+                self.is_.task_done()
 
     def isle(self, pcm, tur: str, okunan: str = "") -> str | None:
         """Parçayı yazıya çevirir, Jarvis'e söylendiyse yapar. Dönen: çalıştırılan komut (test için)."""
