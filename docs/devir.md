@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **24 Ara akşam, uydurma metin süzgeci eklendi** (Deniz: "Düzelt"; yalnız PC): Whisper'ın uydurduğu ve tekrarladığı metinler bütün dinleme yollarında eleniyor (CLAUDE.md "Uydurma metin
+  süzgeci"). Testler geçti, gerçek mikrofonla denenmedi. Sıradaki: `docs/test-listesi.md` "EVDE İLK DENEME" sonuçları.
+
 - **24 Ara akşam, gecikmeli komutlar eklendi** (Deniz: "Ekle"; yalnız PC, APK 0.8.1 aynı): "5 dakika sonra ışığı kapat", "saat 23'te bilgisayarı kapat", "ışığı aç, 5 dakika sonra
   kapat" (CLAUDE.md "Gecikmeli komut"). Testler sahte ışık/uygulama ile geçti; gerçek ışık ve sesle **denenmedi**. 19:55'te bir Tab denemesinde Wispr'dan yazı gelmemiş, Deniz'e soruldu.
   Sıradaki: `docs/test-listesi.md` "EVDE İLK DENEME" sonuçları.

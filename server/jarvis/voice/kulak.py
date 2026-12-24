@@ -312,11 +312,11 @@ class Kulak:
     def isle(self, pcm, tur: str, okunan: str = "") -> str | None:
         """Parçayı yazıya çevirir, Jarvis'e söylendiyse yapar. Dönen: çalıştırılan komut (test için)."""
         from jarvis.modules import kure
-        from jarvis.voice import wake
+        from jarvis.voice import uydurma, wake
 
         metin, emin = self.yaz(_wav(pcm))
         if tur == "tab":
-            w = self.wispr.al()
+            w = uydurma.temizle(self.wispr.al() or "")[0]
             if w:  # Wispr daha iyi duyuyor; Whisper'ın farkı düzeltme sözlüğüne aday olur
                 from jarvis.modules import sozluk
 

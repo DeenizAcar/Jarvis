@@ -432,6 +432,12 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Onay isteyen iş (kapatma, çok pencereli uygulama) KURULURKEN sorulur, vaktinde sorulmaz (`onayli`). 5 dakikadan geç kalan komut yapılmaz, söylenir. Tekrarlı ("her akşam") yok.
   "ışığı kapatmayı iptal et", "zamanlayıcıyı iptal et". Test: `tests/test_zamanli.py`.
 
+## Uydurma metin süzgeci (24 Ara)
+- `voice/uydurma.py` `temizle()`: Whisper gürültüden EMİN görünerek "www.feyyaz.tv", 200 kez "YouTube", "IŞIĞIMĞĞĞ…" uyduruyor. `stt.transcribe`, `stt.parca` ve kulaktaki Wispr
+  yazısı buradan geçer; yeni dinleme yolu eklersen onu da geçir. 4-7 tekrar teke iner (emin değil), 8+ atılır; "dur dur dur" gibi ısrar sözleri korunur. Yeni ezber cümle `_CUMLE`'ye,
+  vakası `tests/test_uydurma.py`'ye. Komutun peşine takılan uydurma atılır, komut kalır.
+- **Servisi yeniden başlatmadan önce** ajan görevi sürüyor mu bak (`agent_runs`'taki son dosyanın son satırı `"event": "end"` olmalı): 24 Ara'da Deniz'in görevi yarıda kesildi.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

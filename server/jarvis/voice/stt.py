@@ -170,10 +170,15 @@ def transcribe(data: bytes, vad: bool = True) -> Transcript:
                 raise SttError(f"Ses çözümlenemedi: {e}") from e
         from jarvis.modules import sozluk
         from jarvis.router.intents import tr_lower
+        from jarvis.voice import uydurma
 
+        ham = len(text)
+        text, supheli = uydurma.temizle(text)
+        if len(text) < ham:  # metin loglanmaz: hitap edilmeyen konuşma olabilir
+            log.info("Uydurma/tekrar elendi: %d → %d karakter", ham, len(text))
         text = sozluk.duzelt(text)
 
-        unsure = bool(text) and (conf < MIN_AVG_LOGPROB or any(h in tr_lower(text) for h in _HALLUCINATIONS))
+        unsure = bool(text) and (supheli or conf < MIN_AVG_LOGPROB or any(h in tr_lower(text) for h in _HALLUCINATIONS))
         return Transcript(text, len(pcm) / 16000, int((time.monotonic() - started) * 1000), _device,
                           peak, rms_db, conf, unsure)
 
@@ -184,6 +189,7 @@ def parca(pcm) -> str:
 
     from jarvis.modules import sozluk
     from jarvis.router.intents import tr_lower
+    from jarvis.voice import uydurma
 
     tepe = float(np.abs(pcm).max()) if len(pcm) else 0.0
     if tepe < 0.001:
@@ -192,7 +198,7 @@ def parca(pcm) -> str:
         text, _ = _run(_ensure(), pcm * (0.9 / tepe) if tepe < 0.5 else pcm, True)
     if len(text) < 80 and any(h in tr_lower(text) for h in _HALLUCINATIONS):
         return ""
-    return sozluk.duzelt(text)
+    return sozluk.duzelt(uydurma.temizle(text)[0])
 
 
 def _looks_like_cuda(e: Exception) -> bool:
