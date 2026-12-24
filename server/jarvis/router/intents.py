@@ -1530,7 +1530,23 @@ def _mail_yaz(t: str) -> RouterReply:
     return _mail(lambda: posta.taslak(x, None, kime.group(0).rstrip(".") if kime else ""))
 
 
+_KURE = re.compile(r"^((masaüstü )?küre(yi|sini)? (?P<a>göster|aç|gizle|kapat|kaldır)|(?P<i>insansı|insan|yüz) (görünüm|moda?)(e|ü|üne|una|u)?( geç| aç| dön)?"
+                   r"|küre (görünüm|mod)(üne|una|ü|u|a)?( geç| aç| dön)?)$")
+
+
+def _kure(t: str) -> RouterReply:
+    from jarvis.modules import kure
+
+    m = _KURE.match(t)
+    if m.group("a") in ("gizle", "kapat", "kaldır"):
+        kure.goster(False)
+        return _say("kure", "Küreyi gizledim. \"Küreyi göster\" dersen geri gelir.")
+    ok = kure.goster(True, None if m.group("a") else "insansi" if m.group("i") else "kure")
+    return _say("kure", "Buradayım, masaüstünde." if ok else "Küreyi açamadım.")
+
+
 INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
+    ("kure", _KURE, _kure),
     ("ekran", _EKRAN_BAK, _ekran_bak),
     ("mail_cevap", _MAIL_CEVAP, _mail_cevap),
     ("mail_yaz", _MAIL_YAZ, _mail_yaz),

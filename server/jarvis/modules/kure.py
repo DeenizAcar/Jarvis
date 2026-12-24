@@ -1,0 +1,443 @@
+"""Masaüstü küresi (24 Ara): masaüstünde duran küçük, yarı saydam küre ya da insansı yüz. Dinlerken, düşünürken,
+konuşurken canlanır. Tıkla: HUD. Sürükle: taşı. Sağ tık: menü.
+
+AYRI SÜREÇ (`python -m jarvis.modules.kure`), ajan şeridi gibi: stdin'den {"durum"|"gorunum"|...}, stdout'a {"olay": ...}.
+Çizim numpy ile, piksel piksel saydam pencereye (UpdateLayeredWindow). Odak çalmaz, ekran görüntüsüne girmez, önde tam ekran
+bir program (oyun, video) varken gizlenir. Ayar KV `kure`: {"acik", "gorunum": "kure"|"insansi", "x", "y"}.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import subprocess
+import sys
+import threading
+
+from jarvis.testguard import real_effect
+
+log = logging.getLogger("jarvis.kure")
+KV = "kure"
+DURUMLAR = ("idle", "listening", "thinking", "speaking")
+_proc: subprocess.Popen | None = None
+_kilit = threading.RLock()
+
+
+# ── Servis tarafı ──
+def ayar() -> dict:
+    from jarvis.storage.db import kv_get
+
+    try:
+        d = json.loads(kv_get(KV) or "{}")
+    except ValueError:
+        d = {}
+    return {"acik": False, "gorunum": "kure", "x": None, "y": None, **(d if isinstance(d, dict) else {})}
+
+
+def _kaydet(**k) -> dict:
+    from jarvis.storage.db import kv_set
+
+    with _kilit:
+        d = {**ayar(), **k}
+        kv_set(KV, json.dumps(d))
+        return d
+
+
+def _yolla(**k) -> None:
+    p = _proc
+    if p and p.poll() is None:
+        try:
+            p.stdin.write(json.dumps(k) + "\n")  # type: ignore[union-attr]
+            p.stdin.flush()  # type: ignore[union-attr]
+        except (OSError, ValueError):
+            pass
+
+
+def _oku(p: subprocess.Popen) -> None:
+    for line in p.stdout:  # type: ignore[union-attr]
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        olay = d.get("olay")
+        if olay == "konum":
+            _kaydet(x=int(d["x"]), y=int(d["y"]))
+        elif olay == "gorunum" and d.get("ad") in ("kure", "insansi"):
+            _kaydet(gorunum=d["ad"])
+        elif olay == "gizle":
+            _kaydet(acik=False)
+        elif olay == "hud":
+            from jarvis import service
+
+            threading.Thread(target=service.open_hud, daemon=True).start()
+
+
+@real_effect(True)
+def baslat() -> bool:
+    global _proc
+    with _kilit:
+        if _proc and _proc.poll() is None:
+            return True
+        from jarvis.config import SERVER_DIR
+
+        exe = sys.executable.replace("python.exe", "pythonw.exe") if sys.executable.endswith("python.exe") else sys.executable
+        a = ayar()
+        try:
+            _proc = subprocess.Popen([exe, "-m", "jarvis.modules.kure", json.dumps(a)], cwd=str(SERVER_DIR), stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8",
+                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except OSError as e:
+            log.warning("Küre açılamadı: %s", e)
+            return False
+        threading.Thread(target=_oku, args=(_proc,), daemon=True, name="kure").start()
+        return True
+
+
+def kapat() -> None:
+    _yolla(kapat=True)
+
+
+def goster(acik: bool, gorunum: str | None = None) -> bool:
+    a = _kaydet(acik=acik, **({"gorunum": gorunum} if gorunum else {}))
+    if not acik:
+        kapat()
+        return True
+    ok = baslat()
+    _yolla(gorunum=a["gorunum"])
+    return ok
+
+
+def acilis() -> None:
+    if ayar()["acik"]:
+        baslat()
+
+
+def durum(d: str) -> None:
+    if d in DURUMLAR:
+        _yolla(durum=d)
+
+
+# ── Çizim (saf numpy, test edilebilir) ──
+class Cizer:
+    RENK = {"idle": (70, 160, 255), "listening": (70, 235, 200), "thinking": (255, 200, 70), "speaking": (120, 205, 255)}
+
+    def __init__(self, boy: int = 180, gorunum: str = "kure"):
+        import numpy as np
+
+        self.np, self.n = np, boy
+        rg = np.random.default_rng(7)
+        i = np.arange(420) + 0.5
+        fi, th = np.arccos(1 - 2 * i / 420), np.pi * (1 + 5**0.5) * i
+        self.kure = np.stack([np.cos(th) * np.sin(fi), np.cos(fi), np.sin(th) * np.sin(fi)], 1)
+        self.faz = rg.random(420) * 2 * np.pi
+        a = np.linspace(0, 2 * np.pi, 150, endpoint=False)
+        self.halka = np.stack([np.cos(a), np.zeros_like(a), np.sin(a)], 1)
+        self.yuz, self.yuz_g = self._yuz(rg)
+        # Işıma: geniş + dar bulanıklık, FFT ile tek çarpma
+        fx = np.fft.rfftfreq(boy)[None, :]
+        fy = np.fft.fftfreq(boy)[:, None]
+        f2 = fx * fx + fy * fy
+        self.G = sum(k * np.exp(-2 * np.pi**2 * (s * boy / 225) ** 2 * f2) for s, k in ((0.8, 3.2), (3.0, 11.0), (9.0, 22.0)))
+        y, x = np.mgrid[0:boy, 0:boy] - (boy - 1) / 2
+        self.kenar = np.clip((boy / 2 - np.hypot(x, y)) / (boy * 0.10), 0, 1)
+        self.gorunum = gorunum
+        self.karisim = {k: float(k == "idle") for k in DURUMLAR}
+        self.t = self.don = self.sev = 0.0
+
+    def _yuz(self, rg):
+        """Baş, boyun, omuz nokta bulutu: x sağ, y aşağı, z öne. (noktalar, parlaklık)"""
+        np = self.np
+        p, g = [], []
+
+        def ekle(q, b):
+            p.append(np.asarray(q, float))
+            g.append(np.full(len(q), b))
+
+        for y in np.linspace(-0.78, 0.42, 21):  # başın yatay kesitleri
+            u = (y + 0.18) / 0.62
+            r = 0.47 * np.sqrt(max(0.0, 1 - min(1, abs(u)) ** 2.3)) * (1 - 0.20 * max(0, u))
+            a = np.linspace(0, 2 * np.pi, 34, endpoint=False) + rg.random() * 0.2
+            x, z = r * np.cos(a), 1.12 * r * np.sin(a)
+            z = z + np.where(z > 0, 0.16 * np.exp(-(x / 0.055) ** 2) * np.exp(-((y + 0.04) / 0.11) ** 2), 0)  # burun
+            ekle(np.stack([x, np.full_like(x, y), z], 1), 0.33)
+        for s in (-1, 1):  # gözler, kaşlar
+            a = np.linspace(0, 2 * np.pi, 22, endpoint=False)
+            ekle(np.stack([s * 0.175 + 0.075 * np.cos(a), -0.20 + 0.028 * np.sin(a), np.full_like(a, 0.44)], 1), 1.5)
+            x = np.linspace(0.08, 0.28, 12)
+            ekle(np.stack([s * x, -0.30 - 0.03 * np.sin((x - 0.08) / 0.2 * np.pi), np.full_like(x, 0.43)], 1), 0.6)
+        self.agiz = sum(len(q) for q in p), 28
+        a = np.linspace(0, 2 * np.pi, 28, endpoint=False)
+        ekle(np.stack([0.13 * np.cos(a), 0.17 + 0.012 * np.sin(a), np.full_like(a, 0.44)], 1), 1.1)
+        for y in np.linspace(0.40, 0.62, 5):
+            a = np.linspace(0, 2 * np.pi, 20, endpoint=False)
+            ekle(np.stack([0.17 * np.cos(a), np.full_like(a, y), 0.15 * np.sin(a)], 1), 0.25)
+        for k in range(5):
+            x = np.linspace(-1, 1, 44)
+            ekle(np.stack([x * (0.55 + 0.05 * k), 0.62 + 0.055 * k + 0.16 * np.abs(x) ** 2.2, 0.16 * (1 - x * x)], 1), 0.28)
+        return np.concatenate(p), np.concatenate(g)
+
+    def kare(self, durum: str, dt: float):
+        """(n, n, 4) uint8 BGRA, önceden çarpılmış alfa."""
+        np = self.np
+        self.t += dt
+        for k in self.karisim:
+            self.karisim[k] += ((k == durum) - self.karisim[k]) * min(1, dt * 6)
+        m, t = self.karisim, self.t
+        hedef = (0.55 + 0.45 * np.sin(t * 9.0) * np.sin(t * 5.3 + 1)) * m["speaking"] + (0.35 + 0.3 * np.sin(t * 3)) * m["listening"]
+        self.sev += (max(0.0, float(hedef)) - self.sev) * min(1, dt * 14)
+        self.don += dt * (0.35 + 2.6 * m["thinking"] + 0.4 * m["speaking"])
+        nefes = 1 + 0.02 * np.sin(t * 1.3)
+        n, R = self.n, self.n * 0.33 * nefes
+        if self.gorunum == "insansi":
+            q = self.yuz.copy()
+            i, k = self.agiz
+            q[i:i + k, 1] = 0.17 + (q[i:i + k, 1] - 0.17) * (1 + 6.5 * self.sev * m["speaking"])
+            b = self.yuz_g.copy()
+            if (t % 4.7) < 0.13:  # göz kırpma
+                goz = np.abs(q[:, 1] + 0.20) < 0.03
+                q[goz & (q[:, 2] > 0.43), 1] = -0.20
+            a = 0.30 * np.sin(t * 0.7) + 0.5 * m["thinking"] * np.sin(t * 1.9)
+            ca, sa = np.cos(a), np.sin(a)
+            x, z = q[:, 0] * ca + q[:, 2] * sa, -q[:, 0] * sa + q[:, 2] * ca
+            b = b * np.clip(0.30 + 1.1 * z / 0.5, 0.08, 1.2) * (1 + 0.5 * self.sev)
+            tara = np.exp(-(((q[:, 1] - ((t * 0.5) % 2.2 - 1)) / 0.05) ** 2)) * (0.25 + m["thinking"])
+            X, Y, B = x * R * 1.35, (q[:, 1] + 0.02) * R * 1.35, b * (1 + tara)
+        else:
+            it = 1 + self.sev * 0.30 * np.sin(self.faz + t * 8)
+            P = [(self.kure * it[:, None], 0.62, 0.0, 1.0), (self.halka, 1.18, 1.15, 0.55), (self.halka, 1.30, -0.75, 0.38)]
+            Xs, Ys, Bs = [], [], []
+            for j, (q, r, egim, guc) in enumerate(P):
+                a = self.don * (1, -0.7, 0.5)[j]
+                x, z = q[:, 0] * np.cos(a) + q[:, 2] * np.sin(a), -q[:, 0] * np.sin(a) + q[:, 2] * np.cos(a)
+                y = q[:, 1] * np.cos(egim) - z * np.sin(egim)
+                z = q[:, 1] * np.sin(egim) + z * np.cos(egim)
+                Xs.append(x * R * r * 1.0 + 0)
+                Ys.append(y * R * r)
+                Bs.append(guc * np.clip(0.55 + 0.5 * z, 0.08, 1.1) * (1 + 0.6 * self.sev))
+            c = 60  # çekirdek
+            Xs.append(np.cos(self.faz[:c]) * R * 0.12)
+            Ys.append(np.sin(self.faz[:c]) * R * 0.12)
+            Bs.append(np.full(c, 0.5 + 0.9 * self.sev + 0.5 * m["thinking"]))
+            X, Y, B = np.concatenate(Xs), np.concatenate(Ys), np.concatenate(Bs)
+        u = np.clip(np.rint(X + n / 2).astype(int), 0, n - 1)
+        v = np.clip(np.rint(Y + n / 2).astype(int), 0, n - 1)
+        img = np.bincount(v * n + u, weights=B, minlength=n * n).reshape(n, n)
+        L = np.fft.irfft2(np.fft.rfft2(img) * self.G, s=(n, n)) * self.kenar * (n / 225) ** 2 * 0.55
+        L = np.clip(L, 0, None)
+        A = 1 - np.exp(-L * 1.5)
+        renk = sum(m[k] * np.array(self.RENK[k], float) for k in m) / max(1e-6, sum(m.values()))
+        ak = np.clip(L - 0.55, 0, 1)[..., None] * 0.75  # parlak yer beyaza döner
+        rgb = (renk * (1 - ak) + 255 * ak) * A[..., None]
+        out = np.empty((n, n, 4), np.uint8)
+        out[..., :3], out[..., 3] = rgb[..., ::-1], A * 255
+        return out
+
+
+# ── Pencere süreci ──
+def _pencere(a: dict) -> None:
+    import ctypes
+    import queue
+    import time
+    from ctypes import wintypes as w
+
+    u, g, k32 = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32"), ctypes.WinDLL("kernel32")
+    try:
+        u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    except (AttributeError, OSError):
+        pass
+    LR, vp = ctypes.c_ssize_t, ctypes.c_void_p
+    PROC = ctypes.WINFUNCTYPE(LR, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+
+    class WNDCLASS(ctypes.Structure):
+        _fields_ = [("style", w.UINT), ("proc", PROC), ("a", ctypes.c_int), ("b", ctypes.c_int), ("inst", w.HINSTANCE),
+                    ("icon", w.HICON), ("cur", w.HANDLE), ("br", w.HBRUSH), ("menu", w.LPCWSTR), ("name", w.LPCWSTR)]
+
+    class BIH(ctypes.Structure):
+        _fields_ = [("s", w.DWORD), ("w", w.LONG), ("h", w.LONG), ("p", w.WORD), ("bit", w.WORD), ("c", w.DWORD),
+                    ("z", w.DWORD * 5)]
+
+    class BLEND(ctypes.Structure):
+        _fields_ = [("op", ctypes.c_ubyte), ("fl", ctypes.c_ubyte), ("al", ctypes.c_ubyte), ("fmt", ctypes.c_ubyte)]
+
+    class MONINFO(ctypes.Structure):
+        _fields_ = [("s", w.DWORD), ("m", w.RECT), ("work", w.RECT), ("f", w.DWORD)]
+
+    for fn, res, arg in ((u.DefWindowProcW, LR, [w.HWND, w.UINT, w.WPARAM, w.LPARAM]), (u.CreatePopupMenu, w.HMENU, []),
+                         (u.CreateWindowExW, w.HWND, [w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD] + [ctypes.c_int] * 4
+                          + [w.HWND, w.HMENU, w.HINSTANCE, vp]),
+                         (u.AppendMenuW, w.BOOL, [w.HMENU, w.UINT, ctypes.c_size_t, w.LPCWSTR]),
+                         (u.TrackPopupMenu, ctypes.c_int, [w.HMENU, w.UINT] + [ctypes.c_int] * 3 + [w.HWND, vp]),
+                         (u.DestroyMenu, w.BOOL, [w.HMENU]), (u.LoadCursorW, w.HANDLE, [w.HINSTANCE, vp]),
+                         (u.GetDC, w.HDC, [w.HWND]), (u.ReleaseDC, ctypes.c_int, [w.HWND, w.HDC]),
+                         (g.CreateCompatibleDC, w.HDC, [w.HDC]), (g.SelectObject, w.HGDIOBJ, [w.HDC, w.HGDIOBJ]),
+                         (g.CreateDIBSection, w.HBITMAP, [w.HDC, vp, w.UINT, vp, w.HANDLE, w.DWORD]),
+                         (u.UpdateLayeredWindow, w.BOOL, [w.HWND, w.HDC, vp, vp, w.HDC, vp, w.COLORREF, vp, w.DWORD]),
+                         (u.GetForegroundWindow, w.HWND, []), (u.MonitorFromWindow, w.HANDLE, [w.HWND, w.DWORD]),
+                         (u.MonitorFromPoint, w.HANDLE, [w.POINT, w.DWORD]), (u.GetMonitorInfoW, w.BOOL, [w.HANDLE, vp]),
+                         (u.GetWindowRect, w.BOOL, [w.HWND, vp]), (u.SetWindowPos, w.BOOL, [w.HWND, w.HWND] + [ctypes.c_int] * 4 + [w.UINT]),
+                         (u.ShowWindow, w.BOOL, [w.HWND, ctypes.c_int]), (u.SetCapture, w.HWND, [w.HWND]),
+                         (u.SetForegroundWindow, w.BOOL, [w.HWND]), (u.GetClassNameW, ctypes.c_int, [w.HWND, w.LPWSTR, ctypes.c_int]),
+                         (u.PeekMessageW, w.BOOL, [vp, w.HWND, w.UINT, w.UINT, w.UINT]), (u.DispatchMessageW, LR, [vp]),
+                         (u.SetWindowDisplayAffinity, w.BOOL, [w.HWND, w.DWORD]), (k32.GetModuleHandleW, w.HMODULE, [w.LPCWSTR])):
+        fn.restype, fn.argtypes = res, arg
+
+    # ÖNCE çizici: başka bir iş parçacığı stdin borusunu beklerken numpy'nin DLL yüklemesi kilitleniyor (pencere hiç açılmıyordu)
+    olcek = max(1.0, u.GetDpiForSystem() / 96)
+    n = int(150 * olcek)
+    c = Cizer(n, a.get("gorunum") or "kure")
+    c.kare("idle", 0.01)
+    gelen: queue.Queue = queue.Queue()
+
+    def stdin_oku() -> None:
+        for line in sys.stdin:
+            try:
+                gelen.put(json.loads(line))
+            except ValueError:
+                pass
+        gelen.put({"kapat": True})  # servis gitti
+
+    threading.Thread(target=stdin_oku, daemon=True).start()
+
+    def soyle(**k) -> None:
+        try:
+            sys.stdout.write(json.dumps(k) + "\n")
+            sys.stdout.flush()
+        except (OSError, ValueError, AttributeError):
+            pass
+
+    def monitor(h) -> MONINFO:
+        m = MONINFO(s=ctypes.sizeof(MONINFO))
+        u.GetMonitorInfoW(h, ctypes.byref(m))
+        return m
+
+    x, y = a.get("x"), a.get("y")
+    # Kayıtlı yer artık bir monitörde değilse (yan ekran çıkarıldı) sağ alta dön
+    if x is None or y is None or not u.MonitorFromPoint(w.POINT(int(x) + n // 2, int(y) + n // 2), 0):
+        is_ = monitor(u.MonitorFromPoint(w.POINT(0, 0), 1)).work
+        x, y = is_.right - n - int(16 * olcek), is_.bottom - n - int(16 * olcek)
+    st = {"x": int(x), "y": int(y), "sur": None, "oynadi": False, "bitti": False, "durum": "idle", "zaman": time.monotonic()}
+
+    def fare() -> tuple[int, int]:
+        p = w.POINT()
+        u.GetCursorPos(ctypes.byref(p))
+        return p.x, p.y
+
+    def menu(h) -> None:
+        m = u.CreatePopupMenu()
+        u.AppendMenuW(m, 0, 1, "HUD'u aç")
+        u.AppendMenuW(m, 0, 2, "Küre görünümü" if c.gorunum == "insansi" else "İnsansı görünüm")
+        u.AppendMenuW(m, 0x800, 0, None)
+        u.AppendMenuW(m, 0, 3, "Gizle (\"küreyi göster\" ile geri gelir)")
+        u.SetForegroundWindow(h)  # yoksa dışarı tıklayınca menü kapanmaz
+        s = u.TrackPopupMenu(m, 0x100 | 0x20, *fare(), 0, h, None)
+        u.DestroyMenu(m)
+        if s == 1:
+            soyle(olay="hud")
+        elif s == 2:
+            c.gorunum = "kure" if c.gorunum == "insansi" else "insansi"
+            soyle(olay="gorunum", ad=c.gorunum)
+        elif s == 3:
+            soyle(olay="gizle")
+            st["bitti"] = True
+
+    def olay(h, msg, wp, lp):
+        if msg == 0x201:  # sol tuş
+            fx, fy = fare()
+            st["sur"], st["oynadi"] = (fx - st["x"], fy - st["y"], fx, fy), False
+            u.SetCapture(h)
+        elif msg == 0x200 and st["sur"]:
+            fx, fy = fare()
+            dx, dy, bx, by = st["sur"]
+            if st["oynadi"] or abs(fx - bx) + abs(fy - by) > 6:
+                st["oynadi"], st["x"], st["y"] = True, fx - dx, fy - dy
+        elif msg == 0x202 and st["sur"]:
+            st["sur"] = None
+            u.ReleaseCapture()
+            soyle(olay="konum", x=st["x"], y=st["y"]) if st["oynadi"] else soyle(olay="hud")
+        elif msg == 0x215:
+            st["sur"] = None
+        elif msg == 0x205:
+            menu(h)
+        elif msg == 0x21:
+            return 3  # MA_NOACTIVATE
+        else:
+            return u.DefWindowProcW(h, msg, wp, lp)
+        return 0
+
+    proc = PROC(olay)
+    inst = k32.GetModuleHandleW(None)
+    wc = WNDCLASS(proc=proc, inst=inst, cur=u.LoadCursorW(None, vp(32649)), name="JarvisKure")
+    u.RegisterClassW(ctypes.byref(wc))
+    # LAYERED | TOPMOST | TOOLWINDOW | NOACTIVATE
+    h = u.CreateWindowExW(0x80000 | 0x8 | 0x80 | 0x08000000, "JarvisKure", "Jarvis küresi", 0x80000000, st["x"], st["y"], n, n,
+                          None, None, inst, None)
+    try:
+        if not a.get("yakala"):  # yalnız deneme için: görüntüye girsin
+            u.SetWindowDisplayAffinity(h, 0x11)  # ekran görüntüsüne girmesin (ajan kendi küresini görmesin)
+    except (AttributeError, OSError):
+        pass
+    sdc = u.GetDC(None)
+    mdc = g.CreateCompatibleDC(sdc)
+    bits = vp()
+    bih = BIH(s=40, w=n, h=-n, p=1, bit=32)
+    g.SelectObject(mdc, g.CreateDIBSection(mdc, ctypes.byref(bih), 0, ctypes.byref(bits), None, 0))
+    u.ReleaseDC(None, sdc)
+    blend = BLEND(0, 0, 255, 1)
+
+    def tam_ekran() -> bool:
+        """Kürenin durduğu monitörde öndeki pencere bütün ekranı kaplıyor mu (oyun, video, sunum)?"""
+        f = u.GetForegroundWindow()
+        if not f or f == h:
+            return False
+        ad = ctypes.create_unicode_buffer(64)
+        u.GetClassNameW(f, ad, 64)
+        if ad.value in ("Progman", "WorkerW", "Shell_TrayWnd"):
+            return False
+        r = w.RECT()
+        u.GetWindowRect(f, ctypes.byref(r))
+        mh = u.MonitorFromWindow(f, 2)
+        m = monitor(mh).m
+        return mh == u.MonitorFromWindow(h, 2) and r.left <= m.left and r.top <= m.top and r.right >= m.right and r.bottom >= m.bottom
+
+    msg = w.MSG()
+    son, bak, gizli = time.monotonic(), 0.0, True
+    while not st["bitti"]:
+        while u.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):
+            u.DispatchMessageW(ctypes.byref(msg))
+        try:
+            while True:
+                d = gelen.get_nowait()
+                if d.get("kapat"):
+                    st["bitti"] = True
+                if d.get("durum") in DURUMLAR:
+                    st["durum"], st["zaman"] = d["durum"], time.monotonic()
+                if d.get("gorunum") in ("kure", "insansi"):
+                    c.gorunum = d["gorunum"]
+        except queue.Empty:
+            pass
+        simdi = time.monotonic()
+        if st["durum"] != "idle" and simdi - st["zaman"] > 200:
+            st["durum"] = "idle"  # HUD kapandı, "bitti" haberi gelmedi
+        if simdi - bak > 1:
+            bak = simdi
+            g2 = tam_ekran()
+            if g2 != gizli:
+                gizli = g2
+                u.ShowWindow(h, 0 if gizli else 4)
+            if not gizli:
+                u.SetWindowPos(h, w.HWND(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10)  # üstte kal; taşıma, boyutlama, etkinleştirme yok
+        if not gizli:
+            img = c.kare(st["durum"], min(0.1, simdi - son))
+            ctypes.memmove(bits, img.ctypes.data, n * n * 4)
+            u.UpdateLayeredWindow(h, None, ctypes.byref(w.POINT(st["x"], st["y"])), ctypes.byref(w.SIZE(n, n)), mdc,
+                                  ctypes.byref(w.POINT(0, 0)), 0, ctypes.byref(blend), 2)
+        son = simdi
+        hizli = st["durum"] != "idle" or st["sur"]
+        time.sleep(max(0.004, (0.3 if gizli else 1 / 30 if hizli else 1 / 14) - (time.monotonic() - simdi)))
+
+
+if __name__ == "__main__":
+    for s in (sys.stdin, sys.stdout):
+        if s is not None:
+            s.reconfigure(encoding="utf-8")
+    _pencere(json.loads(sys.argv[1]) if len(sys.argv) > 1 else {})

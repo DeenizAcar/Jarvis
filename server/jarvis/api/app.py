@@ -46,7 +46,12 @@ async def lifespan(_app: FastAPI):
         from jarvis.agent import apps
         threading.Thread(target=apps.start_apps, daemon=True, name="apps-warmup").start()
         _wol()
+        from jarvis.modules import kure
+        threading.Thread(target=kure.acilis, daemon=True, name="kure-acilis").start()
     yield
+    if scheduler:
+        from jarvis.modules import kure
+        kure.kapat()
     if scheduler:
         scheduler.shutdown(wait=False)
     if _bridge is not None:
@@ -550,6 +555,20 @@ def hud(request: Request) -> Response:
     return Response(html, media_type="text/html; charset=utf-8",
                     headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
                              "X-Frame-Options": "DENY"})
+
+
+class KureIn(BaseModel):
+    durum: str = Field(max_length=20)
+
+
+@app.post("/api/kure")
+def api_kure(body: KureIn, device: Device = Depends(require_device)) -> dict:
+    """HUD'un durumu (dinliyor/düşünüyor/konuşuyor) → masaüstü küresi. Sadece bu PC'den."""
+    if device.id is None:
+        from jarvis.modules import kure
+
+        kure.durum(body.durum)
+    return {"ok": True}
 
 
 @app.get("/api/voice/status")

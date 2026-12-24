@@ -127,4 +127,16 @@ kaynak = open(posta.__file__, encoding="utf-8").read()
 bak("mail: gönderme kodu yok", not re.search(r"smtplib|STORE|EXPUNGE|sendmail", kaynak))
 bak("mail cümleleri karışmıyor", all(R(c) is None for c in ("ödevlerim hakkında mail yaz", "hocaya mail yaz geç kalacağımı söyle")))
 posta.imaplib.IMAP4_SSL = gercek_imap
+# ── Küre ──
+from jarvis.modules import kure  # noqa: E402
+for c, acik, g in (("küreyi göster", True, "kure"), ("insansı görünüme geç", True, "insansi"), ("küreyi gizle", False, "insansi"),
+                   ("masaüstü küresini aç", True, "insansi"), ("küre görünümü", True, "kure"), ("insansı moda geç", True, "insansi")):
+    r = R(c); a = kure.ayar()
+    bak(f"küre: {c}", r and r.intent == "kure" and (a["acik"], a["gorunum"]) == (acik, g), (r, a))
+for g in ("kure", "insansi"):
+    c = kure.Cizer(120, g)
+    k = [c.kare(d, 0.1).copy() for d in ("idle",) * 3 + ("thinking",) * 12]
+    bak(f"küre çizimi {g}: dolu, köşeler saydam, durum rengi değişir", k[-1][..., 3].max() > 150 and not k[-1][:8, :8, 3].any()
+        and k[2][..., 0].sum() > k[2][..., 2].sum() and k[-1][..., 2].sum() > k[-1][..., 0].sum()
+        and (k[-1][..., :3].max(-1) <= k[-1][..., 3].astype(int) + 1).all())
 print("HATALI:", bad); sys.exit(1 if bad else 0)

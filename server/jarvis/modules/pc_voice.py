@@ -64,7 +64,13 @@ def speak_on_pc(text: str) -> bool:
                 w.setsampwidth(2)
                 w.setframerate(22050)
                 w.writeframes((np.clip(pcm, -1, 1) * 32767).astype("<i2").tobytes())
-            winsound.PlaySound(buf.getvalue(), winsound.SND_MEMORY)
+            from jarvis.modules import kure
+
+            kure.durum("speaking")
+            try:
+                winsound.PlaySound(buf.getvalue(), winsound.SND_MEMORY)
+            finally:
+                kure.durum("idle")
         except Exception:
             log.exception("PC'de seslendirilemedi")
 
