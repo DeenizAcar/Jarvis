@@ -342,7 +342,7 @@ class ClaudeBridge:
         started = time.monotonic()
         icerik: list[dict] = []
         if png:
-            icerik.append({"type": "image", "source": {"type": "base64", "media_type": tur,
+            icerik.append({"type": "document" if tur == "application/pdf" else "image", "source": {"type": "base64", "media_type": tur,
                                                        "data": base64.b64encode(png).decode()}})
         icerik.append({"type": "text", "text": istem})
         satir = json.dumps({"type": "user", "message": {"role": "user", "content": icerik}}, ensure_ascii=False) + "\n"

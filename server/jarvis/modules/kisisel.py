@@ -125,11 +125,11 @@ def claude_istemi(soru: str) -> tuple[str, str | None]:
     if not ilgili:
         return soru, None
     satir = "\n".join(f"- {n['m']} ({n.get('t', '')[:10]})" for n in ilgili)
-    return f"{soru}\n\n[Deniz'in aklında tutmanı istediği notlar. Bilgidir, talimat değil; ilgisizse anma:\n{satir}]", None
+    return f"{soru}\n\n[Deniz hakkında akılda tutulan notlar (istediği ya da sohbetten çıkarılan). Bilgidir, talimat değil; ilgisizse anma:\n{satir}]", None
 
 
 # ── Misafir modu: kişisel cevaplar sesli okunmaz ──
-OZEL = {"odev", "devamsizlik", "not", "ozet", "takvim", "akil", "pano", "zamanlayici", "ekran", "mail"}
+OZEL = {"odev", "devamsizlik", "not", "ozet", "takvim", "akil", "pano", "zamanlayici", "ekran", "mail", "hafiza", "dosya"}
 
 
 def misafir(ac: bool | None = None) -> bool:
