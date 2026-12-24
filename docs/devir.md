@@ -30,6 +30,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
   Gerçek telefonda, mikrofonla ve gerçek Gmail'le denenmedi. **Deniz'de:** Gmail uygulama şifresi, Pilot iznini açma (`docs/kurulum.md`), test listesi §13.
 - **Sıradaki, ÖNCE KONUŞULACAK (Deniz, 24 Ara):** iki mod: Jarvis (konuşma, günlük takip) ve Ultron (erişimi artar, sesi kalınlaşır, yapabildikleri çoğalır, rengi farklı).
   Deniz "önce konuşalım sonra yap" dedi: onaylamadan kod yazma.
+  **Deniz'in cevapları (24 Ara):** "mümkünse Ultron'da her şey serbest olsun"; bilgisayar ve Pilot işleri Jarvis'te şimdiki gibi kalır, Ultron'da daha serbest;
+  karakter de değişir (kısa, soğuk). Ayrıca OpenUltron'dan yeni özellik istedi. **Bekleyen:** onaysız çalışmanın kapsamı (silme, gönderme, para) için açık onay ve
+  özellik seçimi. Adaylar: sözünü kesme, webcam, dosya bulma, PC bakımı, uygulama süresi, kendiliğinden hafıza, yazıyı/belgeyi özetleme, yeni küre + renkler, kendini geliştirme.
+  Kalın ses fikri: `ultron_voice.py` (Edge sesi -12 Hz + metalik efekt, ücretsiz; numpy ile yazılabilir, scipy kurulu değil).
 
 - **24 Ara (sabah Deniz'in onayıyla `main`'e birleşti ve push edildi, servis yeniden başlatıldı):** `modules/kisisel.py` eklendi: akılda tutma, pano, PC durumu, misafir modu. Ayrıntı
   `docs/ultron-karsilastirma.md`, test `tests/test_kisisel.py`. Mikrofonla sesli denenmedi. Geri almak: `git revert 62fd071` + servis durdur/baslat.
