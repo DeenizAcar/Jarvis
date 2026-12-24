@@ -50,9 +50,18 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
     m = _END.match(t)
     if m and not _ABOUT_END.search(m.group("rest")):
         return True, _strip_original(text, m.group("rest"))
-    if follow and (len(t.split()) >= 2 or t in _SHORT):
+    if follow and (len(t.split()) >= 2 or t in _SHORT or t in _SIK and _sinavda()):
         return True, text.strip()
     return False, ""
+
+
+_SIK = {"a", "b", "c", "d", "be", "ce", "de", "birinci", "ikinci", "üçüncü", "dördüncü", "pas", "geç", "bilmiyorum"}
+
+
+def _sinavda() -> bool:
+    from jarvis.modules import sinav
+
+    return sinav.tekrar() is not None
 
 
 _KES = re.compile(rf"^(?:(?:{_NAME}|ultron|tamam|hey|ya|hop|artık|lütfen|bir dakika|bi dakika) )*(?:dur|durdur|dursana|sus|susar mısın|sussana|yeter|kes|kes sesini|"

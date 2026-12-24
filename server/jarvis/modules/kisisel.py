@@ -23,6 +23,11 @@ _GIZLI = re.compile(r"\b(şifre\w*|sifre\w*|parola\w*|password\w*|pin kod\w*|cvv
                     r"|-----BEGIN|\beyJ[\w-]{15,}\.", re.I)
 
 
+# Uzun metinde (ders, belge) "şifre" sözcüğü konu olabilir; yalnız gerçek numara ve anahtar biçimleri elenir
+_RAKAMLI = re.compile(r"(?<![\d.])(?:\d{4}[ -]?){3}\d{4}(?![\d.])|\bTR\d{2}[\d ]{20,}|\b(?:sk|ghp|gho|xox[bp]|AKIA|AIza)[-_A-Za-z0-9]{12,}"
+                      r"|-----BEGIN|\beyJ[\w-]{15,}\.|\b(?:şifre\w*|sifre\w*|parola\w*|password|pin kod\w*)\s*[:=]\s*\S{4,}", re.I)
+
+
 def _kucuk(s: str) -> str:
     return s.replace("I", "ı").replace("İ", "i").lower()
 

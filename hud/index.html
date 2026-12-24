@@ -121,6 +121,8 @@
     <section class="kart bos" id="k-gun"><h2>Program</h2><div></div></section>
     <section class="kart bos" id="k-odev"><h2>Teslimler</h2><div></div></section>
     <section class="kart bos" id="k-sayac"><h2>Hatırlatmalar</h2><div></div></section>
+    <section class="kart bos" id="k-ders"><h2>Dersler</h2><div></div></section>
+    <section class="kart bos" id="k-takip"><h2>Takipte</h2><div></div></section>
     <section class="kart bos" id="k-sure"><h2>Bugün en çok</h2><div></div></section>
   </aside>
   <aside class="sutun" id="sag">
@@ -191,6 +193,8 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     const g = d.gunler || [];
     kart("k-gun", g.flatMap((x, i) => x.events.slice(0, i ? 2 : 4).map(e => [e.title, i ? x.label : e.location || "", e.time])), "");
     kart("k-odev", (d.odev || []).slice(0, 4).map(o => [o.ad, o.ders, o.kalan, o.acil]), (d.odev || []).length > 4 ? "+" + (d.odev.length - 4) : "");
+    kart("k-ders", (d.dersler || []).map(x => [x.ad, "", x.durum, x.durum === "kaydediliyor"]));
+    kart("k-takip", (d.takip || []).slice(0, 3).map(x => [x.ad, x.son || "Yeni haber yok", ""]));
     kart("k-sure", (d.sure || []).slice(0, 4).map(x => [x[0], "", x[1]]));
     sayaclar(); kulak();
   }
@@ -219,7 +223,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
       gunler: [{ label: "Bugün", events: [{ title: "Java laboratuvarı", time: "10:30", location: "D-204" }, { title: "Proje toplantısı", time: "14:00", location: "Çevrim içi" }] },
                { label: "Yarın", events: [{ title: "Matematik", time: "09:00" }] }],
       odev: [{ ad: "Hafta 12 ödevi", ders: "Java", kalan: "5 saat", acil: true }, { ad: "Final projesi taslağı", ders: "Yazılım Mühendisliği", kalan: "3 gün" }],
-      sayac: [{ ad: "Çay", at: s(272) }], sure: [["VS Code", "3 sa 12 dk"], ["Chrome", "1 sa 40 dk"], ["Spotify", "48 dk"]] });
+      sayac: [{ ad: "Çay", at: s(272) }], dersler: [{ ad: "Java", durum: "hazır" }], takip: [{ ad: "Unity güncellemeleri", son: "Yeni sürüm yayımlandı" }], sure: [["VS Code", "3 sa 12 dk"], ["Chrome", "1 sa 40 dk"], ["Spotify", "48 dk"]] });
     sohbet([["user", "Jarvis, bugün ne var?"], ["assistant", "Bugün iki etkinlik var: 10:30'da Java laboratuvarı, 14:00'te proje toplantısı. Java ödevinin teslimine beş saat kaldı."], ["user", "Çay için 5 dakika kur"], ["assistant", "Kurdum, beş dakika sonra haber veririm."]]
       .map(([role, text]) => ({ role, text, created_at: new Date() })));
     return;

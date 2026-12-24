@@ -349,7 +349,7 @@ def _confirm(run: Run, overlay, text: str, timeout: float) -> bool:
 
 
 def _loop(run: Run, overlay) -> tuple[bool, str]:
-    from jarvis.agent import apps, gemini, privacy, uia, winio
+    from jarvis.agent import apps, gemini, ocr, privacy, uia, winio
 
     cfg = load_config().agent
     winio.dpi_aware()
@@ -393,6 +393,12 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             if private:
                 _log(run, event="private", kind=private)
                 return False, PRIVATE_MSG.format(kind=private)
+            if len(_elements_text(snap, mon)[1]) < ocr.AZ:  # düğmelerini bildirmeyen program: ekrandaki yazılar yerelde okunur
+                sat = ocr.satirlar(img)
+                if ocr.gizli(sat):  # şifre/kart yazan ekran Gemini'ye gitmez
+                    _log(run, event="private", kind="yazı")
+                    return False, PRIVATE_MSG.format(kind="şifre ya da kart isteyen bir ekran")
+                snap["elements"] = [*(snap.get("elements") or []), *ocr.ogeler(sat, mon, img.shape[:2])]
             shot = winio.png(img)
             etext, elems = _elements_text(snap, mon)
             win = snap.get("window") or {}
@@ -591,7 +597,7 @@ def _stuck(run: Run, act: dict, target: dict | None, etext: str, win: dict) -> b
 def _recheck(run: Run, ui, act: dict, target: dict | None, win: dict, fg0: int, mon):
     """Onaydan sonra: aynı pencere önde mi, hedef öğe hâlâ orada mı? Değilse None (yeniden planlanır).
     Dönen: ((x, y, öğe) | None, öğe, odak)."""
-    from jarvis.agent import winio
+    from jarvis.agent import ocr, winio
 
     if act.get("action") in _NO_WINDOW:
         return (0, 0, target), target, {}
@@ -606,6 +612,13 @@ def _recheck(run: Run, ui, act: dict, target: dict | None, win: dict, fg0: int, 
     focus = snap.get("focus") or {}
     if not target:
         return _point(act, _elements_text(snap, mon)[1], mon), None, focus
+    if target.get("type") == ocr.TUR:
+        from jarvis.agent import privacy
+
+        img, snap, tur = privacy.look(ui, mon, load_config().agent.max_width, load_config().agent.private_words)
+        if tur:
+            return None
+        snap["elements"] = ocr.ogeler(ocr.satirlar(img), mon, img.shape[:2])
     same = [e for e in _elements_text(snap, mon)[1]
             if e.get("name") == target.get("name") and e.get("type") == target.get("type")]
     if not same:

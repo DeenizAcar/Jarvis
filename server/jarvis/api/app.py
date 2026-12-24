@@ -13,6 +13,7 @@ import json
 import os
 import logging
 import socket
+import re
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -121,7 +122,8 @@ class _BodyLimit:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD"):
             return await self.app(scope, receive, send)
-        limit = MAX_AUDIO_BYTES if scope["path"].startswith(("/api/voice", "/api/stt")) else MAX_JSON_BYTES
+        limit = (MAX_DERS_BYTES if scope["path"] == "/api/ders" else
+                 MAX_AUDIO_BYTES if scope["path"].startswith(("/api/voice", "/api/stt")) else MAX_JSON_BYTES)
         declared = dict(scope["headers"]).get(b"content-length", b"0")
         if declared.isdigit() and int(declared) > limit:
             return await JSONResponse({"detail": "İstek çok büyük."}, 413)(scope, receive, send)
@@ -140,6 +142,7 @@ class _BodyLimit:
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024  # ~10 dk AAC; bas-konuş için fazlasıyla yeter
 MAX_JSON_BYTES = 2 * 1024 * 1024
+MAX_DERS_BYTES = 150 * 1024 * 1024  # 4 saat ders, 48 kbps ≈ 85 MB; belleğe alınmaz, dosyaya akar
 app.add_middleware(_BodyLimit)
 
 _bridge: ClaudeBridge | None = None
@@ -364,8 +367,13 @@ async def _answer(text: str, device: Device) -> ChatOut:
         return ChatOut(id=msg.id, ok=True, speak=r.speak, display=r.display, source="router",
                        intent=r.intent, created_at=msg.created_at)
 
-    from jarvis.modules import kisisel, tarz
+    from jarvis.modules import canli, kisisel, tarz
 
+    if not phone and canli.acik() and (g := await asyncio.to_thread(canli.sor, text)):  # canlı kamera: soru o anki kareyle
+        ok, soz, yazi = g
+        kaynak = "claude" if ok else "error"
+        msg = _save(Message(device_id=device.id, role="jarvis", text=yazi, speak=soz, source=kaynak, intent="kamera"))
+        return ChatOut(id=msg.id, ok=ok, speak=soz, display=yazi, source=kaynak, intent="kamera", created_at=msg.created_at)
     istem, dogrudan = await asyncio.to_thread(kisisel.claude_istemi, text)
     if dogrudan:
         msg = _save(Message(device_id=device.id, role="jarvis", text=dogrudan, speak=dogrudan, source="router", intent="pano"))
@@ -522,6 +530,41 @@ async def api_look(body: LookIn, device: Device = Depends(require_device)) -> Ch
     msg = _save(Message(device_id=device.id, role="jarvis", text=r.display, speak=r.speak, source=kaynak, intent="kamera"))
     return ChatOut(id=msg.id, ok=r.ok, speak=r.speak, display=r.display, source=kaynak, intent="kamera", error=r.error,
                    created_at=msg.created_at)
+
+
+@app.post("/api/ders")
+async def api_ders(request: Request, device: Device = Depends(require_device)) -> dict:
+    """Telefonda kaydedilen ders (ham ADTS). Başlıklar: X-Ders-Id, X-Ders-Ad (yüzde kodlu), X-Ders-Baslangic (epoch ms), X-Ders-Sn.
+    Aynı kimlik ikinci kez gelirse yeniden işlenmez: telefon cevabı alamayıp tekrar gönderebilir."""
+    from urllib.parse import unquote
+
+    from jarvis.modules import ders
+
+    h = request.headers
+    try:
+        kimlik = "t" + h.get("x-ders-id", "")
+        yol = ders.ses_yolu(kimlik)
+        bas, sn = datetime.fromtimestamp(int(h.get("x-ders-baslangic", "")) / 1000), int(h.get("x-ders-sn", "0"))
+    except (ValueError, OSError, OverflowError):
+        raise HTTPException(422, "Ders bilgisi eksik.")
+    if any(x["id"] == kimlik for x in ders.liste()):
+        return {"ok": True}
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    gecici = yol.with_suffix(".part")
+    boy = 0
+    try:
+        with open(gecici, "wb") as f:
+            async for parca in request.stream():
+                boy += len(parca)
+                await asyncio.to_thread(f.write, parca)
+        beklenen = h.get("content-length")
+        if boy < 1000 or beklenen and int(beklenen) != boy:
+            raise HTTPException(422, "Ses eksik geldi.")
+        gecici.replace(yol)
+    finally:
+        gecici.unlink(missing_ok=True)
+    x = await asyncio.to_thread(ders.telefondan, kimlik, unquote(h.get("x-ders-ad", ""))[:60], bas, sn)
+    return {"ok": True, "ad": x["ad"]}
 
 
 class PilotIn(BaseModel):
@@ -904,6 +947,12 @@ def _pano() -> dict:
         out["sure"] = sure.bugun_ozet()
     except Exception:  # noqa: BLE001 - süre takibi kapalı ya da yok
         out["sure"] = []
+    from jarvis.modules import ders, takip
+
+    k = ders.suren()
+    out["dersler"] = ([{"ad": k.ad, "durum": "kaydediliyor"}] if k else []) + [
+        {"ad": x["ad"], "durum": x["durum"]} for x in reversed(ders.liste()[-4:]) if x["durum"] != "kayıt"][:3]
+    out["takip"] = [{"ad": x["k"], "son": re.sub(r"[*#_`]|^- ", "", x.get("son") or "")[:160]} for x in takip.liste()][:4]
     return out
 
 

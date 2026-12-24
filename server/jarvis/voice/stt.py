@@ -178,6 +178,23 @@ def transcribe(data: bytes, vad: bool = True) -> Transcript:
                           peak, rms_db, conf, unsure)
 
 
+def parca(pcm) -> str:
+    """Uzun kaydın (ders) bir parçası, 16 kHz float32. Kilit yalnız bu parça boyunca tutulur; emin olunmayan parça da alınır."""
+    import numpy as np
+
+    from jarvis.modules import sozluk
+    from jarvis.router.intents import tr_lower
+
+    tepe = float(np.abs(pcm).max()) if len(pcm) else 0.0
+    if tepe < 0.001:
+        return ""
+    with _lock:
+        text, _ = _run(_ensure(), pcm * (0.9 / tepe) if tepe < 0.5 else pcm, True)
+    if len(text) < 80 and any(h in tr_lower(text) for h in _HALLUCINATIONS):
+        return ""
+    return sozluk.duzelt(text)
+
+
 def _looks_like_cuda(e: Exception) -> bool:
     t = str(e).lower()
     return any(k in t for k in ("cuda", "cudnn", "cublas", "dll", "library"))

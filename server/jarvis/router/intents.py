@@ -1728,9 +1728,9 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
 
 
 def ekler() -> list:
-    from jarvis.router import ek_gelisim, ek_hafiza, ek_ogren, ek_pc
+    from jarvis.router import ek_ders, ek_gelisim, ek_hafiza, ek_ogren, ek_pc
 
-    return [ek_hafiza, ek_pc, ek_gelisim, ek_ogren]
+    return [ek_hafiza, ek_pc, ek_gelisim, ek_ogren, ek_ders]
 
 
 INTENTS[:0] = [i for _e in ekler() for i in _e.INTENTS]  # ek kalıplar dar tutulur, önce onlara bakılır

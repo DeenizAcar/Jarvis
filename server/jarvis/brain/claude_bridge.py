@@ -60,6 +60,8 @@ kısa bir "Tamam" yazman yeter). Hava, ışık, ses, ödev, takvim gibi konulard
 - haberler | <konu> haberleri | internette araştır <soru> (güncel bilgi, fiyat, skor, son sürüm: tahmin etme, bunu kullan)
 - ekranıma bak <soru> (YALNIZ Deniz ekranındaki bir şeyi soruyorsa)
 - yeni mailim var mı | <kişi> mail attı mı | birinci maili oku | birinci maile cevap taslağı yaz <ne denecek>
+- notlarımda <soru> (Deniz'in kendi ders notu, slayt ve PDF'lerinde arar) | <konu> hangi slaytta | beni <konu> konusundan sına
+- <konu> takip et (yeni haber çıkınca bildirir) | indirilenleri düzenle | ders özeti ne
 - oyun modu | iyi geceler | bilgisayarı kilitle | bilgisayarı uyut
 Bu kalıplarla olmayan ama bilgisayarın ekranında yapılabilecek bir iş istediyse (bir sitede gezinme, arama
 yapıp sonuç açma, form doldurma, dosya taşıma…) `computer_task` alanına görevi açık bir Türkçe cümleyle yaz;

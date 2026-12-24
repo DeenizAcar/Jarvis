@@ -45,6 +45,10 @@ def _kamera(t: str):
     if c["phone"]:
         return None  # telefondan soruluyorsa PC kamerası değil
     soru = c["text"] or t
+    from jarvis.modules import canli
+
+    if r := canli.sor(soru):  # kamera zaten açık: ikinci kez açılamaz
+        return _say("kamera", *r[1:])
     if c["model"]:  # kamerayı yalnız Deniz'in sözü açar
         from jarvis.router import pending
 
