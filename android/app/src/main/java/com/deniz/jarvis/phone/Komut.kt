@@ -21,6 +21,9 @@ sealed interface Komut {
     data object KameraAc : Komut
     data class Bak(val soru: String) : Komut
     data class Pilot(val istek: String) : Komut
+    /** WhatsApp mesajı: govde "Oğuzhan'a selam"; kişi rehberden bulunur. istek: rehberde yoksa Pilot'a verilecek cümle. */
+    data class Mesaj(val govde: String, val acik: Boolean, val istek: String) : Komut
+    data class MesajKisi(val ad: String, val no: String, val metin: String) : Komut
     data class DersKaydet(val ad: String) : Komut
     data object DersBitir : Komut
     /** Yapılamayan istek: nedenini söyle. */
@@ -31,7 +34,8 @@ sealed interface Komut {
  * Türkçe cümle → [Komut]. Saf Kotlin (KomutTest PC'de sınar). Kalıplar dar: uymayan her şey null, yani PC'ye gider.
  *
  * Kural: fener, alarm, zamanlayıcı, pil, arama ve kamera her zaman telefonun işi. Ses, müzik ve uygulama açma PC'nin de
- * işi olduğundan yalnız "telefonda…" denince ya da PC'ye ulaşılamıyorken burada yapılır. Fikir ve kapsam Open Ultron'un
+ * işi olduğundan yalnız "telefonda…" denince ya da PC'ye ulaşılamıyorken burada yapılır. WhatsApp mesajı ve [TEL_UYG] (WhatsApp,
+ * Instagram…) "telefonda" denmese de telefonun işi: PC'de uygulamaları yok (24 Ara, Deniz: "WhatsApp'tan Oğuzhan'a selam yaz"). Fikir ve kapsam Open Ultron'un
  * telefon uygulamasından (Apache 2.0, android/UCUNCU-TARAF.md).
  */
 object Komutlar {
@@ -146,9 +150,15 @@ object Komutlar {
             "listele|et|söyle|yap|başlat|durdur|geç|kaydet|indir|çevir|kaldır|seç|kıs|artır|al)(?:$|[:,])",
     )
     private const val CALGI = "kapı|kapıyı|zil|zili|telefonu|telefonumu|korna|ıslık|gitar|piyano|alarm|alarmı|saat|saati|bunu|onu|şunu|beni|bir|bi"
-    private val ARANMAZ = Regex("google|youtube|internet|^web|(?:^| )(?:da|de|ta|te|dan|den|tan|ten|bunu|şunu|onu|dosya|dosyayı|bir şey|beni|bizi|seni)$")
+    private val ARANMAZ = Regex("whats ?app|google|youtube|internet|^web|(?:^| )(?:da|de|ta|te|dan|den|tan|ten|bunu|şunu|onu|dosya|dosyayı|bir şey|beni|bizi|seni)$")
+
+    private const val TEL_UYG = "whats ?app|[ıi]nstagram|[ıi]nsta|snapchat|snap|telegram|tiktok|twitter|threads|sms|galeri|yemeksepeti|trendyol"
+    private val TEL_IS = Regex("^(?:\\S+ ){0,3}(?:$TEL_UYG)(?:[dt][ae]n?) \\S")
+    private val TEL_AC = Regex("^(?:$TEL_UYG)$EK$")
+    private val HITAP = Regex("^\\s*(?:(?:hey|tamam|peki|hadi|selam)[ ,]+)?(?:(?:$JARVIS|$ULTRON)[ ,.:!]+)?", RegexOption.IGNORE_CASE)
 
     fun coz(metin: String, pcVar: Boolean): Komut? {
+        if (metin.length <= 1000) Mesaj.coz(metin)?.let { return it } // önce: mesajın içinde "alarm", "bilgisayar" geçebilir
         val ham = sade(metin)
         if (ham.isEmpty() || ham.length > 300 || PC.containsMatchIn(ham)) return null
         if (MOD.matches(kucuk(metin).replace(Regex("[’'`´]"), "").replace(Regex("[^\\p{L}\\d]+"), " ").trim())) return null
@@ -208,14 +218,16 @@ object Komutlar {
             val ad = m.groupValues[1]
             if (!ARANMAZ.containsMatchIn(ad) && ad.count { it == ' ' } <= 2) return Komut.KisiAra(ad)
         }
-        if (yerel) Regex("^(.{2,30}?)(?: uygulamasını| uygulaması)? (?:aç|başlat|çalıştır)$").find(s)?.let { m ->
+        Regex("^(.{2,30}?)(?: uygulamasını| uygulaması)? (?:aç|başlat|çalıştır)$").find(s)?.let { m ->
             val ad = m.groupValues[1]
+            if (!yerel && !TEL_AC.matches(ad)) return@let
             // "ayarlardan koyu modu aç" bir uygulama adı değil, bir iş: Pilot'a kalır
             if (ad.count { it == ' ' } <= 2 && !Regex("(?:dan|den|tan|ten|da|de|ta|te) ").containsMatchIn(ad)) return Komut.Uygulama(ad, tel)
         }
         // "telefonda WhatsApp'tan Ali'ye geliyorum yaz": adı geçen telefon başta, sonu emir. Ekranı Pilot kullanır.
         val p = Regex("^\\s*(?:(?:hey|tamam|peki|hadi|selam)[ ,]+)?(?:(?:$JARVIS|$ULTRON)[ ,]+)?(?:telefon(?:um)?(?:da|dan)|pilot)[ ,:]+(.+?)[.!?\\s]*$", RegexOption.IGNORE_CASE).find(metin.replace("İ", "i"))
         if (p != null && p.groupValues[1].contains(' ') && (PILOT_FIIL.containsMatchIn(ham) || PILOT_FIIL.containsMatchIn(kucuk(metin)))) return Komut.Pilot(p.groupValues[1])
+        if (TEL_IS.containsMatchIn(s) && PILOT_FIIL.containsMatchIn(ham)) return Komut.Pilot(HITAP.replace(metin, "").trim(' ', '.', '!', '?'))
         return null
     }
 

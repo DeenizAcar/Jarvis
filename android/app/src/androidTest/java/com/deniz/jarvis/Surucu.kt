@@ -23,6 +23,7 @@ class Surucu : Instrumentation() {
         args.getString("url")?.let { u -> runOnMainSync { vm.urlDraft = u; vm.saveServerUrl(); args.getString("kod")?.let(vm::pair) }; Thread.sleep(6000); sendStatus(0, Bundle().apply { putString("sonuc", "eşleşme: ${vm.pairStatus} ${vm.serverUrl} online=${vm.online} ders=${vm.dersDurum.value}") }) }
         for (c in String(Base64.decode(args.getString("c"), 0)).lines().filter { it.isNotBlank() }) {
             if (c.startsWith("bekle ")) { Thread.sleep(c.removePrefix("bekle ").toLong() * 1000); continue }
+            sendStatus(0, Bundle().apply { putString("sonuc", "başladı: $c") })
             var once = 0; var gitti = false
             runOnMainSync { once = vm.items.size; gitti = vm.send(c) }
             val son = System.currentTimeMillis() + args.getString("sn", "15").toLong() * 1000

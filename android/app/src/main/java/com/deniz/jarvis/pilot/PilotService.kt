@@ -27,6 +27,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.deniz.jarvis.data.ApiException
+import com.deniz.jarvis.phone.Telefon
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -87,14 +88,52 @@ class PilotService : AccessibilityService() {
     }
 
     /** İşi yapar (ana iş parçacığı dışında çağır) ve Deniz'e ne söyleneceğini döndürür. */
-    fun uc(istek: String, ad: String, renk: Int, ultron: () -> Boolean, beyin: PilotBeyni): String {
+    fun uc(istek: String, ad: String, renk: Int, ultron: () -> Boolean, beyin: PilotBeyni): String = calis(ad, renk, ultron) { sur(istek, beyin) }
+
+    /** WhatsApp mesajı: Claude'suz ve PC'siz. Sohbeti yazı hazır açar, kutuda tam bu metin varken Gönder'e basar. */
+    fun whatsapp(kisi: String, no: String, metin: String, ad: String, renk: Int, ultron: () -> Boolean): String = calis(ad, renk, ultron) {
+        if (!PilotKurallari.yazilabilir(metin)) throw Durdu("Mesajda kart numarasına benzeyen bir şey var, sen yaz.")
+        goster("$kisi için WhatsApp açılıyor", listOf("DUR"))
+        bak()
+        try { startActivity(Telefon.whatsapp(no, metin).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { throw Durdu("WhatsApp'ı açamadım.") }
+        gonderDugmesi(metin, 12_000) ?: throw Durdu("WhatsApp'ı açtım ama $kisi sohbetinde gönder düğmesini bulamadım. Mesaj yazılıysa sen gönder.")
+        if (!ultron() && !evet("$kisi: \"${metin.take(120)}\" göndereyim mi?")) throw Durdu("Tamam, göndermedim.")
+        // Beklerken sohbet değişmiş olabilir: yeniden bul
+        val dugme = gonderDugmesi(metin, 2_000) ?: throw Durdu("Ekran değişti, göndermedim.")
+        if (!bas(dugme) && !dokun(dugme)) throw Durdu("Gönder düğmesine basamadım. Mesaj yazılı, sen gönder.")
+        val t = SystemClock.uptimeMillis()
+        while (SystemClock.uptimeMillis() - t < 4_000) {
+            SystemClock.sleep(200)
+            if (kutu()?.let { yazi(it) != metin.trim() } == true) return@calis "$kisi kişisine \"${metin.take(80)}\" yazdım."
+        }
+        "Gönder'e bastım ama mesaj hâlâ kutuda duruyor, bir bak."
+    }
+
+    private fun kok() = rootInActiveWindow?.takeIf { it.packageName == WP } ?: windows.firstNotNullOfOrNull { w -> w.root?.takeIf { it.packageName == WP } }
+    private fun kutu() = kok()?.findAccessibilityNodeInfosByViewId("$WP:id/entry")?.firstOrNull { it.isVisibleToUser }
+    private fun yazi(n: AccessibilityNodeInfo) = if (n.isShowingHintText) "" else n.text?.toString()?.trim() ?: ""
+
+    private fun gonderDugmesi(metin: String, sure: Long): AccessibilityNodeInfo? {
+        val t = SystemClock.uptimeMillis()
+        while (SystemClock.uptimeMillis() - t < sure) {
+            bak()
+            if (kutu()?.let(::yazi) == metin.trim()) kok()?.let { k ->
+                val n = k.findAccessibilityNodeInfosByViewId("$WP:id/send").ifEmpty { listOf("Gönder", "Send").flatMap { s -> k.findAccessibilityNodeInfosByText(s).filter { it.contentDescription?.toString() == s } } }
+                n.firstOrNull { it.isVisibleToUser && it.isEnabled }?.let { return it }
+            }
+            SystemClock.sleep(200)
+        }
+        return null
+    }
+
+    private fun calis(ad: String, renk: Int, ultron: () -> Boolean, ne: () -> String): String {
         synchronized(this) {
             if (calisiyor) return "Zaten telefonu kullanıyorum. Önce DUR'a bas."
             calisiyor = true
             durdu = ""
             this.ad = ad; this.renk = renk; this.ultron = ultron
         }
-        val said = try { sur(istek, beyin) } catch (e: Durdu) { e.message!! } catch (e: ApiException) { e.message ?: "PC cevap vermedi." }
+        val said = try { ne() } catch (e: Durdu) { e.message!! } catch (e: ApiException) { e.message ?: "PC cevap vermedi." }
             catch (_: Exception) { "Pilot bir sorunla karşılaştı, durdum." }
         calisiyor = false
         goster(said, null)
@@ -393,6 +432,7 @@ class PilotService : AccessibilityService() {
 
     companion object {
         const val TUR = 25 // bir istekte bakılan ekran
+        private const val WP = "com.whatsapp"
         private const val UZAK = "Banka, ödeme, şifre, izin ve e-Devlet ekranlarına girmiyorum. O kısmı sen yap."
         private val ADRES = setOf("url_bar", "location_bar_edit_text", "url_field", "mozac_browser_toolbar_url_view", "address_bar", "omnibarTextInput")
         /** Android ayarından açıksa servis, değilse null. */

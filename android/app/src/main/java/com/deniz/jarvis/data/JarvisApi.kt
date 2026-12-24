@@ -51,6 +51,8 @@ data class ChatResponse(
     val error: String? = null,
     /** Sesli komutta Whisper'ın duyduğu metin. */
     val heard: String? = null,
+    /** Claude cümleyi telefondaki bir uygulamanın işi saydı (WhatsApp, Instagram…): bunu telefon yapar. */
+    @SerialName("phone_task") val phoneTask: String? = null,
 )
 
 @Serializable

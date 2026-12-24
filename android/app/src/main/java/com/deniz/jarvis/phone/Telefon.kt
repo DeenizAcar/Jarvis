@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.provider.AlarmClock
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.Data
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.KeyEvent
@@ -58,7 +59,7 @@ class Telefon(private val ctx: Context) {
             is Komut.Olmaz -> k.neden
             is Komut.DersKaydet -> DersKaydi.basla(ctx, k.ad) ?: ("${k.ad.ifEmpty { "Ders" }.let { if (it == "Ders") "Dersi" else "$it dersini" }} kaydediyorum, ekranı kapatabilirsin. Bitince \"dersi bitir\" de." + izinHatirlat())
             Komut.DersBitir -> if (DersKaydi.suren.value == null) null else { DersKaydi.bitir(ctx); "Kaydı bitirdim, PC'ye gönderiyorum. Notu hazır olunca haber gelecek." }
-            is Komut.Bak, is Komut.Pilot -> null // MainViewModel yapar
+            is Komut.Bak, is Komut.Pilot, is Komut.Mesaj, is Komut.MesajKisi -> null // MainViewModel yapar
         }
     } catch (_: ActivityNotFoundException) {
         "Telefonda bunu yapacak bir uygulama bulamadım."
@@ -183,6 +184,28 @@ class Telefon(private val ctx: Context) {
         null
     }
 
+    /**
+     * Ad → uluslararası numara. WhatsApp'ın rehbere eklediği kayıtlar varsa yalnız onlar (WhatsApp'ı olmayan "Ali" araya girmesin),
+     * yoksa bütün rehber. Yalnız telefonda okunur, hiçbir yere gönderilmez.
+     */
+    suspend fun mesajKisileri(): Map<String, String> = withContext(Dispatchers.IO) {
+        val wp = LinkedHashMap<String, String>()
+        val hepsi = LinkedHashMap<String, String>()
+        ctx.contentResolver.query(Data.CONTENT_URI, arrayOf(Data.DISPLAY_NAME, Data.DATA1), "${Data.MIMETYPE}=?", arrayOf("vnd.android.cursor.item/vnd.com.whatsapp.profile"), null)?.use {
+            while (it.moveToNext()) {
+                val no = (it.getString(1) ?: continue).takeIf { j -> j.endsWith("@s.whatsapp.net") }?.substringBefore('@')?.takeIf { n -> n.all(Char::isDigit) } ?: continue
+                wp.putIfAbsent(it.getString(0) ?: continue, no)
+            }
+        }
+        ctx.contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.DISPLAY_NAME, Phone.NORMALIZED_NUMBER, Phone.NUMBER), null, null, "${Phone.IS_SUPER_PRIMARY} DESC")?.use {
+            while (it.moveToNext()) hepsi.putIfAbsent(it.getString(0) ?: continue, Mesaj.numara(it.getString(1) ?: it.getString(2) ?: continue) ?: continue)
+        }
+        wp.ifEmpty { hepsi }
+    }
+
+    /** WhatsApp sohbetini yazı hazır açar; göndermez. */
+    fun whatsappAc(no: String, metin: String): Boolean = try { git(whatsapp(no, metin)); true } catch (_: ActivityNotFoundException) { false }
+
     private fun uygulama(k: Komut.Uygulama): String? {
         val pm = ctx.packageManager
         val hepsi = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
@@ -195,8 +218,11 @@ class Telefon(private val ctx: Context) {
         return if (k.zorunlu) "Telefonda bu adda bir uygulama bulamadım." else null
     }
 
-    private companion object {
-        val SAYFA = mapOf(
+    companion object {
+        fun whatsapp(no: String, metin: String): Intent = Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?phone=$no" + if (metin.isEmpty()) "" else "&text=${Uri.encode(metin)}")).setPackage("com.whatsapp")
+
+
+        private val SAYFA = mapOf(
             "genel" to Settings.ACTION_SETTINGS, "wifi" to Settings.ACTION_WIFI_SETTINGS, "bluetooth" to Settings.ACTION_BLUETOOTH_SETTINGS,
             "ekran" to Settings.ACTION_DISPLAY_SETTINGS, "ses" to Settings.ACTION_SOUND_SETTINGS, "pil" to Intent.ACTION_POWER_USAGE_SUMMARY,
             "depolama" to Settings.ACTION_INTERNAL_STORAGE_SETTINGS, "uygulama" to Settings.ACTION_APPLICATION_SETTINGS,

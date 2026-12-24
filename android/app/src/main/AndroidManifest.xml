@@ -24,6 +24,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <queries>
+        <package android:name="com.whatsapp" />
         <!-- Adıyla uygulama açmak -->
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <!-- PC kapalıyken telefonun kendi ses tanıması ve sesi -->

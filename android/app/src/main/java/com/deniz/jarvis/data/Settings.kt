@@ -40,6 +40,10 @@ class Settings(context: Context) {
         get() = prefs.getString("wol_broadcast", null)
         set(value) = prefs.edit { putString("wol_broadcast", value) }
 
+    /** "Ali" iki kişiyse Deniz'in seçtiği hatırlanır: bir daha sorulmaz (aynı adaylar için). */
+    fun mesajKisisi(adaylar: List<String>): String? = prefs.getString("mesaj:" + adaylar.sorted().joinToString("|"), null)?.takeIf { it in adaylar }
+    fun mesajKisisi(adaylar: List<String>, secilen: String) = prefs.edit { putString("mesaj:" + adaylar.sorted().joinToString("|"), secilen) }
+
     /** Rehber izni bir kez sorulur ("annemi ara"); reddedilirse her aramada yeniden sorulmaz. */
     var rehberSoruldu: Boolean
         get() = prefs.getBoolean("rehber_soruldu", false)

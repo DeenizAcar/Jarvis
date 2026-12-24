@@ -10,6 +10,7 @@ Pilot talimatı Open Ultron'daki PilotRules.kt PROMPT'undan uyarlandı (Apache 2
 from __future__ import annotations
 
 import logging
+import re
 import threading
 
 from jarvis.brain import claude_bridge as cb
@@ -90,6 +91,15 @@ def _args(k: cb.ClaudeBridge) -> list[str]:
          "--system-prompt", PILOT, "--tools", "", "--strict-mcp-config", "--permission-mode", "dontAsk",
          "--disable-slash-commands", "--setting-sources", "project"]
     return a + (["--model", k.cfg.model] if k.cfg.model else [])
+
+
+_UYG = re.compile(r"\b(?:whats? ?app|instagram|insta|snapchat|telegram|tiktok|twitter|threads|sms|galeri|yemeksepeti|trendyol)", re.I)
+_PC = re.compile(r"\b(?:bilgisayar|pc|laptop|masaüst|monitör|ekran[ıi]mda|tarayıcı|chrome)", re.I)
+
+
+def telefon_isi(soz: str, gorev: str) -> bool:
+    """Telefondan söylenen, telefondaki bir uygulamanın işi mi (24 Ara: "WhatsApp'tan … yaz" PC'de WhatsApp Web açıyordu)?"""
+    return bool(_UYG.search(f"{soz} {gorev}")) and not _PC.search(soz)
 
 
 def pilot(istek: str, yapilan: list[str], ekran: str, yeni: bool) -> str:

@@ -183,6 +183,7 @@ class ChatOut(BaseModel):
     error: str | None = None
     created_at: datetime
     heard: str | None = None  # sesli komutta Whisper'ın duyduğu metin
+    phone_task: str | None = None  # telefonun kendisi yapacak (WhatsApp, Instagram…); APK 0.8.1+
 
 
 class MessageOut(BaseModel):
@@ -413,7 +414,14 @@ async def _answer(text: str, device: Device) -> ChatOut:
             return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", created_at=msg.created_at)
     if reply.ok and reply.computer_task:
         from jarvis.agent import core as agent
+        from jarvis.modules import telefon
 
+        if phone and telefon.telefon_isi(text, reply.computer_task):
+            log.info("Claude → telefon görevi")
+            said = "Bunu telefonda yapabilmem için Jarvis uygulamasını güncellemen gerek."  # yeni uygulama bunu göstermez, işi yapar
+            msg = _save(Message(device_id=device.id, role="jarvis", text="Bunu telefonda yapıyorum.", speak=said, source="claude", intent="telefon"))
+            return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", intent="telefon",
+                           phone_task=reply.computer_task, created_at=msg.created_at)
         log.info("Claude → bilgisayar görevi: %s", reply.computer_task)
         from jarvis.modules import ultron
 

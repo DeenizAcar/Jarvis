@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **24 Ara, telefonda WhatsApp mesajı** (Deniz: "Ultron WhatsApp'tan … selam yaz dedim, yapamadı"): cümlede "telefonda" geçmeyince iş PC ajanına gidiyor, WhatsApp Web açılıp
+  kalıyordu. Artık telefon kendisi yazıp gönderiyor (CLAUDE.md "Telefonda mesaj", denemeler `docs/test-listesi.md` §17), APK 0.8.1 (24). Emülatörde sahte WhatsApp ile denendi.
+  **Denenmedi:** gerçek WhatsApp, gerçek ses. **Deniz'de:** 0.8.1'i kurmak, Pilot iznini açmak. Sıradaki: Deniz'in geri bildirimi.
+
 - **24 Ara akşamüstü, ders paketi turu** (Deniz: "Ekle hepsini"): ders kaydı, belgelere soru, sınav, konu takibi, İndirilenler düzeni, yazıya tıklama, canlı kamera, telefonda
   Gemma (CLAUDE.md "Ders paketi turu", denemeler `docs/test-listesi.md` §16), APK 0.8.0 (23). Gerçek Whisper + Claude ile kısa ders ve emülatörden kayıt gönderme denendi.
   **Denenmedi:** gerçek kamera, uzun gerçek ders, Gemma'nın telefonda cevap vermesi (model indirilmedi). Sıradaki: Deniz'in geri bildirimi.

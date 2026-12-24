@@ -361,7 +361,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
     except Exception:  # noqa: BLE001
         run.narrate = run.from_phone
     ui = uia.Uia()
-    fails = 0
+    fails = bakis = 0
     try:
         macro = None if run.teach else macro_get(run.task)
         if macro:
@@ -385,11 +385,12 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             img, snap, private = privacy.look(ui, mon, cfg.max_width, cfg.private_words)
             tm["look"] = int((time.perf_counter() - t) * 1000)
             if private == "?":  # tarayıcının adresi okunamadı: banka olabilir, göndermeden yeniden bak
-                fails += 1
-                if fails >= 3:
+                bakis += 1  # WhatsApp Web gibi ağır sayfa 10 sn'de açılıyor: modelin hatası sayılmaz, daha uzun beklenir
+                if bakis >= 10:
                     return False, "Öndeki sayfanın ne olduğunu okuyamadım; ekran görüntüsünü göndermedim, bıraktım."
                 time.sleep(min(cfg.step_delay, 1.0))
                 continue
+            bakis = 0
             if private:
                 _log(run, event="private", kind=private)
                 return False, PRIVATE_MSG.format(kind=private)

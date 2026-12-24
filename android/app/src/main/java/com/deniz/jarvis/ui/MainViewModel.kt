@@ -27,6 +27,7 @@ import com.deniz.jarvis.data.CalendarSync
 import com.deniz.jarvis.phone.Foto
 import com.deniz.jarvis.phone.Komut
 import com.deniz.jarvis.phone.Komutlar
+import com.deniz.jarvis.phone.Mesaj
 import com.deniz.jarvis.phone.Telefon
 import com.deniz.jarvis.pilot.PilotService
 import com.deniz.jarvis.push.FcmRegistrar
@@ -254,7 +255,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun send(text: String): Boolean {
         val t = text.trim()
         if (t.isEmpty() || sending) return false
-        val komut = Komutlar.coz(t, pcVar = online == true)
+        val komut = mesajSecimi(t) ?: Komutlar.coz(t, pcVar = online == true)
         if (komut == null && !paired && !gemma.hazir) return false
         if (komut !is Komut.Bak) items += ChatItem(nextKey++, fromUser = true, text = t, local = komut != null)
         sending = true
@@ -264,6 +265,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if ((!paired || online == false) && gemmaCevapla(t, sesli = false)) return@launch
                 if (!paired) throw ApiException("Bunu PC'deki Jarvis yapabilir; önce Ayarlar'dan eşleştir.")
                 val r = api.chat(t)
+                if (telefonaDus(r.phoneTask, t, sesli = false)) return@launch
                 items += ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id, music = r.intent in MUSIC_INTENTS)
                 launch { modTazele() }
             } catch (e: ApiException) {
@@ -345,7 +347,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (duyulan.text.isBlank()) throw ApiException("Seni duyamadım, tekrar söyler misin?", 422)
                 replace(placeholder.key) { it.copy(text = duyulan.text) }
                 lastHeard = duyulan.text
-                val komut = Komutlar.coz(duyulan.text, pcVar = true)
+                val komut = mesajSecimi(duyulan.text) ?: Komutlar.coz(duyulan.text, pcVar = true)
                 if (komut != null) {
                     replace(placeholder.key) { it.copy(local = true) }
                     if (yerelYap(komut, duyulan.text, sesli = true)) return@launch
@@ -355,6 +357,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 launch { modTazele() }
                 filler.cancel()
                 withTimeoutOrNull(2_500) { while (fillerPlaying) delay(40) } // dolgu cümlesi bitsin, üst üste binmesin
+                if (telefonaDus(r.phoneTask, duyulan.text, sesli = true)) return@launch
                 lastReply = r.speak
                 val reply = ChatItem(nextKey++, false, r.display, r.source, failed = !r.ok, serverId = r.id, music = r.intent in MUSIC_INTENTS)
                 items += reply
@@ -476,23 +479,91 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun rehberCevaplandi() { rehberSor = false; rehberCevap?.complete(Unit) }
 
+    private suspend fun rehberIste() {
+        if (telefon.rehberIzni() || settings.rehberSoruldu) return
+        settings.rehberSoruldu = true
+        rehberCevap = CompletableDeferred()
+        rehberSor = true
+        rehberCevap?.await()
+    }
+
+    // ── WhatsApp mesajı: rehber telefonda, Claude ve PC gerekmez ──
+    private class MesajSoru(val adlar: List<String>, val kisiler: Map<String, String>, val metin: String, val an: Long = System.currentTimeMillis())
+    private var mesajSoru: MesajSoru? = null
+
+    /** "Hangi Ali?" sorusunun cevabı (1 dk). Başka bir şey dendiyse soru düşer. */
+    private fun mesajSecimi(cevap: String): Komut? {
+        val s = mesajSoru ?: return null
+        mesajSoru = null
+        if (System.currentTimeMillis() - s.an > 60_000) return null
+        if (Regex("iptal|vazgeç|boşver|boş ver|hiçbiri").matches(Komutlar.sade(cevap))) return Komut.Olmaz("Tamam, yazmadım.")
+        val ad = Mesaj.sec(cevap, s.adlar) ?: return null
+        settings.mesajKisisi(s.adlar, ad)
+        return Komut.MesajKisi(ad, s.kisiler.getValue(ad), s.metin)
+    }
+
+    private suspend fun mesaj(k: Komut.Mesaj, metin: String, sesli: Boolean): Boolean {
+        val kisiler = if (telefon.rehberIzni()) telefon.mesajKisileri() else emptyMap()
+        val (es, yazi) = Mesaj.bul(k.govde, kisiler.keys.toList())
+        if (!k.acik && (es.isEmpty() || yazi.isEmpty())) return false // "Excel'e yaz": mesaj değil
+        hitabaUy(metin)
+        val jarvisDedi = Komutlar.hitap(metin) == false
+        if (es.isEmpty()) { // grup, rehberde olmayan biri ya da izin yok: ekranı Pilot kullanır
+            if (PilotService.acik != null && online == true) pilot(k.istek, sesli, jarvisDedi)
+            else yerelCevap(if (!telefon.rehberIzni()) "Kime yazacağımı bulmam için rehber izni gerek: telefonun Ayarlar, Uygulamalar, Jarvis, İzinler, Kişiler." else "Rehberinde bu adda birini bulamadım. Rehberde nasıl kayıtlıysa öyle söyle.", sesli)
+            return true
+        }
+        val ad = es.singleOrNull() ?: settings.mesajKisisi(es)
+        if (ad == null) {
+            mesajSoru = MesajSoru(es.take(4), kisiler, yazi)
+            yerelCevap("Birden çok kişi var: ${es.take(4).joinToString(", ")}. Hangisi?", sesli)
+        } else mesajYaz(ad, kisiler.getValue(ad), yazi, sesli, jarvisDedi)
+        return true
+    }
+
+    private fun mesajYaz(ad: String, no: String, yazi: String, sesli: Boolean, jarvisDedi: Boolean) {
+        val p = PilotService.acik
+        if (p == null || yazi.isEmpty()) {
+            yerelCevap(
+                if (!telefon.whatsappAc(no, yazi)) "Telefonda WhatsApp bulamadım."
+                else if (yazi.isEmpty()) "$ad sohbetini açtım."
+                else "$ad için mesajı yazdım, gönder düğmesine sen bas. Göndermeyi de ben yapayım istersen Ayarlar'dan Pilot'u aç.", sesli)
+            return
+        }
+        val renk = rgb(tema.renkler[0]).toArgb()
+        val modAdi = tema.ad
+        viewModelScope.launch { yerelCevap(withContext(Dispatchers.IO) { p.whatsapp(ad, no, yazi, modAdi, renk, ultronMu(jarvisDedi)) }, sesli) }
+    }
+
+    /** Her riskli dokunuşta PC'ye taze sorulur; ulaşılamazsa ya da "Jarvis, …" dendiyse Jarvis kuralları (önce sorar). */
+    private fun ultronMu(jarvisDedi: Boolean): () -> Boolean =
+        { !jarvisDedi && runBlocking { runCatching { api.status() }.getOrNull()?.tema()?.ultron == true } }
+
     /** true: burada bitti. false: cümle PC'ye gitsin. */
     private suspend fun yerelYap(k: Komut, metin: String, sesli: Boolean): Boolean {
         when (k) {
             is Komut.Bak -> { viewModelScope.launch { hitabaUy(metin) }; cek(if (k.soru == metin) metin else k.soru, sesli); return true }
             // Önce mod: "Ultron, telefonda …" sormadan yapacak
             is Komut.Pilot -> { hitabaUy(metin); pilot(k.istek, sesli, jarvisDedi = Komutlar.hitap(metin) == false); return true }
-            is Komut.KisiAra -> if (!telefon.rehberIzni() && !settings.rehberSoruldu) {
-                settings.rehberSoruldu = true
-                rehberCevap = CompletableDeferred()
-                rehberSor = true
-                rehberCevap?.await()
-            }
+            is Komut.Mesaj -> { if (k.acik) rehberIste(); return mesaj(k, metin, sesli) }
+            is Komut.MesajKisi -> { mesajYaz(k.ad, k.no, k.metin, sesli, jarvisDedi = false); return true }
+            is Komut.KisiAra -> rehberIste()
             else -> {}
         }
         val cevap = telefon.yap(k) ?: return false // PC'ye giden cümlede modu PC değiştirir
         viewModelScope.launch { hitabaUy(metin) }
         yerelCevap(cevap, sesli)
+        return true
+    }
+
+    /** Telefonun kalıplarına uymayan ama Claude'un telefon işi olduğunu anladığı cümle. */
+    private suspend fun telefonaDus(gorev: String?, metin: String, sesli: Boolean): Boolean {
+        if (gorev.isNullOrBlank()) return false
+        modTazele()
+        val jarvisDedi = Komutlar.hitap(metin) == false
+        val k = Mesaj.coz(gorev) as? Komut.Mesaj
+        if (k != null) { rehberIste(); if (mesaj(k, if (jarvisDedi) "Jarvis, $gorev" else gorev, sesli)) return true }
+        pilot(gorev, sesli, jarvisDedi)
         return true
     }
 
@@ -526,7 +597,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (iptal) return@dinle
             if (duyulan == null) { voiceHint = "Seni duyamadım, tekrar söyler misin?"; return@dinle }
             lastHeard = duyulan
-            val k = Komutlar.coz(duyulan, pcVar = false)
+            val k = mesajSecimi(duyulan) ?: Komutlar.coz(duyulan, pcVar = false)
             if (k !is Komut.Bak) items += ChatItem(nextKey++, true, duyulan, local = true)
             sending = true
             viewModelScope.launch {
@@ -603,10 +674,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         yerelCevap("Tamam, telefonu kullanıyorum. Durdurmak için üstteki DUR'a ya da iki kez ses kısmaya bas.", sesli = false)
         val ad = tema.ad
         val renk = rgb(tema.renkler[0]).toArgb()
-        // Her riskli dokunuşta PC'ye taze sorulur (en çok 5 sn); ulaşılamazsa ya da "Jarvis, …" dendiyse Jarvis kuralları
-        val ultronMu = { !jarvisDedi && runBlocking { runCatching { api.status() }.getOrNull()?.tema()?.ultron == true } }
         viewModelScope.launch {
-            val said = withContext(Dispatchers.IO) { p.uc(istek, ad, renk, ultronMu, api::pilot).also { runCatching { api.pilotStop() } } }
+            val said = withContext(Dispatchers.IO) { p.uc(istek, ad, renk, ultronMu(jarvisDedi), api::pilot).also { runCatching { api.pilotStop() } } }
             yerelCevap(said, sesli)
         }
     }

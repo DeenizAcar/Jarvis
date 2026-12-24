@@ -183,6 +183,11 @@ Liste: [denetim-2026-12/04-yapilacaklar-ve-kararlar.md](denetim-2026-12/04-yapil
 - [ ] PC: "Unity 6 takip et", "indirilenleri düzenle" (listeye bak, sonra evet), "indirilenleri geri al".
 - [ ] PC: "kamerayı aç", "elimdeki ne", "peki rengi ne", avucunu göster, "kamerayı kapat".
 
+## 17. Telefonda WhatsApp mesajı (APK 0.8.1)
+- [ ] Ayarlar → Pilot açık. "Ultron, WhatsApp'tan <kişi>'ye selam yaz": sormadan gider. "Jarvis, …" ile: üstteki şeritte Evet bekler.
+- [ ] Pilot kapalıyken aynı cümle: sohbet yazı hazır açılır, gönder düğmesine sen basarsın.
+- [ ] Aynı adda iki kişi varsa "Hangisi?" sorar; seçtiğin bir daha sorulmaz.
+
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
 1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control
    Center ve Discord kalsın.** Tam listeyi Deniz eve gelince verecek (o zamana kadar eski liste geçerli).

@@ -419,6 +419,13 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Gemma** `phone/Gemma.kt`: yalnız PC'ye ulaşılamıyorken. Model sürümü ve SHA256 sabit, birlikte değiştir. APK yalnız arm64; emülatör için `-Pemulator`.
 - Emülatörde PC'ye ulaşılamıyorsa: `settings get global http_proxy` (AVD'de eski bir vekil ayarı var) ve `svc wifi disable; svc data enable`.
 
+## Telefonda mesaj (24 Ara, APK 0.8.1)
+- `phone/Mesaj.kt` (saf Kotlin, `MesajTest.kt`), `Komutlar.coz`da EN ÖNCE denenir (mesajın içinde "alarm", "bilgisayar" geçebilir). Kişi telefon rehberinden bulunur, Claude ve PC gerekmez;
+  belirsizse sorulur, kısmi ad ("Oğuz" → "Oğuzhan") eşleşmez. Gönderen `PilotService.whatsapp`: kutuda tam o metin yoksa basmaz; Pilot kapalıysa sohbet yazı hazır açılır.
+- WhatsApp, Instagram gibi telefon uygulamaları (`TEL_UYG`) "telefonda" denmese de telefonun işi; "bilgisayarda" denirse PC. Dolaylı söz ("geç kalacağımı yaz"), dosya, konum → Pilot.
+- Kalıba uymayan ama telefon işi olan cümlede PC `ChatOut.phone_task` döndürür (`telefon.telefon_isi`), telefon yapar.
+- Emülatörde denemek için `com.whatsapp` paketli sahte uygulama (kimlikler `entry`, `send`); gerçek kişiye deneme mesajı atılmaz.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).
