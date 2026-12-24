@@ -19,6 +19,8 @@ KNOWN_KEYS: dict[str, str] = {
     "obs_student_no": "OBS öğrenci numarası",
     "obs_password": "OBS şifresi",
     "elevenlabs_api_key": "ElevenLabs API anahtarı (yetki: Text to Speech + User okuma)",
+    "gmail_address": "Gmail adresin (mail okuma ve taslak)",
+    "gmail_app_password": "Google uygulama şifresi, 16 harf (normal Gmail şifren DEĞİL)",
 }
 
 

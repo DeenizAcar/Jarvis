@@ -22,12 +22,12 @@ from jarvis.secrets import KNOWN_KEYS, get_secret, set_secret
 # (16 Ara: ikinci satırın tek başına kopyalanması 63 karakterlik yanlış değer verdi).
 _CLAUDE_RE = re.compile(r"sk-ant-[A-Za-z0-9_\-]{30,}(?:[ \t]*\r?\n[ \t]*[A-Za-z0-9_\-]+(?=[ \t]*(?:\r?\n|$)))*")
 # Claude setup-token token'ı ~108 karakter; daha kısası yarım kopyalanmıştır.
-MIN_LENGTH = {"claude_oauth_token": 90, "claude_oauth_token_2": 90}
+MIN_LENGTH = {"gmail_app_password": 16, "claude_oauth_token": 90, "claude_oauth_token_2": 90}
 EXPECTED_PREFIX = {"claude_oauth_token": "sk-ant-", "claude_oauth_token_2": "sk-ant-", "elevenlabs_api_key": "sk_"}
 # --pano ile bütün pencere metni kopyalanmışsa değer bu kalıpla içinden bulunur.
 PATTERN = {"claude_oauth_token": _CLAUDE_RE, "claude_oauth_token_2": _CLAUDE_RE}
 # Bu değerlerde boşluk olamaz; satır kaydırmasından gelen boşluk/satır sonları silinir.
-NO_WHITESPACE = {"claude_oauth_token", "claude_oauth_token_2", "elevenlabs_api_key"}
+NO_WHITESPACE = {"gmail_app_password", "gmail_address", "claude_oauth_token", "claude_oauth_token_2", "elevenlabs_api_key"}
 
 
 def _clipboard_text() -> str:

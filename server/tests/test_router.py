@@ -28,6 +28,11 @@ pc.monitor_off = lambda: calls.append(("monitor_off",)) or True
 from jarvis.modules import school  # noqa: E402
 school.open_on_pc = lambda urls, limit=6: calls.append(("open_homework", len(urls))) or len(urls)
 R = spotify.Result
+from jarvis.modules import ekran as _ekran, internet as _internet, posta as _posta  # noqa: E402
+_ekran.bak = lambda q: ("ekran", "ekran")
+_internet.arastir = lambda q: calls.append(("web", q)) or ("web", "web")
+_internet.haberler = lambda k="", ozet=False: ("haber", "haber")
+_posta.get_secret = lambda k: None
 spotify.configured = lambda: True
 spotify.play = lambda q, where=None, playlist_only=False: calls.append(("play", q, where, playlist_only)) or R(True, f"çal:{q}")
 spotify.pause = lambda: calls.append(("pause",)) or R(True, "dur")
@@ -267,7 +272,7 @@ CASES = [
     ("ekranı kapat", "ekran_kapat", ("monitor_off",)),
     ("monitörleri kapat", "ekran_kapat", ("monitor_off",)),
     ("ekranı kilitle", "pc_guc", ("power", "kilitle")),
-    ("ekranda ne yazıyor", None, None),
+    ("ekranda ne yazıyor", "ekran", None),
     ("bilgisayarda ne var", None, None),
     ("bilgisayarda hangi programlar açık?", None, None),
     # eskiler bozulmadı mı

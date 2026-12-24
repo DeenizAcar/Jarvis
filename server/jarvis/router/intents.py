@@ -1410,7 +1410,134 @@ def _misafir(t: str) -> RouterReply:
     return _say("misafir", "Tamam, kişisel şeyleri sesli okumam, ekrana yazarım." if ac else "Tamam, yine sesli okurum.")
 
 
+# ── Ekran, web, haber, mail (24 Ara) ──
+_EKRAN_BAK = re.compile(
+    r"^(şu an )?(ekranımda|ekranda|bu ekranda) (ne(ler)?|kim|hangi \w+) (var|yazıyor|görüyorsun|oluyor|açık|görünüyor|diyor)$"
+    r"|^(ekranıma|ekrana|ekranımdakine) bak(\b.*)?$|^(ekranı|ekranımı|bu ekranı) (oku|özetle|açıkla|anlat|çevir|türkçeye çevir)$"
+    r"|^(ekrandaki|ekranımdaki) .{2,}(ne|nedir|demek|oku|özetle|açıkla|anlat|çevir|diyor|çöz|nasıl \w+|yanlış|doğru)( mu| mı)?$"
+    r"|^(bu|şu) hata(nın)? (ne|nedir|ne demek|anlamı ne|neden (çıktı|oldu|çıkıyor))$")
+
+
+def _ekran_bak(_: str) -> RouterReply:
+    from jarvis.modules import ekran
+
+    s, d = ekran.bak(_original["text"])
+    return _say("ekran", s, d)
+
+
+_WEB = re.compile(r"^(internette|internetten|webde|webden) (?P<q>.{3,}?) (araştır|öğren|bak)$"
+                  r"|^(?P<q2>.{3,}?) (internette|internetten|webde|webden) (araştır|öğren|bak)$"
+                  r"|^(internette |internetten |webde )?(şunu |bunu )?araştır (?P<q3>.{3,})$|^(?P<q4>.{3,}?) araştır$")
+
+
+def _web(t: str) -> RouterReply | None:
+    q = next(v for v in _WEB.match(t).groupdict().values() if v)
+    if q in ("şunu", "bunu", "onu", "internette", "internetten") or re.match(r"ne(yi)? ", q):
+        return None
+    from jarvis.modules import internet
+
+    s, d = internet.arastir(q)
+    return _say("web", s, d)
+
+
+_HABER = re.compile(r"^((bugünün|bugünkü|günün|son|son dakika) )?haberler(i|de)?( neler| ne var| ne| oku| ver| söyle| anlat|(?P<o> özetle))?$"
+                    r"|^gündem(i|de)?( ne(ler)? var| ne| oku|(?P<o2> özetle))$|^son dakika( ne var)?$"
+                    r"|^(?P<k>(?!güzel |kötü )[a-zçğıöşü0-9 ]{2,30}?) haberleri( neler| oku| ver| söyle|(?P<o3> özetle))?$")
+
+
+def _haber(t: str) -> RouterReply:
+    from jarvis.modules import internet
+
+    g = _HABER.match(t).groupdict()
+    s, d = internet.haberler(g["k"] or "", bool(g["o"] or g["o2"] or g["o3"]))
+    return _say("haber", s, d)
+
+
+_M = r"(?:mail|e ?posta|eposta)"
+_KACINCI = r"(?:(?P<n>son|en son|bu|o|birinci|ikinci|üçüncü|dördüncü|beşinci|altıncı|yedinci|sekizinci|\d) )"
+_MAIL_LISTE = re.compile(rf"^(yeni |okunmamış )?{_M}(im|ler|lerim)? (var mı|geldi mi|ne durumda|neler)$"
+                         rf"|^(yeni |okunmamış |gelen )?{_M}(leri|lerimi|lere|lerime|larımı) (oku|bak|söyle|kontrol et|göster|listele)$"
+                         rf"|^gelen kutuma bak$|^yeni {_M}(im|ler|lerim)?$")
+_MAIL_KIMDEN = re.compile(rf"^(?P<k>[a-zçğıöşü0-9 .@]{{2,30}}?)(dan|den|tan|ten)? (yeni )?{_M} (var mı|geldi mi|attı mı|göndermiş mi|gönderdi mi)$")
+_MAIL_OKU = re.compile(rf"^{_KACINCI}{_M}(i|yı|de ne (var|yazıyor|diyor))( oku| özetle| aç| anlat)?$")
+_MAIL_CEVAP = re.compile(rf"^{_KACINCI}{_M}(e|ye|ya)( bir)? (cevap|yanıt)( taslağı)?( yaz| hazırla| ver)(?P<x> .+)?$")
+_MAIL_YAZ = re.compile(rf"^(bir |yeni )?{_M} taslağı (yaz|hazırla|oluştur)(?P<x> .+)?$")
+
+
+def _kacinci(n: str) -> int:
+    if n.isdigit():
+        return int(n) - 1
+    return _SIRA.index(n) if n in _SIRA else 0
+
+
+def _mail(f: Callable[[], tuple[str, str]]) -> RouterReply:
+    from jarvis.modules import posta
+
+    try:
+        s, d = f()
+    except posta.PostaHata as e:
+        s = d = str(e)
+    return _say("mail", s, d)
+
+
+def _mail_liste(t: str, kimden: str = "") -> RouterReply | None:
+    from jarvis.modules import posta
+
+    if not posta.bagli() and re.search(r" bak$", t):
+        return None  # bağlı değilken "maillerime bak" eskisi gibi Gmail'i açar
+
+    def f():
+        v = posta.liste(kimden)
+        if not v:
+            s = f"Son bir ayda {kimden} mail atmamış." if kimden else "Okunmamış mailin yok."
+            return s, s
+        s = (f"{kimden} son bir ayda {len(v)} mail atmış" if kimden else f"{len(v)} okunmamış mailin var")
+        ilk = ". ".join(f"{o['ad']}: {o['konu'][:80]}" for o in v[:3])
+        return f"{s}. {ilk}.", "\n".join(f"{i}. **{o['ad']}** — {o['konu']}" for i, o in enumerate(v, 1))
+
+    return _mail(f)
+
+
+def _mail_kimden(t: str) -> RouterReply | None:
+    k = _MAIL_KIMDEN.match(t).group("k").strip()
+    if k in ("bana", "kimse", "yeni", "hiç", "okunmamış", "acaba"):
+        return _mail_liste("mail")
+    return _mail_liste(t, k)
+
+
+def _mail_oku(t: str) -> RouterReply:
+    from jarvis.modules import posta
+
+    return _mail(lambda: posta.oku(_kacinci(_MAIL_OKU.match(t).group("n"))))
+
+
+def _mail_cevap(t: str) -> RouterReply:
+    from jarvis.modules import posta
+
+    m = _MAIL_CEVAP.match(t)
+    if not (m.group("x") or "").strip():
+        return _say("mail", "Ne yazayım? \"Birinci maile cevap yaz, yarın gelemem\" gibi söyle.")
+    return _mail(lambda: posta.taslak(m.group("x").strip(), _kacinci(m.group("n"))))
+
+
+def _mail_yaz(t: str) -> RouterReply:
+    from jarvis.modules import posta
+
+    x = (_MAIL_YAZ.match(t).group("x") or "").strip()
+    if not x:
+        return _say("mail", "Ne yazayım? \"Mail taslağı yaz, hocaya ödevin ek süresini sor\" gibi söyle.")
+    kime = re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", _original["text"])
+    return _mail(lambda: posta.taslak(x, None, kime.group(0).rstrip(".") if kime else ""))
+
+
 INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
+    ("ekran", _EKRAN_BAK, _ekran_bak),
+    ("mail_cevap", _MAIL_CEVAP, _mail_cevap),
+    ("mail_yaz", _MAIL_YAZ, _mail_yaz),
+    ("mail_oku", _MAIL_OKU, _mail_oku),
+    ("mail_liste", _MAIL_LISTE, _mail_liste),
+    ("mail_kimden", _MAIL_KIMDEN, _mail_kimden),
+    ("haber", _HABER, _haber),
     ("misafir", re.compile(r"^(misafir(im|ler|lerim)? (var|geldi|gitti|yok)|misafir modu(nu)?( aç| kapat)?)$"), _misafir),
     ("akil_liste", re.compile(r"^(aklında ne(ler)? var|neleri aklında tuttun|aklındaki notlar|aldığın notlar(ı oku)?)$"), _akil_liste),
     ("akil_sil", _AKIL_SIL, _akil_sil),
@@ -1482,6 +1609,7 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("masaustu", re.compile(r"^(masaüstünü göster|masaüstüne (dön|git|geç)|(her şeyi|tüm pencereleri|pencereleri) "
                             r"(küçült|indir|gizle))$"), _masaustu),
     ("oyunlar", _OYUNLAR, _oyunlar),
+    ("web", _WEB, _web),
     ("ara", _ARA, _ara),
     ("ayar", _AYAR, _ayar),
     *[(f"muzik_{k}", p, _music(k)) for k, p in _MUSIC.items()],

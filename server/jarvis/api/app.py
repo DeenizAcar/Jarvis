@@ -143,7 +143,9 @@ BRAIN_SESSION_KEY = "brain_session_id"
 def bridge() -> ClaudeBridge:
     global _bridge
     if _bridge is None:
-        _bridge = ClaudeBridge(load_config().brain)
+        from jarvis.brain.claude_bridge import kopru
+
+        _bridge = kopru()
     return _bridge
 
 

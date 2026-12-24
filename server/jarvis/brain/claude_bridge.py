@@ -15,6 +15,7 @@ Güvenlik notları:
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -56,6 +57,9 @@ kısa bir "Tamam" yazman yeter). Hava, ışık, ses, ödev, takvim gibi konulard
   (birden çok: "ana monitöre chrome, yan monitöre spotify aç")
 - N dakika sonra <şey> hatırlat | saat HH MM de <şey> hatırlat | zamanlayıcı iptal et
 - hava nasıl | yarın hava nasıl | ödevlerim ne durumda | notlarım | devamsızlığım | bugün ne var | günaydın
+- haberler | <konu> haberleri | internette araştır <soru> (güncel bilgi, fiyat, skor, son sürüm: tahmin etme, bunu kullan)
+- ekranıma bak <soru> (YALNIZ Deniz ekranındaki bir şeyi soruyorsa)
+- yeni mailim var mı | <kişi> mail attı mı | birinci maili oku | birinci maile cevap taslağı yaz <ne denecek>
 - oyun modu | iyi geceler | bilgisayarı kilitle | bilgisayarı uyut
 Bu kalıplarla olmayan ama bilgisayarın ekranında yapılabilecek bir iş istediyse (bir sitede gezinme, arama
 yapıp sonuç açma, form doldurma, dosya taşıma…) `computer_task` alanına görevi açık bir Türkçe cümleyle yaz;
@@ -74,6 +78,10 @@ RESPONSE_SCHEMA = {
     "required": ["speak", "display"],
     "additionalProperties": False,
 }
+
+# Ekran, web, mail gibi güvenilmeyen içeriği okuyan tek seferlik çağrılar: komut alanı bilerek yok.
+TEK_SCHEMA = {"type": "object", "properties": {"speak": {"type": "string"}, "display": {"type": "string"}},
+              "required": ["speak", "display"], "additionalProperties": False}
 
 # Kullanıcıya gösterilecek hata mesajları (brief §3.2).
 MSG_BUSY = "Claude şu an meşgul, basit komutlar çalışıyor."
@@ -295,6 +303,56 @@ class ClaudeBridge:
             log.info("Claude hesabı %s: %s; öbür hesapla deneniyor.", key, reply.error)
         return reply
 
+    # ── Tek seferlik, sohbetten ayrı çağrı ──
+    def tek(self, sistem: str, istem: str, png: bytes | None = None, araclar: str = "", sure: float = 90,
+            tur: str = "image/png") -> BrainReply:
+        """Sohbet oturumuna karışmaz; cevap Jarvis'e komut veremez (run/computer_task yok). araclar: "" ya da "WebSearch"."""
+        reply = None
+        order = _token_order() or [(None, None)]
+        for _key, token in order:
+            reply = self._run_tek(sistem, istem, png, araclar, sure, token, tur)
+            if reply.ok or reply.error not in _SWITCH_ERRORS:
+                break
+        return reply
+
+    def _tek_args(self, sistem: str, araclar: str) -> list[str]:
+        args = [str(self.exe), "-p", "--output-format", "stream-json", "--input-format", "stream-json", "--verbose",
+                "--system-prompt", sistem, "--json-schema", json.dumps(TEK_SCHEMA), "--tools", araclar,
+                "--strict-mcp-config", "--permission-mode", "dontAsk", "--disable-slash-commands",
+                "--setting-sources", "project"]
+        if araclar:
+            args += ["--allowedTools", araclar]
+        if self.cfg.model:
+            args += ["--model", self.cfg.model]
+        return args
+
+    def _run_tek(self, sistem, istem, png, araclar, sure, token, tur) -> BrainReply:
+        started = time.monotonic()
+        icerik: list[dict] = []
+        if png:
+            icerik.append({"type": "image", "source": {"type": "base64", "media_type": tur,
+                                                       "data": base64.b64encode(png).decode()}})
+        icerik.append({"type": "text", "text": istem})
+        satir = json.dumps({"type": "user", "message": {"role": "user", "content": icerik}}, ensure_ascii=False) + "\n"
+        try:
+            p = subprocess.run(self._tek_args(sistem, araclar), input=satir.encode("utf-8"), capture_output=True,
+                               cwd=self.workdir, env=_child_env(token), timeout=sure,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except subprocess.TimeoutExpired:
+            return BrainReply(False, MSG_TIMEOUT, MSG_TIMEOUT, None, "timeout", int((time.monotonic() - started) * 1000))
+        elapsed = int((time.monotonic() - started) * 1000)
+        stderr = p.stderr.decode("utf-8", "replace").strip()
+        for line in reversed(p.stdout.decode("utf-8", "replace").splitlines()):
+            try:
+                d = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(d, dict) and d.get("type") == "result":
+                r = self._reply(d, stderr, p.returncode, None, elapsed)
+                r.run = r.computer_task = None
+                return r
+        return self._error(stderr, None, elapsed, status=None)
+
     async def ask(self, prompt: str, session_id: str | None = None) -> BrainReply:
         return await asyncio.to_thread(self.ask_sync, prompt, session_id)
 
@@ -414,6 +472,19 @@ class ClaudeBridge:
         if _NO_SESSION_RE.search(text):
             usage["_no_session"] = True
         return BrainReply(False, msg, msg, sid, kind, elapsed, usage=usage)
+
+
+_ortak: ClaudeBridge | None = None
+
+
+def kopru() -> ClaudeBridge:
+    """Modüllerin ve API'nin ortak köprüsü."""
+    global _ortak
+    if _ortak is None:
+        from jarvis.config import load_config
+
+        _ortak = ClaudeBridge(load_config().brain)
+    return _ortak
 
 
 def _main_model(model_usage: dict) -> str | None:
