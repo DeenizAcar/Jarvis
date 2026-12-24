@@ -351,6 +351,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
     t0 = time.perf_counter()
     r = await asyncio.to_thread(route, text, phone)  # okul komutları ağa çıkabilir
     if r is not None:
+        _ogren(text, r.intent not in ("anlamadim", "bos"))
         _timing.info("yönlendirici %s: %d ms", r.intent, (time.perf_counter() - t0) * 1000)
         if r.action == "reset_session":
             kv_set(BRAIN_SESSION_KEY, None)
@@ -363,7 +364,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
         return ChatOut(id=msg.id, ok=True, speak=r.speak, display=r.display, source="router",
                        intent=r.intent, created_at=msg.created_at)
 
-    from jarvis.modules import kisisel
+    from jarvis.modules import kisisel, tarz
 
     istem, dogrudan = await asyncio.to_thread(kisisel.claude_istemi, text)
     if dogrudan:
@@ -376,7 +377,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
         sid = _brain_session()
         t1 = time.perf_counter()
         try:
-            reply = await bridge().ask(istem, sid)
+            reply = await bridge().ask(istem + await asyncio.to_thread(tarz.istem), sid)
         except Exception as e:  # noqa: BLE001 - claude.exe yok/bozuk: 500 yerine anlaşılır cevap
             logging.getLogger("jarvis.chat").exception("Claude köprüsü hatası")
             reply = BrainReply(ok=False, speak="Claude'a şu an ulaşamıyorum. Basit komutlar çalışıyor.",
@@ -392,6 +393,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
         r2 = await asyncio.to_thread(route, reply.run, phone, True)
         log.info("Claude → komut %r: %s", reply.run, r2.intent if r2 else "eşleşmedi")
         if r2 is not None and r2.action is None:
+            _ogren(text, None, reply.run)
             msg = _save(Message(device_id=device.id, role="jarvis", text=r2.display, speak=r2.speak,
                                 source="claude", intent=r2.intent))
             return ChatOut(id=msg.id, ok=True, speak=r2.speak, display=r2.display, source="claude",
@@ -420,6 +422,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
         return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", intent="ajan",
                        created_at=msg.created_at)
     if reply.ok:
+        _ogren(text, False)
         from jarvis.router.intents import ekler
 
         threading.Thread(target=lambda: [e.sonra(text, reply.speak) for e in ekler()], daemon=True, name="sonra").start()
@@ -430,6 +433,19 @@ async def _answer(text: str, device: Device) -> ChatOut:
                         source=source))
     return ChatOut(id=msg.id, ok=reply.ok, speak=reply.speak, display=reply.display, source=source,
                    error=reply.error, created_at=msg.created_at)
+
+
+def _ogren(metin: str, anlasildi: bool | None, dogru: str = "") -> None:
+    """Yanlış duyulan sözü öğrenme (modules/sozluk.py); hatası cevabı bozmaz."""
+    from jarvis.modules import sozluk
+
+    try:
+        if dogru:
+            sozluk.ogren(metin, dogru)
+        else:
+            sozluk.sohbet(metin, bool(anlasildi))
+    except Exception:  # noqa: BLE001
+        logging.getLogger("jarvis.chat").exception("Ses düzeltmesi öğrenilemedi")
 
 
 # ── Ses (Aşama 3) ────────────────────────────────────────────────────────────
@@ -641,16 +657,69 @@ def hud(request: Request) -> Response:
     Host başlığı da kontrol edilir: başka bir alan adını 127.0.0.1'e çözdürüp (DNS rebinding)
     sayfayı ve token'ı okumak mümkün olmasın.
     """
+    return _yerel_sayfa(request, HUD_FILE)
+
+
+def _yerel_sayfa(request: Request, dosya) -> Response:
     host = (request.headers.get("host") or "").rsplit(":", 1)[0]
     if not is_loopback(request) or host not in ("127.0.0.1", "localhost"):
         raise HTTPException(status.HTTP_404_NOT_FOUND)
-    if not HUD_FILE.is_file():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "hud/index.html bulunamadı.")
-    html = HUD_FILE.read_text(encoding="utf-8").replace(
+    if not dosya.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"hud/{dosya.name} bulunamadı.")
+    html = dosya.read_text(encoding="utf-8").replace(
         "/*__JARVIS_BOOT__*/", f'window.JARVIS_TOKEN = "{LOCAL_TOKEN}";')
     return Response(html, media_type="text/html; charset=utf-8",
                     headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
                              "X-Frame-Options": "DENY"})
+
+
+# ── Deniz sayfası: Jarvis'in öğrendikleri (yalnız bu PC) ──
+def _yalniz_pc(device: Device) -> None:
+    if device.id is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+
+
+@app.get("/deniz")
+def deniz(request: Request) -> Response:
+    return _yerel_sayfa(request, HUD_FILE.with_name("deniz.html"))
+
+
+@app.get("/api/deniz")
+def api_deniz(device: Device = Depends(require_device)) -> dict:
+    from jarvis.modules import tanima
+
+    _yalniz_pc(device)
+    return tanima.sayfa()
+
+
+class DenizIn(BaseModel):
+    tur: str = Field(max_length=20)
+    id: str = Field(default="", max_length=600)
+    yeni: str = Field(default="", max_length=600)
+    ac: bool = True
+
+
+@app.post("/api/deniz/{is_}")
+def api_deniz_is(is_: str, body: DenizIn, device: Device = Depends(require_device)) -> dict:
+    """sil | duzelt | ekle | hep | ayar"""
+    from jarvis.modules import aliskanlik, kisisel, tanima
+
+    _yalniz_pc(device)
+    hata = ""
+    if is_ == "sil":
+        hata = "" if tanima.sil(body.tur, body.id) else "Bulunamadı."
+    elif is_ == "duzelt":
+        hata = tanima.duzelt(body.id, body.yeni)
+    elif is_ == "ekle":
+        s = kisisel.ekle(body.yeni)
+        hata = "" if s.startswith("Aklımda:") else s
+    elif is_ == "hep":
+        hata = "" if aliskanlik.hep(body.id) else "Bulunamadı."
+    elif is_ == "ayar":
+        hata = "" if tanima.ayar(body.tur, body.ac) else "Bilinmeyen ayar."
+    else:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    return {"ok": not hata, "hata": hata, "sayfa": tanima.sayfa()}
 
 
 class KureIn(BaseModel):

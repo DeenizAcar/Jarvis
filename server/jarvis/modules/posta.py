@@ -81,7 +81,7 @@ def _cek(m, uid: str, parca: str) -> bytes:
     return next((x[1] for x in d or [] if isinstance(x, tuple)), b"")
 
 
-def liste(kimden: str = "", n: int = 8) -> list[dict]:
+def liste(kimden: str = "", n: int = 8, sakla: bool = True) -> list[dict]:
     """Okunmamışlar (son 7 gün), yeniden eskiye. kimden verilirse o kişiden son 30 günün hepsi."""
     m = _ac()
     try:
@@ -107,7 +107,8 @@ def liste(kimden: str = "", n: int = 8) -> list[dict]:
         _kapat(m)
     from jarvis.storage.db import kv_set
 
-    kv_set(KV, json.dumps(out, ensure_ascii=False))
+    if sakla:  # "ikincisini oku" son SÖYLENEN listeye bakar
+        kv_set(KV, json.dumps(out, ensure_ascii=False))
     return out
 
 

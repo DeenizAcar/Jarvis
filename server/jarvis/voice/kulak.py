@@ -184,9 +184,20 @@ class Ses:
 ses = Ses()
 
 
+class _Bos:
+    """Wispr yok."""
+
+    def bas(self) -> None: ...
+
+    def birak(self) -> None: ...
+
+    def al(self) -> str:
+        return ""
+
+
 # ── Dinleme ──
 class Kulak:
-    def __init__(self, cevapla=None, yaz=None):
+    def __init__(self, cevapla=None, yaz=None, wispr=None):
         self.cevapla = cevapla or _cevapla       # komut → (söylenecek, gösterilecek)
         self.yaz = yaz or _yaz                   # wav → metin, emin mi
         self.on: list = []                       # ön kayıt
@@ -199,6 +210,7 @@ class Kulak:
         self.takip_son = 0.0                     # bu ana kadar ad söylemeden de dinler
         self.mesgul = False
         self.hud_son = -1e9                      # HUD en son ne zaman "ben dinliyorum" dedi
+        self.wispr = wispr or _Bos()             # Tab'da Wispr Flow da dinler (voice/wispr.py)
         self.is_: queue.Queue = queue.Queue(maxsize=3)
         self.isci = None
 
@@ -218,12 +230,14 @@ class Kulak:
         self.parca, self.sessiz, self.sesli = list(self.on[-6:]), 0.0, 0.0
         kure.durum("listening")
         kure.kart(baslik="Dinliyorum", ben="", sure=60)
+        self.wispr.bas()
 
     def tab_birak(self, iptal: bool = False) -> None:
         self.tab_iptal = iptal
         if self.tab is not None:
             self.tab_son = time.monotonic()
             p, self.parca, t0, self.tab = self.parca, None, self.tab, None
+            self.wispr.birak()
             from jarvis.modules import kure
 
             if iptal or not p or time.monotonic() - t0 < 0.25:
@@ -302,6 +316,13 @@ class Kulak:
 
         metin, emin = self.yaz(_wav(pcm))
         if tur == "tab":
+            w = self.wispr.al()
+            if w:  # Wispr daha iyi duyuyor; Whisper'ın farkı düzeltme sözlüğüne aday olur
+                from jarvis.modules import sozluk
+
+                if metin and emin:
+                    sozluk.ogren(metin, w)
+                metin, emin = w, True
             if not metin or not emin:
                 kure.durum("idle")
                 kure.kart(ben="Duyamadım, bir daha söyler misin?" if not metin else "Tam anlayamadım, bir daha söyler misin?", sure=4)
@@ -438,4 +459,7 @@ def baslat(dongu) -> None:
     global _dongu
     _dongu = dongu
     if not testing():
+        from jarvis.voice.wispr import wispr
+
+        kulak.wispr = wispr
         threading.Thread(target=kulak.calis, daemon=True, name="kulak").start()

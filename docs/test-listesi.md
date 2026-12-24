@@ -167,6 +167,13 @@ Liste: [denetim-2026-12/04-yapilacaklar-ve-kararlar.md](denetim-2026-12/04-yapil
 - [ ] PC: "kendine şu özelliği ekle: zar at deyince zar atsın" → bitince bildirim, "yeni özelliği al".
 - [ ] Telefon: güncelle, Ayarlar'dan mod ve renk değiştir; Pilot Ultron'da ödeme dışında sormamalı.
 
+## 15. Wispr ve öğrenen Jarvis (24 Ara)
+
+- [ ] PC: Tab'a basılı tut, konuş, bırak. Ortada "Wispr dinliyor" kutusu açılmalı, yazı oraya düşüp komut çalışmalı. Wispr izin sorarsa cevabı sen ver.
+- [ ] JBL kapalıyken Wispr'ın mikrofonunu "Mikrofon Dizisi (Realtek)" yap (Wispr varsayılanı kulaklık).
+- [ ] "Deniz sayfasını aç": düzelt, sil, ekle. "Bundan sonra kısa konuş".
+- [ ] Bir iki hafta sonra: "alışkanlıklarım neler", "fikrin ne".
+
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
 1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control
    Center ve Discord kalsın.** Tam listeyi Deniz eve gelince verecek (o zamana kadar eski liste geçerli).

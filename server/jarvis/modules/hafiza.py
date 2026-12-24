@@ -140,7 +140,7 @@ def _ayikla(cevap: str) -> list[tuple[str, str | None]]:
     return [(x["metin"], x.get("eski")) for x in v if isinstance(x, dict) and isinstance(x.get("metin"), str)][:10]
 
 
-def _ekle(metin: str, eski: str | None) -> bool:
+def _ekle(metin: str, eski: str | None, kaynak: str = "") -> bool:
     """Kendiliğinden notu ekler. Yalnız kendiliğinden eklenmiş bir notun yerine geçebilir; Deniz'in yazdırdığına dokunmaz."""
     metin = re.sub(r"\s+", " ", metin).strip(" .,:;")[:200]
     if len(metin) < 3 or hassas_mi(metin):
@@ -155,7 +155,7 @@ def _ekle(metin: str, eski: str | None) -> bool:
             v.remove(oto[0])
         if len(v) >= kisisel.EN_COK:
             return False
-        kisisel._yaz([*v, {"m": metin, "t": datetime.now().isoformat(timespec="minutes"), "k": 1}])
+        kisisel._yaz([*v, {"m": metin, "t": datetime.now().isoformat(timespec="minutes"), "k": 1, **({"ky": kaynak} if kaynak else {})}])
     return True
 
 

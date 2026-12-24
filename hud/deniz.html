@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis: Deniz</title>
+<style>
+:root{--ana:#5cc8ff;--yazi:#eaf4ff;--soluk:#8fa6bd;--zemin:#070d16;--kart:rgba(255,255,255,.045);--cizgi:rgba(255,255,255,.09)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(1100px 700px at 80% -10%,#12304a 0,transparent 60%),var(--zemin);color:var(--yazi);font:15px/1.55 "Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:44px 24px 80px}
+h1{font-weight:300;font-size:34px;margin:0}
+.alt{color:var(--soluk);margin:4px 0 26px}
+.ayar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:26px}
+.izgara{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start}
+.sutun{display:grid;gap:18px;min-width:0}
+section{background:var(--kart);border:1px solid var(--cizgi);border-radius:18px;padding:18px 18px 10px}
+h2{margin:0 0 2px;font-size:16px;font-weight:600;color:var(--ana)}
+section>p{margin:0 0 10px;color:var(--soluk);font-size:13px}
+.satir{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--cizgi)}
+.satir>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.satir small{display:block;color:var(--soluk);font-size:12px}
+.bos{color:var(--soluk);padding:10px 0 12px;border-top:1px solid var(--cizgi)}
+button{font:inherit;font-size:13px;color:var(--yazi);background:rgba(255,255,255,.07);border:1px solid var(--cizgi);border-radius:999px;padding:5px 13px;cursor:pointer;white-space:nowrap}
+button:hover{background:rgba(255,255,255,.13)}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--ana);outline-offset:2px}
+button.ana{background:var(--ana);color:#04121d;border-color:transparent;font-weight:600}
+button.sil:hover{background:#ff5a4f;color:#1a0503}
+.anahtar[aria-pressed=true]{border-color:var(--ana);color:var(--ana)}
+textarea,input{width:100%;font:inherit;color:var(--yazi);background:rgba(0,0,0,.35);border:1px solid var(--cizgi);border-radius:12px;padding:9px 12px;resize:vertical}
+form{display:flex;gap:10px;padding:10px 0}
+dialog{border:1px solid var(--cizgi);border-radius:18px;background:#0e1826;color:var(--yazi);padding:22px;max-width:420px;width:calc(100% - 40px)}
+dialog::backdrop{background:rgba(2,6,12,.7)}
+dialog p{margin:0 0 18px;overflow-wrap:anywhere}
+.dugme{display:flex;gap:10px;justify-content:flex-end}
+#hata{color:#ff9d8f;min-height:22px}
+@media(max-width:800px){.izgara{grid-template-columns:1fr}main{padding:28px 16px 60px}}
+</style></head><body><main>
+<h1>Deniz</h1><p class="alt">Jarvis'in senin hakkında öğrendikleri. Bu bilgisayarda saklanır, sorunla ilgili olanlar Claude'a da gider. İstediğini düzelt ya da sil.</p>
+<div class="ayar" id="ayar"></div><div id="hata" role="status"></div>
+<div class="izgara">
+<div class="sutun"><section><h2>Bildiklerim</h2><p>Sohbetten, takvimden, program sürelerinden ve mail başlıklarından.</p>
+<form id="ekle"><input id="yeni" maxlength="500" placeholder="Bir şey öğret" aria-label="Yeni not"><button class="ana">Ekle</button></form><div id="notlar"></div></section></div>
+<div class="sutun"><section id="fikirK" hidden><h2>Özellik fikrim</h2><div id="fikir"></div></section>
+<section><h2>Alışkanlıkların</h2><p>Belirgin olanı kendim yaparım, emin değilsem sorarım.</p><div id="aliskanlik"></div></section>
+<section><h2>Tarzın</h2><p>"Bundan sonra kısa konuş" gibi sözlerin.</p><div id="tarz"></div></section>
+<section><h2>Ses düzeltmeleri</h2><p>Yanlış duyduğum sözler. Öğretmek için: "X dersem Y anla".</p><div id="ses"></div></section></div>
+</div></main>
+<dialog id="soru"><p></p><div class="dugme"><button value="0">Vazgeç</button><button value="1" class="ana"></button></div></dialog>
+<script>/*__JARVIS_BOOT__*/</script><script>
+const $=i=>document.getElementById(i),el=(t,c,m)=>{const e=document.createElement(t);if(c)e.className=c;if(m!=null)e.textContent=m;return e};
+let duzen=null,son=null;
+const BOS={notlar:"Henüz bir şey öğrenmedim.",aliskanlik:"Henüz belirgin bir alışkanlık yok.",tarz:"Henüz bir kural yok.",ses:"Henüz bir düzeltme yok."};
+const AYAR=[["hafiza","Kendiliğinden öğren"],["aliskanlik","Alışkanlıkları yap"],["mail","Mail başlıklarından öğren"],["wispr","Tab'da Wispr"]];
+async function iste(yol,govde){
+  try{const r=await fetch("/api/deniz"+yol,{method:govde?"POST":"GET",headers:{Authorization:"Bearer "+window.JARVIS_TOKEN,"Content-Type":"application/json"},body:govde&&JSON.stringify(govde)});
+    if(!r.ok)throw 0;const d=await r.json();$("hata").textContent=d.hata||"";return d}
+  catch{$("hata").textContent="Jarvis'e ulaşamadım, birazdan yeniden dene.";return null}}
+const kirli=()=>(duzen&&duzen.alan.value.trim()!==duzen.ilk)||!!$("yeni").value.trim();
+function sor(metin,evet){const d=$("soru");d.querySelector("p").textContent=metin;d.querySelector(".ana").textContent=evet;
+  return new Promise(s=>{const bit=v=>{d.close();s(v)};d.querySelectorAll("button").forEach(b=>b.onclick=()=>bit(b.value==="1"));d.oncancel=e=>{e.preventDefault();bit(false)};d.showModal();d.querySelector("button").focus()})}
+async function kapat(){if(duzen&&duzen.alan.value.trim()!==duzen.ilk&&!await sor("Kaydetmeden çıkılsın mı?","Çık"))return false;duzen=null;ciz(son);return true}
+async function yap(yol,g){const d=await iste(yol,g);if(d){if(d.ok&&yol==="/duzelt")duzen=null;ciz(d.sayfa)}return d}
+function satir(tur,x){
+  const s=el("div","satir"),k=el("div");s.append(k);
+  if(duzen&&tur==="notlar"&&duzen.id===x.id){
+    duzen.alan.setAttribute("aria-label","Notu düzelt");k.append(duzen.alan);
+    const kay=el("button","ana","Kaydet"),vaz=el("button","","İptal");kay.onclick=()=>yap("/duzelt",{tur,id:x.id,yeni:duzen.alan.value});vaz.onclick=kapat;s.append(kay,vaz);return s}
+  k.append(el("span","",x.m),el("small","",[x.kaynak,x.t].filter(Boolean).join(" · ")));
+  if(tur==="notlar"){const b=el("button","","Düzelt");b.onclick=async()=>{if(duzen&&!await kapat())return;const a=el("textarea");a.value=x.m;a.maxLength=500;duzen={id:x.id,ilk:x.m,alan:a};
+    a.onkeydown=e=>{if(e.key==="Escape"){e.stopPropagation();kapat()}};ciz(son);a.focus()};s.append(b)}
+  if(tur==="aliskanlik"&&!x.emin){const b=el("button","","Hep yap");b.onclick=()=>yap("/hep",{tur,id:x.id});s.append(b)}
+  const b=el("button","sil","Sil");b.onclick=async()=>{if(await sor(`Silinsin mi: ${x.m}`,"Sil"))yap("/sil",{tur,id:x.id})};s.append(b);return s}
+function ciz(d){son=d;if(!d)return;
+  for(const t in BOS){const k=$(t);k.replaceChildren(...(d[t].length?d[t].map(x=>satir(t,x)):[el("div","bos",BOS[t])]))}
+  $("ayar").replaceChildren(...AYAR.map(([a,m])=>{const ac=d.ayar[a],b=el("button","anahtar",`${m}: ${ac?"açık":"kapalı"}${a==="mail"&&ac&&!d.ayar.mail_bagli?" (Gmail şifresi yok)":""}`);
+    b.setAttribute("aria-pressed",ac);b.onclick=()=>yap("/ayar",{tur:a,ac:!ac});return b}));
+  $("fikirK").hidden=!d.fikir;if(d.fikir)$("fikir").replaceChildren(el("div","bos",d.fikir.fikir+" "+(d.fikir.neden||"")+" Yazmam için \"fikrini yap\" de."))}
+$("ekle").onsubmit=async e=>{e.preventDefault();const v=$("yeni").value.trim();if(!v)return;const d=await yap("/ekle",{tur:"notlar",yeni:v});if(d&&d.ok)$("yeni").value=""};
+addEventListener("beforeunload",e=>{if(kirli())e.preventDefault()});
+iste("").then(ciz);
+</script></body></html>

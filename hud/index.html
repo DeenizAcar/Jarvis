@@ -156,7 +156,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     b.onclick = () => say("küreyi " + ad + " yap"); $("renkler").append(b);
   }
   for (const b of $("mod").children) b.onclick = () => say(b.dataset.m === "ultron" ? "ultron moduna geç" : "jarvis moduna dön");
-  for (const [ad, komut] of [["Bugün ne var?", "bugün ne var"], ["Ekranıma bak", "ekranıma bak"], ["Haberler", "haberler"], ["Maillerim", "maillerim neler"]]) {
+  for (const [ad, komut] of [["Bugün ne var?", "bugün ne var"], ["Ekranıma bak", "ekranıma bak"], ["Haberler", "haberler"], ["Maillerim", "maillerim neler"], ["Beni tanı", "deniz sayfasını aç"]]) {
     const b = el("button", "", ad); b.type = "button"; b.onclick = () => say(komut); $("hizli").append(b);
   }
   $("yazma").onsubmit = e => { e.preventDefault(); const t = $("yazi").value.trim(); if (!t) return; $("yazi").value = ""; say(t); };

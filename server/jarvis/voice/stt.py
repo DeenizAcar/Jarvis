@@ -135,9 +135,11 @@ def _run(model, pcm, vad: bool = True) -> tuple[str, float]:
     """(metin, güven). Güven: bölütlerin ortalama log-olasılığı (0'a yakın = emin).
     vad=False: konuşmayı istemci zaten ayırdıysa (HUD sürekli dinleme). Whisper'ın Silero VAD'ı JBL kulaklıktan
     gelen net konuşmayı da sessizlik sayıp atıyordu (16 Ara: -30 dB konuşma → 0 karakter)."""
+    from jarvis.modules import sozluk
+
     segments, _info = model.transcribe(
         pcm, language="tr", beam_size=5, vad_filter=vad,
-        condition_on_previous_text=False, hotwords=HOTWORDS,
+        condition_on_previous_text=False, hotwords=f"{HOTWORDS} {sozluk.ipucu()}".strip(),
         # Varsayılan 6 sıcaklıkla yeniden dener: anlaşılmayan 3 sn'lik bir parça 21 sn sürmüş, bu sırada gerçek komutlar
         # beklemişti. İki deneme yeter: 27 kayıtlık karşılaştırmada metin 26'sında aynı, güven farkı yok (23 Ara).
         temperature=[0.0, 0.2],
@@ -166,7 +168,10 @@ def transcribe(data: bytes, vad: bool = True) -> Transcript:
                 text, conf = _run(_ensure(force_cpu=True), pcm, vad)
             else:
                 raise SttError(f"Ses çözümlenemedi: {e}") from e
+        from jarvis.modules import sozluk
         from jarvis.router.intents import tr_lower
+
+        text = sozluk.duzelt(text)
 
         unsure = bool(text) and (conf < MIN_AVG_LOGPROB or any(h in tr_lower(text) for h in _HALLUCINATIONS))
         return Transcript(text, len(pcm) / 16000, int((time.monotonic() - started) * 1000), _device,

@@ -401,6 +401,15 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Kendini geliştirme** `modules/gelistir.py`: "kendine şu özelliği ekle …" → `C:\GitHub\_jarvis-gelisim\…`, dal `oz/…`; Bash'siz `claude -p`, korumalı dosya listesi, tüm testler; Deniz "yeni özelliği al"
   deyince main'e birleşir (push yok), servis kendini yeniden açar (`JARVIS_GOZETMEN`). Canlı Claude ile henüz denenmedi. Güvenlik dosyası eklersen `KORUMALI`ya yaz.
 
+## Wispr ve öğrenme (24 Ara, Deniz'in kararları)
+- **Wispr Flow** `voice/wispr.py`: yalnız **Tab**. API ücretsiz planda yok; uygulamanın `wispr-flow://start-hands-free` / `stop-hands-free` bağlantısı + ayrı süreçte yazı kutusu
+  (Wispr öndeki pencereye yapıştırır). Whisper paralel dinler, 3,5 sn'de yazı gelmezse o kullanılır; 3 cevapsızda 15 dk ara. Wispr'ın "dış bağlantı" izin sorusunu Deniz yanıtlar,
+  Wispr ayarına dokunma. Enjekte Caps Lock'u Wispr görmüyor. Kapatma: "wispr ile dinlemeyi kapat". Adla seslenme hep yerel Whisper.
+- **Ses düzeltmesi** `modules/sozluk.py` (stt.transcribe sonunda uygulanır, doğrular hotwords'e girer): Wispr/Whisper farkı, ardından söylenen doğrusu, Claude'un `run`'ı; ikinci görülüşte geçerli.
+- **Alışkanlık** `modules/aliskanlik.py`: `message` tablosundan yerel; belirginse KENDİ yapar, kararsızsa sorar. Yeni iş eklenecekse `IZINLI`/`SOR`; gönderme, silme, ajan, ödeme asla girmez.
+- **Tarz** `modules/tarz.py` (üslup kuralları her Claude sorusuna eklenir). **Tanıma** `modules/tanima.py`: günde bir `tek` ile takvim + program süresi + mail gönderen/konu (gövde asla) → kaynaklı not;
+  haftada bir özellik fikri, Deniz "fikrini yap" demeden yazılmaz. **Deniz sayfası** `/deniz` (`hud/deniz.html`, yalnız bu PC). Kalıplar `router/ek_ogren.py`, test `tests/test_ogren.py`.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).
