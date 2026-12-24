@@ -1,6 +1,6 @@
 # İş bölümü (24 Ara, Ultron turu)
 
-Ortak dal: `ultron`. Her sohbet kendi worktree'sinde, kendi dalında çalışır; **push ve main'e alma yok**, birleştirmeyi yönetici sohbet yapar.
+Ortak dal: `ultron`. Her alt ajan kendi worktree'sinde, kendi dalında çalışır; **push ve main'e alma yok**, birleştirmeyi yönetici sohbet yapar.
 
 | Sohbet | İş | Dokunduğu dosyalar |
 |---|---|---|
