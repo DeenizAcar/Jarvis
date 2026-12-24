@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -59,7 +58,7 @@ fun PanelScreen(vm: MainViewModel) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Okul", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Text("Okul", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Light, modifier = Modifier.weight(1f))
                 if (vm.panelLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 OutlinedButton(onClick = { vm.loadPanel(refresh = true) }, enabled = vm.paired && !vm.panelLoading) {
                     Icon(Icons.Filled.Refresh, contentDescription = null)
@@ -194,14 +193,12 @@ private fun AttendanceRow(a: AttendanceDto) {
 /** Her kartta son güncelleme zamanı görünür (brief §7). */
 @Composable
 private fun PanelCard(title: String, updatedAt: String?, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text("Son kontrol: ${ago(updatedAt)}", style = MaterialTheme.typography.labelSmall)
-            }
-            content()
+    CamKart(ara = 6.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("Son kontrol: ${ago(updatedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        content()
     }
 }
 

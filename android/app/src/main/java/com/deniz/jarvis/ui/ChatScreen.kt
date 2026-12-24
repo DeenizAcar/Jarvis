@@ -4,7 +4,17 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,14 +50,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,10 +87,11 @@ fun ChatScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         if (!vm.paired) {
-            Card(
+            Box(
                 Modifier
                     .padding(16.dp)
                     .fillMaxWidth()
+                    .cam(MaterialTheme.shapes.large, guc = 1.4f)
                     .clickable(onClick = onOpenSettings)
             ) {
                 Text("PC ile henüz eşleşmedin. Eşleştirmek için dokun.", Modifier.padding(16.dp))
@@ -92,13 +102,13 @@ fun ChatScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(12.dp),
+            contentPadding = PaddingValues(12.dp, 26.dp, 12.dp, 12.dp), // üstte bağlantı noktasına yer
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(vm.items, key = { it.key }) { item ->
-                Bubble(item, speaking = vm.speakingKey == item.key, onSpeak = { vm.speak(item) })
+                Box(Modifier.animateItem()) { Bubble(item, speaking = vm.speakingKey == item.key, onSpeak = { vm.speak(item) }) }
             }
-            if (vm.sending) item(key = "typing") { Typing() }
+            if (vm.sending) item(key = "typing") { Box(Modifier.animateItem()) { Typing(vm.tema.ad) } }
         }
         vm.voiceHint?.let {
             Text(
@@ -127,7 +137,14 @@ fun ChatScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                     value = vm.draft,
                     onValueChange = { vm.draft = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("Jarvis'e yaz…") },
+                    placeholder = { Text(if (vm.tema.ultron) "Ultron'a yaz…" else "Jarvis'e yaz…") },
+                    shape = RoundedCornerShape(28.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),
+                        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                    ),
                     maxLines = 4,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { send() }),
@@ -209,6 +226,12 @@ private fun MicButton(vm: MainViewModel) {
     Box(
         Modifier
             .size(56.dp)
+            .drawBehind { // çevresinde yumuşak ışık
+                if (enabled || vm.recording) {
+                    val r = size.minDimension * 0.85f
+                    drawCircle(Brush.radialGradient(listOf((if (vm.recording) colors.error else colors.primary).copy(alpha = 0.45f), Color.Transparent), center, r), r)
+                }
+            }
             .scale(scale)
             .clip(CircleShape)
             .background(
@@ -216,7 +239,7 @@ private fun MicButton(vm: MainViewModel) {
                     vm.recording -> colors.error
                     enabled -> colors.primary
                     else -> colors.surfaceVariant
-                }
+                }.let { Brush.verticalGradient(listOf(lerp(it, Color.White, 0.28f), it)) }
             )
             .pushToTalk(vm, enabled),
         contentAlignment = Alignment.Center,
@@ -232,16 +255,10 @@ private fun MicButton(vm: MainViewModel) {
 @Composable
 private fun Bubble(item: ChatItem, speaking: Boolean, onSpeak: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val bg = when {
-        item.failed -> colors.errorContainer
-        item.fromUser -> colors.primaryContainer
-        else -> colors.surfaceVariant
-    }
-    val fg = when {
-        item.failed -> colors.onErrorContainer
-        item.fromUser -> colors.onPrimaryContainer
-        else -> colors.onSurfaceVariant
-    }
+    val fg = if (item.fromUser) colors.onPrimaryContainer else colors.onSurface
+    // Konuşanın tarafındaki alt köşe sivri; Deniz'in balonu daha dolu cam
+    val sekil = if (item.fromUser) RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp) else RoundedCornerShape(22.dp, 22.dp, 22.dp, 6.dp)
+    val cam = Modifier.cam(sekil, if (item.failed) colors.error else colors.primary, if (item.fromUser) 2.8f else if (item.failed) 1.6f else 1f)
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = if (item.fromUser) Arrangement.End else Arrangement.Start,
@@ -249,9 +266,8 @@ private fun Bubble(item: ChatItem, speaking: Boolean, onSpeak: () -> Unit) {
         Column(
             Modifier
                 .widthIn(max = 320.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(bg)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .then(cam)
+                .padding(horizontal = 16.dp, vertical = 11.dp)
         ) {
             item.photo?.let {
                 Image(it, contentDescription = "Çektiğin fotoğraf", Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(10.dp)))
@@ -290,11 +306,14 @@ private fun Bubble(item: ChatItem, speaking: Boolean, onSpeak: () -> Unit) {
 }
 
 @Composable
-private fun Typing() {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-        Spacer(Modifier.width(8.dp))
-        Text("Jarvis düşünüyor…", style = MaterialTheme.typography.bodyMedium)
+private fun Typing(ad: String) {
+    val nabiz = rememberInfiniteTransition(label = "nabiz")
+    val t by nabiz.animateFloat(0f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "nabiz")
+    val renk = MaterialTheme.colorScheme.primary
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.cam(CircleShape).padding(horizontal = 14.dp, vertical = 9.dp)) {
+        Box(Modifier.size(12.dp).graphicsLayer { alpha = 0.4f + 0.6f * t; scaleX = 0.7f + 0.3f * t; scaleY = scaleX }.background(renk, CircleShape))
+        Spacer(Modifier.width(10.dp))
+        Text("$ad düşünüyor…", style = MaterialTheme.typography.bodyMedium)
     }
 }
 
