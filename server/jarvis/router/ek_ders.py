@@ -6,6 +6,7 @@ Biçim ek_pc.py ile aynı: INTENTS, EVET, isler, sonra. Kayıt ve kamera yalnız
 from __future__ import annotations
 
 import re
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -170,15 +171,47 @@ def _takip_bak(_: str):
 
 
 # ── İndirilenler ──
-def _duzenle(_: str):
-    k = duzen.kok()
-    v = duzen.plan(k) if k else []
-    return _onayla("duzen", duzen.anlat(v), "duzen") if v else _say("duzen", "İndirilenler zaten düzenli, taşınacak dosya yok.")
+_SECILI = re.compile(r"\b(?:bunu|bunları|şunu|şunları|seçili dosya(?:yı|ları)|seçtiğim dosya(?:yı|ları)) (?P<k>(?!(?:bunu|şunu|kapat|sil)\b)\S+(?: \S+)?) klasörüne (?:at|taşı|koy|gönder)$")
+_son_duzen = 0.0  # "hepsini klasörle" yalnız İndirilenler konuşulurken İndirilenler demektir
 
 
-def _duzenle_evet(_: dict):
+def _duzenle(t: str):
+    global _son_duzen
+    hepsi = bool(re.search(r"\b(hepsini|tümünü|her şeyi)\b", t))
+    if hepsi and "indirilen" not in t and time.monotonic() - _son_duzen > 300:
+        return None
+    _son_duzen = time.monotonic()
     k = duzen.kok()
-    n = duzen.tasi(k, duzen.plan(k)) if k else 0
+    v = duzen.plan(k, hepsi=hepsi) if k else []
+    return _onayla("duzen", duzen.anlat(v), "duzen", hepsi=hepsi) if v else _say("duzen", "İndirilenler zaten düzenli, taşınacak dosya yok.")
+
+
+def _secili(t: str):
+    ad = _SECILI.search(t).group("k")
+    s = duzen.secili()
+    if not s:
+        return _say("duzen", "Hangi dosya? Dosya Gezgini'nde seç, sonra tekrar söyle.")
+    acik, v = s
+    if not v or not all(duzen.izinli(p) for p in v):
+        return _say("duzen", "Yalnız İndirilenler, Masaüstü ve Belgeler'deki dosyaları taşırım.")
+    hedef = duzen.klasor_bul(ad, acik)
+    ne = v[0].name if len(v) == 1 else f"{len(v)} öğe"
+    if _ctx()["model"]:
+        return _onayla("duzen", f"{ne}, {hedef.name} klasörüne taşınsın mı?", "secili_tasi", acik=str(acik), v=[str(p) for p in v], hedef=str(hedef))
+    return _secili_evet({"v": [str(p) for p in v], "hedef": str(hedef)})
+
+
+def _secili_evet(d: dict):
+    v, hedef = [Path(p) for p in d["v"]], Path(d["hedef"])
+    n = duzen.tasi(hedef.parent, [(p, hedef.name) for p in v])
+    if not n:
+        return _say("duzen", "Taşıyamadım; dosya açık olabilir.")
+    return _say("duzen", f"{v[0].name if len(v) == 1 else f'{n} öğe'} artık {hedef.name} klasöründe. Vazgeçersen \"taşımayı geri al\" de.")
+
+
+def _duzenle_evet(d: dict):
+    k = duzen.kok()
+    n = duzen.tasi(k, duzen.plan(k, hepsi=bool(d.get("hepsi")))) if k else 0
     return _say("duzen", f"{n} dosyayı klasörlere taşıdım. Beğenmezsen \"indirilenleri geri al\" de.")
 
 
@@ -259,8 +292,10 @@ INTENTS: list = [
     ("takip", re.compile(r"^takip ettiklerime bak$|^takip ettiklerimde (?:yeni (?:bir )?(?:şey|haber) var mı|ne var)$"), _takip_bak),
     ("takip", _BIRAK, _birak),
     ("takip", _TAKIP, _takip),
-    ("duzen", re.compile(r"^(?:indirilenleri(?:mi)?|indirilenler klasörü(?:nü|mü)) (?:düzenle|toparla|topla|derle|düzene sok)$"), _duzenle),
-    ("duzen", re.compile(r"^indirilenleri (?:geri al|eski haline (?:getir|döndür))$"), _duzen_geri),
+    ("duzen", re.compile(r"^(?:indirilenleri(?:mi)?|indirilenler klasörü(?:nü|mü|m)) (?:(?:bir|bi|komple|tamamen|güzelce) )?(?:düzenle|toparla|topla|derle|düzene sok|klasörle|klasörlere ayır)$"), _duzenle),
+    ("duzen", re.compile(r"^(?!.*\b(?:masaüstü|belgeler|sil)).{0,60}\b(?:hepsini|tümünü|her şeyi) (?:klasörle|klasörlere ayır|düzenle)\b.{0,80}$"), _duzenle),
+    ("duzen", _SECILI, _secili),
+    ("duzen", re.compile(r"^(?:indirilenleri|taşımayı|taşıdığını) (?:geri al|eski haline (?:getir|döndür))$"), _duzen_geri),
     ("duzen", re.compile(r"^(?:indirilenler(?:de|deki) )?aynı (?:olan )?dosya(?:ları|lar) (?:bul|göster|var mı)$"), _ayni),
     ("tikla", re.compile(_TIKLA), _tikla),
     ("kamera", re.compile(r"^(?:canlı )?kamera(?:yı|mı)? aç$|^canlı kamera(?:yı aç)?$"), _kamera_ac),
@@ -270,7 +305,7 @@ EVET: dict = {
     "ders_kaydet": lambda d: _say("ders", ders.basla(d["ad"])),
     "ders_sil": lambda _: _say("ders", f"{ders.sesleri_sil()} ders sesini sildim, notların duruyor."),
     "takip_birak": lambda d: _say("takip", f"{d['k']} takibini bıraktım." if takip.birak(d["k"]) else "O konu zaten takipte değil."),
-    "duzen": _duzenle_evet,
+    "duzen": _duzenle_evet, "secili_tasi": _secili_evet,
     "tikla": _tikla_evet,
     "canli_kamera": lambda _: _say("kamera", canli.ac()),
 }

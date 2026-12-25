@@ -11,6 +11,7 @@ Whisper adı farklı yazabiliyor (Carvis, Cervis, Jarvıs…): hepsi aynı sayı
 from __future__ import annotations
 
 import re
+import time
 
 from jarvis.router.intents import NAME as _NAME, normalize
 
@@ -50,9 +51,26 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
     m = _END.match(t)
     if m and not _ABOUT_END.search(m.group("rest")):
         return True, _strip_original(text, m.group("rest"))
+    if follow and (time.monotonic() < _sus or _is_var() and t not in _SHORT):
+        return False, ""  # iş sürerken odadaki konuşma göreve eklenmesin: adla seslenmek gerekir (25 Ara)
     if follow and (len(t.split()) >= 2 or t in _SHORT or t in _SIK and _sinavda()):
         return True, text.strip()
     return False, ""
+
+
+_sus = 0.0
+
+
+def takip_kapat(sn: float = 60) -> None:
+    """Deniz "sus, dinleme" dedi: bir süre adsız cümle kabul edilmez."""
+    global _sus
+    _sus = time.monotonic() + sn
+
+
+def _is_var() -> bool:
+    from jarvis.agent import core
+
+    return core.running() is not None
 
 
 _SIK = {"a", "b", "c", "d", "be", "ce", "de", "birinci", "ikinci", "üçüncü", "dördüncü", "pas", "geç", "bilmiyorum"}

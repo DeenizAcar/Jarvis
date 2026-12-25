@@ -143,6 +143,9 @@ def _run(model, pcm, vad: bool = True) -> tuple[str, float]:
         # Varsayılan 6 sıcaklıkla yeniden dener: anlaşılmayan 3 sn'lik bir parça 21 sn sürmüş, bu sırada gerçek komutlar
         # beklemişti. İki deneme yeter: 27 kayıtlık karşılaştırmada metin 26'sında aynı, güven farkı yok (23 Ara).
         temperature=[0.0, 0.2],
+        # Gürültüde 445 karakterlik tekrar üretip 2 sn harcıyordu (25 Ara): kısa kayıtta metin süreyle sınırlı. Uzun kayıtta
+        # sınır yok (hotwords ile toplam 448'i aşarsa kütüphane hata verir).
+        max_new_tokens=int(30 + 9 * len(pcm) / 16000) if len(pcm) < 20 * 16000 else None,
     )
     segments = list(segments)
     text = " ".join(s.text.strip() for s in segments).strip()

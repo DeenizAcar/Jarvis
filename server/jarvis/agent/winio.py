@@ -230,6 +230,16 @@ def png(img: np.ndarray) -> bytes:
             + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 
 
+def jpg(img: np.ndarray) -> bytes:
+    """Gemini'ye giden görüntü: PNG'nin üçte biri kadar. Kodlayıcı çift sayılı kenar ister, son satır/sütun atılır."""
+    import av
+
+    from jarvis.modules.kamera import jpeg
+
+    h, w, _ = img.shape
+    return jpeg(av.VideoFrame.from_ndarray(np.ascontiguousarray(img[: h // 2 * 2, : w // 2 * 2]), format="rgb24"))
+
+
 # --- Fare / klavye ----------------------------------------------------------------------------------------
 
 class _MouseInput(ctypes.Structure):

@@ -99,7 +99,7 @@ def _help(_: str) -> RouterReply:
         "- \"kamerayı aç\": açık kalır, arka arkaya sorarsın; avucunu gösterince susarım; \"kamerayı kapat\"\n"
         "- \"Ultron moduna geç\", \"Jarvis'e dön\"; \"kendine şu özelliği ekle: …\"\n"
         "- \"hava nasıl\", \"yarın yağmur yağacak mı\"\n"
-        "- Bilgisayarda çok adımlı işler: \"bilgisayarda …\" (ekranı görerek yapar; Esc'e iki kez basınca durur)\n"
+        "- Bilgisayarda çok adımlı işler: \"bilgisayarda …\" (ekranı görerek yapar; \"dur\" deyince durur)\n"
         "- Spotify (PC'de): \"omagad listemi çal\", \"<sanatçı ya da şarkı> çal\", \"müziği durdur\", \"sonraki şarkı\", "
         "\"sesi yüzde 40 yap\", \"ne çalıyor\"\n"
         "- Modlar: \"oyun modu\", \"iyi geceler\" (sessiz profil), \"günaydın\", \"güzin film\", \"güzin oyun\"\n"
@@ -1627,6 +1627,17 @@ def _kure_yer(t: str) -> RouterReply:
     return _say("kure", ("Üst ortadayım." if ust else "Sağ alttayım.") if ok else "Küreyi açamadım.")
 
 
+# "dur dinleme sus dur hiçbir şey yapma" (25 Ara: Claude'a gidip 2,5 sn sürmüştü)
+_SUS = re.compile(r"^(?=.*\b(dur|sus|yeter)\b)(?=.*\b(dinleme|hiçbir şey yapma|bir şey yapma)\b)(?!.*\b(hatırlat|kaydet|çal|aç|sonra)\b)\S+(?: \S+){1,17}$")
+
+
+def _sus(t: str) -> RouterReply:
+    from jarvis.voice import wake
+
+    wake.takip_kapat()
+    return _dur(t) or _say("sus", "Tamam, sustum.")
+
+
 def _dinleme(t: str) -> RouterReply:
     from jarvis.voice import kulak
 
@@ -1662,6 +1673,7 @@ INTENTS: list[tuple[str, re.Pattern, Callable[[str], RouterReply | None]]] = [
     ("kure", _KURE, _kure),
     ("kure_yer", _KURE_YER, _kure_yer),
     ("dinleme", _DINLEME, _dinleme),
+    ("sus", _SUS, _sus),
     ("renk", _RENK, _renk),
     ("gorunum", _GORUNUM, _gorunum),
     ("ekran", _EKRAN_BAK, _ekran_bak),

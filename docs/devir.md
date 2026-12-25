@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **25 Ara akşam, test raporu ve düzeltmeleri** (Deniz: "yavaşlığı, anlamaması, yapamaması"): `docs/test-raporu-2026-12-25.md`, 13 madde düzeltildi (CLAUDE.md "25 Ara rapor turu"),
+  APK 0.8.2 (25). Testler ve canlı servis denemesi geçti. **Denenmedi:** gerçek mikrofon (tek HUD dinlemesi, görev sürerken oda konuşması), gerçek İndirilenler'de "hepsini klasörle".
+  Sıradaki: Deniz'in geri bildirimi; sonraki hız adımı cevabı cümle cümle okumak.
+
 - **24 Ara akşam, uydurma metin süzgeci eklendi** (Deniz: "Düzelt"; yalnız PC): Whisper'ın uydurduğu ve tekrarladığı metinler bütün dinleme yollarında eleniyor (CLAUDE.md "Uydurma metin
   süzgeci"). Testler geçti, gerçek mikrofonla denenmedi. Sıradaki: `docs/test-listesi.md` "EVDE İLK DENEME" sonuçları.
 

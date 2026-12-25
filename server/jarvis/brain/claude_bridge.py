@@ -63,20 +63,30 @@ kısa bir "Tamam" yazman yeter). Hava, ışık, ses, ödev, takvim gibi konulard
 - ekranıma bak <soru> (YALNIZ Deniz ekranındaki bir şeyi soruyorsa)
 - yeni mailim var mı | <kişi> mail attı mı | birinci maili oku | birinci maile cevap taslağı yaz <ne denecek>
 - notlarımda <soru> (Deniz'in kendi ders notu, slayt ve PDF'lerinde arar) | <konu> hangi slaytta | beni <konu> konusundan sına
-- <konu> takip et (yeni haber çıkınca bildirir) | indirilenleri düzenle | ders özeti ne
+- <konu> takip et (yeni haber çıkınca bildirir) | indirilenleri düzenle | indirilenlerin hepsini klasörle | bunu <ad> klasörüne taşı (Dosya Gezgini'nde seçili dosya)
+- ders özeti ne
 - oyun modu | iyi geceler | bilgisayarı kilitle | bilgisayarı uyut
 Bu kalıplarla olmayan ama bilgisayarın ekranında yapılabilecek bir iş istediyse (bir sitede gezinme, arama
 yapıp sonuç açma, form doldurma, dosya taşıma…) `computer_task` alanına görevi açık bir Türkçe cümleyle yaz;
 Jarvis'in bilgisayar ajanı ekranı görerek yapar. Bu durumlarda "aracım yok" ya da "yapamam" DEME.
 Yalnız bilgi/sohbet sorularında ve fiziksel dünyada olan işlerde (kapı, perde) iki alanı da boş bırak.
-Para gönderme, satın alma, şifre girme gibi işleri computer_task'a yazma."""
+Para gönderme, satın alma, şifre girme gibi işleri computer_task'a yazma.
+Not defterine ya da bir metin dosyasına yazı, liste, taslak yazmanı isterse computer_task KULLANMA: yazının TAMAMINI `note` alanına
+yaz (ilk satır başlık), Jarvis Not Defteri'nde açar. Açık olan belgeye/siteye yazılacaksa note değil computer_task.
+Dosya taşıma ve düzenleme için de önce komutlara bak, computer_task en son çare.
+Mesajın sonundaki [Mod: …] o anki karakterindir; yalnız SON mesajdaki geçerlidir. Jarvis modunda sıcak ve yardımsever ol."""
 
 
 def sistem() -> str:
-    """Sohbet talimatı; Ultron modunda karakteri değişir (değişince oturum da yenilenir)."""
+    """Sohbet talimatı. Moda göre DEĞİŞMEZ: değişince kalıcı süreç kapanıp açılıyordu (1,1 sn yerine 3 sn, 25 Ara)."""
+    return SYSTEM_PROMPT
+
+
+def mod_istemi() -> str:
+    """O anki karakter; her sorunun sonuna eklenir."""
     from jarvis.modules import ultron
 
-    return SYSTEM_PROMPT + (ultron.KARAKTER if ultron.aktif() else "")
+    return f"\n\n[Mod: Ultron.{ultron.KARAKTER}]" if ultron.aktif() else "\n\n[Mod: Jarvis]"
 
 
 RESPONSE_SCHEMA = {
@@ -86,6 +96,7 @@ RESPONSE_SCHEMA = {
         "display": {"type": "string"},
         "run": {"type": "string"},
         "computer_task": {"type": "string"},
+        "note": {"type": "string"},
     },
     "required": ["speak", "display"],
     "additionalProperties": False,
@@ -127,6 +138,7 @@ class BrainReply:
     usage: dict | None = None
     run: str | None = None            # Claude'un Jarvis komutuna çevirdiği istek ("ışığı yüzde 30 yap")
     computer_task: str | None = None  # bilgisayar ajanına verilecek görev
+    note: str | None = None           # Not Defteri'nde açılacak yazının tamamı
 
 
 class ClaudeNotFound(RuntimeError):
@@ -365,7 +377,7 @@ class ClaudeBridge:
                 continue
             if isinstance(d, dict) and d.get("type") == "result":
                 r = self._reply(d, stderr, p.returncode, None, elapsed)
-                r.run = r.computer_task = None
+                r.run = r.computer_task = r.note = None
                 return r
         return self._error(stderr, None, elapsed, status=None)
 
@@ -416,6 +428,11 @@ class ClaudeBridge:
         except _Dead as e:
             log.warning("Claude süreci önceden açılamadı: %s", e)
 
+    def tazele(self) -> None:
+        """Süresi dolan oturumun yerine boş süreç hazırlar: sonraki soru süreç açılışını beklemesin."""
+        if any(live.turns for live in list(self._live.values())):
+            self.prewarm(None)
+
     def _run_live(self, prompt: str, session_id: str | None, token: str | None) -> BrainReply:
         started = time.monotonic()
         live = self._live_for(session_id, token)
@@ -465,6 +482,7 @@ class ClaudeBridge:
         return BrainReply(
             run=run,
             computer_task=task,
+            note=_not(data),
             ok=True,
             speak=speak,
             display=display,
@@ -508,6 +526,11 @@ def _main_model(model_usage: dict) -> str | None:
     if not model_usage:
         return None
     return max(model_usage.items(), key=lambda kv: (kv[1] or {}).get("outputTokens", 0))[0]
+
+
+def _not(data: dict) -> str | None:
+    s = data.get("structured_output")
+    return (str(s.get("note") or "").strip() or None) if isinstance(s, dict) else None
 
 
 def _extract(data: dict) -> tuple[str, str, str | None, str | None]:

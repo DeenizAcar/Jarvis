@@ -251,6 +251,39 @@ try:
 except g.QuotaError:
     check("429 → QuotaError", True)
 
+# 12b) Yarış: ilk model susarsa öbürü cevaplar; 503'te hemen öbürüne geçer; ikisi de yoğunsa hata
+import time as _t  # noqa: E402
+
+_ok = {"candidates": [{"content": {"parts": [{"text": '{"action": "wait"}'}]}}]}
+g.YEDEK_SN = 0.1
+g._post = lambda m, *a: (_t.sleep(1.5) if m == "a" else None) or _ok
+t0 = _t.perf_counter()
+check("susan model beklenmez", g.generate(["a", "b"], "s", "t", None, {})[1] == "b" and _t.perf_counter() - t0 < 1)
+
+
+def _503(m, *a):
+    if m == "a":
+        raise urllib.error.HTTPError("u", 503, "yoğun", {}, __import__("io").BytesIO(b"{}"))
+    return _ok
+
+
+g._post = _503
+g.YEDEK_SN = 5
+t0 = _t.perf_counter()
+check("503'te hemen öbür model", g.generate(["a", "b"], "s", "t", None, {})[1] == "b" and _t.perf_counter() - t0 < 1)
+check("JPEG üretilir", winio.jpg(np.full((9, 11, 3), 200, np.uint8))[:2] == b"\xff\xd8")
+check("HUD'a Alt+F4 yok", core._kendi_penceresi({"action": "key", "keys": "alt+f4"}, {"title": "Ultron"})
+      and not core._kendi_penceresi({"action": "key", "keys": "alt+f4"}, {"title": "Not Defteri"}))
+
+# 12c) "X'i aç …" ilk adımı modele sorulmaz
+_eski = apps.resolve
+apps.resolve = lambda s: ("hesap makinesi", "id") if apps.norm(s).startswith("hesap makinesi") else None
+for gorev, n in (("bilgisayarda hesap makinesini aç ve 12 çarpı 8 hesapla", 1), ("Ekrandaki oyunu oyna", 0), ("Pofi sohbetini aç", 0)):
+    rr = core.Run(id="t", task=gorev)
+    core._ilk_uygulama(rr, __import__("types").SimpleNamespace(status=lambda *_: None))
+    check(f"ilk uygulama: {gorev[:25]}", len(rr.history) == n)
+apps.resolve = _eski
+
 # 13) start(): test ortamında ajan kapalı (gerçek ekran/Gemini asla)
 check("test ortamında start kapalı", "kapalı" in core.start("bir şey yap"))
 

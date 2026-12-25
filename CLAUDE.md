@@ -438,6 +438,15 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   vakası `tests/test_uydurma.py`'ye. Komutun peşine takılan uydurma atılır, komut kalır.
 - **Servisi yeniden başlatmadan önce** ajan görevi sürüyor mu bak (`agent_runs`'taki son dosyanın son satırı `"event": "end"` olmalı): 24 Ara'da Deniz'in görevi yarıda kesildi.
 
+## 25 Ara rapor turu (`docs/test-raporu-2026-12-25.md`, test `tests/test_rapor25.py`)
+- **Görev başlarken yalnız "Başlıyorum."**: "durdurmak için Esc" sözü geri gelmesin (Deniz: "çok sinir bozucu"). Esc×2 ve "dur" çalışır.
+- **`claude_bridge.sistem()` moda göre DEĞİŞMEZ** (değişirse kalıcı süreç yeniden açılır, +2 sn); karakter `mod_istemi()` ile soruya eklenir. Süresi dolan oturumun süreci
+  `app.brain_tazele` ile önceden açılır.
+- **Tek HUD dinler** (`app._hud_sec`, HUD `kim`/`on` yollar; görünen pencere öne geçer). Görev sürerken takip penceresi kapalıdır (`wake.addressed`): ad ya da evet/hayır/dur gerekir.
+- **Gemini** `_yaris`: 3 sn'de cevap gelmezse öbür modele de sorulur; önde 3.5-flash-lite. Ajan görüntüsü JPEG (`winio.jpg`).
+- **Dosya ve yazı işi ajana gitmez:** "hepsini klasörle", "bunu X klasörüne at" (Gezgin'de seçili) → `duzen.py`; Not Defteri yazısı → Claude şemasında `note` → `modules/yazi.py`
+  (`Belgeler\Jarvis Yazıları`). Görev "X'i aç" diye başlıyorsa ilk adım modelsiz (`core._ilk_uygulama`).
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

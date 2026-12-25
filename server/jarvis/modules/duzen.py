@@ -17,7 +17,7 @@ from jarvis.testguard import real_effect
 
 log = logging.getLogger("jarvis.duzen")
 KV = "duzen_son"
-AYNI = "Aynı Dosyalar"
+AYNI, DIGER = "Aynı Dosyalar", "Diğer"
 TAZE = 3600  # son bir saatte inen dosya hâlâ kullanılıyor olabilir
 
 TUR = {
@@ -43,15 +43,16 @@ def _ozet(p: Path) -> str:
     return h.hexdigest()
 
 
-def plan(k: Path, simdi: float | None = None) -> list[tuple[Path, str]]:
-    """[(dosya, hedef klasör adı)]. Kopyalarda en eski olan yerinde (kendi türünde) kalır."""
+def plan(k: Path, simdi: float | None = None, hepsi: bool = False) -> list[tuple[Path, str]]:
+    """[(dosya, hedef klasör adı)]. Kopyalarda en eski olan yerinde (kendi türünde) kalır.
+    hepsi: Deniz "hepsini klasörle" dedi; yeni inenler de, türü tanınmayanlar da ("Diğer") taşınır."""
     simdi = simdi or time.time()
     v: list[tuple[Path, os.stat_result]] = []
     with os.scandir(k) as it:
         for e in it:
             if e.is_file(follow_symlinks=False) and not dosya._gizli_klasor(e) and not e.name.lower().endswith(dosya._YARIM):
                 s = e.stat()
-                if simdi - max(s.st_mtime, getattr(s, "st_birthtime", s.st_ctime)) > TAZE:
+                if hepsi or simdi - max(s.st_mtime, getattr(s, "st_birthtime", s.st_ctime)) > TAZE:
                     v.append((Path(e.path), s))
     boylar: dict[int, list] = {}
     for p, s in v:
@@ -70,7 +71,8 @@ def plan(k: Path, simdi: float | None = None) -> list[tuple[Path, str]]:
             if h in gorulen:
                 ayni.add(p)
             gorulen.add(h)
-    return [(p, AYNI if p in ayni else _KLASOR[p.suffix.lower()]) for p, _ in v if p in ayni or p.suffix.lower() in _KLASOR]
+    return [(p, AYNI if p in ayni else _KLASOR.get(p.suffix.lower(), DIGER)) for p, _ in v
+            if p in ayni or hepsi or p.suffix.lower() in _KLASOR]
 
 
 def anlat(v: list[tuple[Path, str]]) -> tuple[str, str]:
@@ -98,6 +100,8 @@ def tasi(k: Path, v: list[tuple[Path, str]]) -> int:
     yapilan = []
     for p, h in v:
         try:
+            if (k / h) == p or (k / h).is_relative_to(p):
+                continue  # klasör kendi içine taşınmaz
             (k / h).mkdir(exist_ok=True)
             hedef = _bos_ad(k / h / p.name)
             p.rename(hedef)  # aynı disk: ya olur ya olmaz, yarım kopya kalmaz
@@ -121,7 +125,7 @@ def geri() -> tuple[int, int] | None:
     for eski, yeni in v:
         e, y = Path(eski), Path(yeni)
         try:
-            if y.is_file() and not e.exists():
+            if y.exists() and not e.exists():
                 y.rename(e)
                 n += 1
         except OSError:
@@ -132,3 +136,52 @@ def geri() -> tuple[int, int] | None:
             pass
     kv_set(KV, None)
     return n, len(v) - n
+
+
+# ── "Bunu ödevler klasörüne at": Dosya Gezgini'nde seçili dosyalar ──
+_SECILI = r"""
+$ErrorActionPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8
+Add-Type -Namespace J -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint c);'
+$w=@{}; foreach($x in (New-Object -ComObject Shell.Application).Windows()){ $p=$x.Document.Folder.Self.Path; if($p -and (Test-Path -LiteralPath $p)){ $k=[string]$x.HWND; if(-not $w[$k]){$w[$k]=@()}; $w[$k]+=,$x } }
+$h=[J.W]::GetForegroundWindow(); $n=0
+while($h -ne [IntPtr]::Zero -and $n -lt 2000){ $l=$w[[string]$h.ToInt64()]
+  if($l){ foreach($x in $l){ $s=@($x.Document.SelectedItems() | % { $_.Path }); if($s.Count){ $x.Document.Folder.Self.Path; $s; exit } } }
+  $h=[J.W]::GetWindow($h,2); $n++ }
+"""
+
+
+@real_effect(None)
+def secili() -> tuple[Path, list[Path]] | None:
+    """(açık klasör, seçili öğeler): en öndeki, içinde seçim olan Dosya Gezgini penceresi. Yoksa None."""
+    import subprocess
+
+    try:
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _SECILI], capture_output=True, timeout=10,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    y = [Path(s) for s in r.stdout.decode("utf-8", "replace").lstrip("\ufeff").splitlines() if s.strip()]
+    return (y[0], [p for p in y[1:] if p.parent == y[0]]) if len(y) > 1 else None
+
+
+def klasor_bul(ad: str, acik: Path) -> Path:
+    """Adı söylenen klasör: önce açık klasörün içinde, sonra İndirilenler/Masaüstü/Belgeler'de; yoksa açık klasörde yenisi."""
+    from jarvis.router.intents import tr_lower
+
+    kokler = dosya.kokler()
+    for a, p in kokler:
+        if tr_lower(a) == ad:
+            return p
+    for k in [acik, *(p for _, p in kokler)]:
+        try:
+            for e in os.scandir(k):
+                if e.is_dir() and tr_lower(e.name) == ad:
+                    return Path(e.path)
+        except OSError:
+            continue
+    return acik / (ad[:1].replace("i", "İ").upper() + ad[1:])
+
+
+def izinli(p: Path) -> bool:
+    """Yalnız Deniz'in kendi klasörlerindeki dosyalar taşınır."""
+    return any(p.is_relative_to(k) and p != k for _, k in dosya.kokler())

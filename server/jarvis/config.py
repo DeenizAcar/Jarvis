@@ -222,7 +222,7 @@ class AgentConfig:
     # Bilgisayar ajanı (kuyruk 6b): ekran → Gemini (ücretsiz AI Studio anahtarı) → fare/klavye.
     enabled: bool = True
     # Sırayla denenir (yoğunluk/kota olursa sıradaki). Ücretsiz kota model başına.
-    models: list = field(default_factory=lambda: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"])
+    models: list = field(default_factory=lambda: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
     max_steps: int = 20
     # Riskli adım onayı (PC şeridi + telefon + sesli evet/hayır); cevap gelmezse yapılmaz
     confirm_timeout: int = 120

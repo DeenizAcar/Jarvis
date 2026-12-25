@@ -96,6 +96,8 @@ def start_scheduler() -> BackgroundScheduler:
     s.add_job(lambda: school._safe(outbox.flush), "interval", minutes=5, id="outbox")
     from jarvis.modules import ultron
     s.add_job(lambda: school._safe(ultron.aktif), "interval", minutes=1, id="ultron_sure")  # 30 dk dolunca Jarvis'e dön
+    from jarvis.api.app import brain_tazele
+    s.add_job(brain_tazele, "interval", minutes=1, id="brain_tazele")
     s.add_job(lambda: school._safe(commands.tick_timers), "interval", minutes=1, id="timers")
     s.add_job(lambda: school._safe(_prune_logs), "interval", hours=24, id="prune",
               next_run_time=datetime.now() + timedelta(minutes=5))

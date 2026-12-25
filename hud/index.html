@@ -653,8 +653,12 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     } finally { clearTimeout(id); if (outer) outer.removeEventListener("abort", stop); }
   }
 
+  // Birden çok HUD açıksa sunucu yalnız birini dinler; görünen pencere önceliklidir
+  const KIM = Math.random().toString(36).slice(2);
+  const kimlik = () => "&kim=" + KIM + "&on=" + (document.visibilityState === "hidden" ? 0 : 1);
+
   async function tema() {
-    try { hud.setTheme(await (await api("/api/mod?dinle=" + (listenOn && lsNode ? 1 : 0), {}, 5000)).json()); } catch (_) {}
+    try { hud.setTheme(await (await api("/api/mod?dinle=" + (listenOn && lsNode ? 1 : 0) + kimlik(), {}, 5000)).json()); } catch (_) {}
   }
 
   function stopAudio() {
@@ -986,7 +990,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     if (s.sesli < 120 || bgBusy) return;
     bgBusy = true;
     const id = speakingId;
-    api("/api/voice/listen?kes=" + id, { method: "POST", body: wav16k(s.parts, s.n, sr), headers: { "Content-Type": "audio/wav" } }, 8000)
+    api("/api/voice/listen?kes=" + id + kimlik(), { method: "POST", body: wav16k(s.parts, s.n, sr), headers: { "Content-Type": "audio/wav" } }, 8000)
       .then(r => r.json()).then(r => {
         if (!r.addressed || speakingId !== id) return;
         stopAudio(); hud.setState("idle");
@@ -998,7 +1002,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   function hear(s) {
     const ctl = new AbortController();
     const body = wav16k(s.parts.slice(), s.n, audioCtx.sampleRate);
-    const result = api("/api/voice/listen?follow=" + (s.follow ? 1 : 0),
+    const result = api("/api/voice/listen?follow=" + (s.follow ? 1 : 0) + kimlik(),
                        { method: "POST", body, headers: { "Content-Type": "audio/wav" }, signal: ctl.signal }, 30000)
       .then(r => r.json());
     result.catch(() => {});   // atılan ön gönderimin hatası sayılmaz

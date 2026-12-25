@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from jarvis import __version__
 from jarvis.auth import LOCAL_TOKEN, is_loopback, pair, require_device
-from jarvis.brain.claude_bridge import BrainReply, ClaudeBridge
+from jarvis.brain.claude_bridge import BrainReply, ClaudeBridge, mod_istemi
 from jarvis.config import SERVER_DIR, load_config
 from jarvis.router.intents import route
 from jarvis.storage.db import Device, Message, kv_get, kv_set, select, session
@@ -68,6 +68,15 @@ def _brain_prewarm() -> None:
         bridge().prewarm(_brain_session())
     except Exception as e:  # noqa: BLE001
         logging.getLogger("jarvis.chat").warning("Claude süreci önceden açılamadı: %s", e)
+
+
+def brain_tazele() -> None:
+    """Zamanlayıcı, dakikada bir: oturum bittiyse yenisini önceden aç."""
+    if _bridge is not None and not _brain_lock.locked() and _brain_session() is None:
+        try:
+            _bridge.tazele()
+        except Exception as e:  # noqa: BLE001
+            logging.getLogger("jarvis.chat").warning("Claude süreci tazelenemedi: %s", e)
 
 
 # Oturum sınırı (16 Ara test raporu, hata 21): --resume hep aynı oturumu sürdürünce geçmiş büyüyor, cevap
@@ -275,8 +284,20 @@ def _wol_refresh() -> None:
         _wol_cache["busy"] = False
 
 
+_hud = {"kim": "", "on": False, "son": -1e9}
+
+
+def _hud_sec(kim: str, on: bool) -> bool:
+    """Birden çok HUD açıksa yalnız biri dinler (25 Ara: 7 pencere aynı cümleyi 7 kez Whisper'a yolladı). Görünen pencere öne geçer."""
+    simdi = time.monotonic()
+    if _hud["kim"] != kim and simdi - _hud["son"] < 9 and (_hud["on"] or not on):
+        return False
+    _hud.update(kim=kim, on=on, son=simdi)
+    return True
+
+
 @app.get("/api/mod")
-def api_mod(dinle: int = 0, device: Device = Depends(require_device)) -> dict:
+def api_mod(dinle: int = 0, kim: str = "", on: int = 1, device: Device = Depends(require_device)) -> dict:
     """Ultron modu ve renkler: HUD birkaç saniyede bir bakar."""
     from jarvis.modules import ultron
 
@@ -284,6 +305,7 @@ def api_mod(dinle: int = 0, device: Device = Depends(require_device)) -> dict:
         from jarvis.voice.kulak import kulak
 
         kulak.hud_son = time.monotonic()
+        _hud_sec(kim[:40], bool(on))
     return ultron.durum()
 
 
@@ -386,7 +408,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
         sid = _brain_session()
         t1 = time.perf_counter()
         try:
-            reply = await bridge().ask(istem + await asyncio.to_thread(tarz.istem), sid)
+            reply = await bridge().ask(istem + await asyncio.to_thread(tarz.istem) + await asyncio.to_thread(mod_istemi), sid)
         except Exception as e:  # noqa: BLE001 - claude.exe yok/bozuk: 500 yerine anlaşılır cevap
             logging.getLogger("jarvis.chat").exception("Claude köprüsü hatası")
             reply = BrainReply(ok=False, speak="Claude'a şu an ulaşamıyorum. Basit komutlar çalışıyor.",
@@ -412,6 +434,12 @@ async def _answer(text: str, device: Device) -> ChatOut:
             said = f"Bunu yapacak bir komutum yok: {reply.run}."
             msg = _save(Message(device_id=device.id, role="jarvis", text=said, speak=said, source="claude"))
             return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", created_at=msg.created_at)
+    if reply.ok and reply.note:
+        from jarvis.modules import yazi
+
+        said = await asyncio.to_thread(yazi.ac, reply.note)
+        msg = _save(Message(device_id=device.id, role="jarvis", text=f"{said}\n\n{reply.note}", speak=said, source="claude", intent="yazi"))
+        return ChatOut(id=msg.id, ok=True, speak=said, display=msg.text, source="claude", intent="yazi", created_at=msg.created_at)
     if reply.ok and reply.computer_task:
         from jarvis.agent import core as agent
         from jarvis.modules import telefon
@@ -605,7 +633,7 @@ async def api_pilot_stop(device: Device = Depends(require_device)) -> dict:
 
 
 @app.post("/api/voice/listen")
-async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0,
+async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0, kim: str = "", on: int = 1,
                            device: Device = Depends(require_device)) -> dict:
     """HUD sürekli dinleme: bir konuşma parçası → Jarvis'e mi söylendi? Komutu ÇALIŞTIRMAZ (HUD /api/chat'e yollar).
     Jarvis'e söylenmeyen konuşmanın metni döndürülmez, loglanmaz, saklanmaz."""
@@ -614,6 +642,8 @@ async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0,
 
     if device.id is None and kulak.kulak.tabda():
         return {"addressed": False}  # Tab basılı: aynı cümleyi kulak işliyor
+    if device.id is None and not _hud_sec(kim[:40], bool(on)):
+        return {"addressed": False}  # başka bir HUD penceresi dinliyor
     try:
         heard = await _hear(request, device, vad=False)  # HUD konuşmayı zaten ayırdı
     except HTTPException as e:

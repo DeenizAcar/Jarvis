@@ -223,6 +223,13 @@ Liste: [denetim-2026-12/04-yapilacaklar-ve-kararlar.md](denetim-2026-12/04-yapil
 - [ ] Pilot kapalıyken aynı cümle: sohbet yazı hazır açılır, gönder düğmesine sen basarsın.
 - [ ] Aynı adda iki kişi varsa "Hangisi?" sorar; seçtiğin bir daha sorulmaz.
 
+## 18. 25 Ara rapor düzeltmeleri (servis açık, APK 0.8.2)
+- [ ] "Ultron, bilgisayarda …": yalnız "Başlıyorum" der. Görev sürerken odada konuş: göreve girmez. "Dur" durdurur.
+- [ ] "Ultron, indirilenlerin hepsini klasörle", sonra "indirilenleri geri al".
+- [ ] Dosya Gezgini'nde bir dosya seç: "Ultron, bunu ödevler klasörüne at", sonra "taşımayı geri al".
+- [ ] "Ultron, not defterine … hakkında bir yazı yaz": dosya kendiliğinden açılır.
+- [ ] "Jarvis, dur dinleme sus": anında susar; 1 dakika adsız cümleye cevap vermez.
+
 ## Sorular → cevaplar (14 Kas sabahı, Deniz)
 1. Güzin film'de kapanacaklar: Windows'un sağ alttaki gizli simgeler okundaki (tepsi) uygulamalar; **sadece Control
    Center ve Discord kalsın.** Tam listeyi Deniz eve gelince verecek (o zamana kadar eski liste geçerli).

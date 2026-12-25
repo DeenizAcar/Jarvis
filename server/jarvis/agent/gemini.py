@@ -10,6 +10,8 @@ import base64
 import json
 import logging
 import os
+import queue
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -53,51 +55,91 @@ def _post(model: str, body: dict, key: str, timeout: float) -> dict:
         return json.load(r)
 
 
-def generate(models: list[str], system: str, text: str, image_png: bytes | None, schema: dict,
+def generate(models: list[str], system: str, text: str, image: bytes | None, schema: dict,
              timeout: float = 45) -> tuple[dict, str]:
-    """JSON cevap (schema'ya uygun) + kullanılan model. Model yoğunsa (503/500) sıradakine geçer.
+    """JSON cevap (schema'ya uygun) + kullanılan model. Model yoğunsa ya da gecikirse sıradakine de sorulur.
     Hepsi kota hatası verirse QuotaError."""
     key = api_key()
     if not key:
         raise GeminiError("Gemini anahtarı yok (GEMINI_API_KEY ya da keyring gemini_api_key).")
     parts: list[dict] = [{"text": text}]
-    if image_png:
-        parts.append({"inline_data": {"mime_type": "image/png", "data": base64.b64encode(image_png).decode()}})
+    if image:
+        tur = "image/jpeg" if image[:2] == b"\xff\xd8" else "image/png"
+        parts.append({"inline_data": {"mime_type": tur, "data": base64.b64encode(image).decode()}})
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {"responseMimeType": "application/json", "responseSchema": schema,
                              "temperature": 0.2},
     }
-    quota = 0
-    last = ""
-    for model in models:
-        for attempt in range(2):
-            try:
-                d = _post(model, body, key, timeout)
-            except urllib.error.HTTPError as e:
-                detail = e.read()[:300].decode("utf-8", "replace")
-                if e.code == 429:
-                    quota += 1
-                    last = f"{model}: kota (429)"
-                    break  # sıradaki model (ücretsiz kota model başına)
-                if e.code in (500, 502, 503, 504) and attempt == 0:
-                    time.sleep(2)
-                    continue
-                last = f"{model}: HTTP {e.code} {detail}"
-                break
-            except (urllib.error.URLError, TimeoutError, OSError) as e:
-                last = f"{model}: {e}"
-                if attempt == 0:
-                    continue
-                break
-            try:
-                txt = d["candidates"][0]["content"]["parts"][0]["text"]
-                return json.loads(txt), model
-            except (KeyError, IndexError, ValueError):
-                last = f"{model}: anlaşılmayan cevap ({str(d)[:200]})"
-                break
-        log.warning("Gemini %s", last)
-    if quota == len(models):
+    quota: set[str] = set()
+    hatalar: list[str] = []
+    for tur in range(2):  # 2. tur: hepsi yoğunsa (503) kısa bir ara verip yeniden
+        if tur:
+            time.sleep(2)
+        kalan = [m for m in models if m not in quota]
+        cevap, yeniden = _yaris(kalan, body, key, timeout, quota, hatalar)
+        if cevap:
+            return cevap
+        if not yeniden:
+            break
+    if models and len(quota) == len(models):
         raise QuotaError("Gemini ücretsiz kotası doldu.")
-    raise GeminiError(last or "Gemini cevap vermedi")
+    raise GeminiError(hatalar[-1] if hatalar else "Gemini cevap vermedi")
+
+
+YEDEK_SN = 3.0  # olağan cevap 1-2,5 sn; bu sürede gelmezse beklemeden öbür modele de sorulur (25 Ara: 13 ve 35 sn'lik takılmalar)
+
+
+def _yaris(models: list[str], body: dict, key: str, timeout: float, quota: set, hatalar: list) -> tuple[tuple[dict, str] | None, bool]:
+    """Modelleri sırayla başlatır, ilk geçerli cevabı alır. Sıradaki model, önceki hata verince hemen, susarsa YEDEK_SN sonra
+    başlar. Dönen: (cevap | None, yeniden denemeye değer mi)."""
+    sonuc: queue.Queue = queue.Queue()
+
+    def sor(m: str) -> None:
+        try:
+            sonuc.put((m, _bir(m, body, key, timeout), None))
+        except Exception as e:  # noqa: BLE001
+            sonuc.put((m, None, e))
+
+    sira, acik, yeniden = list(models), 0, False
+    while sira or acik:
+        if sira:
+            threading.Thread(target=sor, args=(sira.pop(0),), daemon=True, name="gemini").start()
+            acik += 1
+        try:
+            m, d, e = sonuc.get(timeout=YEDEK_SN if sira else timeout + 5)
+        except queue.Empty:
+            if sira:
+                continue
+            hatalar.append("zaman aşımı")
+            return None, False
+        acik -= 1
+        if d is not None:
+            return (d, m), False
+        if isinstance(e, QuotaError):
+            quota.add(m)
+        yeniden |= isinstance(e, _Yogun)
+        hatalar.append(f"{m}: {e}")
+        log.warning("Gemini %s", hatalar[-1])
+    return None, yeniden
+
+
+class _Yogun(GeminiError):
+    """Geçici: sunucu yoğun ya da ağ koptu."""
+
+
+def _bir(model: str, body: dict, key: str, timeout: float) -> dict:
+    try:
+        d = _post(model, body, key, timeout)
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:300].decode("utf-8", "replace")
+        if e.code == 429:
+            raise QuotaError("kota (429)") from e
+        raise (_Yogun if e.code in (500, 502, 503, 504) else GeminiError)(f"HTTP {e.code} {detail}") from e
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise _Yogun(str(e)) from e
+    try:
+        return json.loads(d["candidates"][0]["content"]["parts"][0]["text"])
+    except (KeyError, IndexError, ValueError, TypeError) as e:
+        raise GeminiError(f"anlaşılmayan cevap ({str(d)[:200]})") from e

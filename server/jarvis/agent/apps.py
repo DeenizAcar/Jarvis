@@ -155,9 +155,9 @@ def focus_app(name: str, before: set[int] | None = None, timeout: float = 8) -> 
         target = next((h for h in new if h in same), None) or (same[0] if same else None)
         if target is None and new and time.monotonic() > deadline - timeout / 2:
             target = new[0]
-        if target:
-            return winio.bring_to_front(target)
-        time.sleep(0.4)
+        if target and winio.bring_to_front(target):
+            return True
+        time.sleep(0.2)
     return False
 
 
@@ -169,11 +169,16 @@ def _windows() -> list[tuple[int, str, str]]:
     from jarvis.modules import pc
 
     user32 = ctypes.windll.user32
+    dwm = ctypes.WinDLL("dwmapi")
     found: list[tuple[int, str, str]] = []
     proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def cb(hwnd, _lp):
         n = user32.GetWindowTextLengthW(hwnd)
+        gizli = wintypes.DWORD()  # askıdaki Mağaza uygulamasının görünmeyen penceresi (25 Ara: Hesap Makinesi öne gelmiyordu)
+        dwm.DwmGetWindowAttribute(wintypes.HWND(hwnd), 14, ctypes.byref(gizli), 4)
+        if gizli.value:
+            return True
         if user32.IsWindowVisible(hwnd) and n > 0 and not user32.GetWindowLongW(hwnd, -20) & 0x80:
             buf = ctypes.create_unicode_buffer(n + 1)
             user32.GetWindowTextW(hwnd, buf, n + 1)

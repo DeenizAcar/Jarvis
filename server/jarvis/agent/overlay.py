@@ -147,7 +147,7 @@ def _ui() -> None:
              anchor="w").pack(fill="x", padx=18, pady=(12, 0))
     msg = tk.Label(root, text="", bg=BG, fg=FG, font=("Segoe UI Variable Text", 11), justify="left", anchor="w", wraplength=440)
     msg.pack(fill="x", padx=18, pady=(3, 5))
-    hint = tk.Label(root, text="Durdurmak: Esc'e iki kez bas ya da \"dur\" de  ·  ekran Gemini'ye (Google) gider",
+    hint = tk.Label(root, text="Ekran görüntüsü Gemini'ye (Google) gider",
                     bg=BG, fg=DIM, font=("Segoe UI", 8), anchor="w")
     hint.pack(fill="x", padx=18, pady=(0, 12))
     buttons = tk.Frame(root, bg=BG)

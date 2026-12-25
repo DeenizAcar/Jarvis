@@ -106,10 +106,10 @@ bak("Ultron: taslak de deyince taslak", gitti == ["taslak"], gitti)
 bak("adres yoksa göndermez", R("ayşeye mail gönder merhaba") is None)
 
 # ── Karakter, istem, hazır cevap ──
-bak("karakter istemi", "ULTRON" in cb.sistem() and "Ultron" in ultron.KARAKTER)
+bak("karakter soruya eklenir, talimat değişmez", "ULTRON" in cb.mod_istemi() and cb.sistem() == cb.SYSTEM_PROMPT)
 bak("hazır cevap sadeleşir", ultron.sade("Tamam, ışığı açtım Deniz.") == "Işığı açtım.", ultron.sade("Tamam, ışığı açtım Deniz."))
 ultron.gec(False)
-bak("Jarvis istemi değişmedi", cb.sistem() == cb.SYSTEM_PROMPT)
+bak("Jarvis karakteri", "ULTRON" not in cb.mod_istemi() and "Jarvis" in cb.mod_istemi())
 
 # ── Renk ──
 bak("renk seçilir", R("küreyi mor yap").intent == "renk" and ultron.renk() == "mor" and ultron.durum()["renkler"] == list(ultron.RENKLER["mor"]))
