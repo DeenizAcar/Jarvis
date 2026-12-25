@@ -111,6 +111,13 @@ def cogul(soz: str) -> bool:
     return bool(_COGUL.search(_tr(soz))) or len(_gunler(_tr(soz), date.today())[0]) > 1
 
 
+def bos_gunler(soz: str, v: list[cal.Event]) -> str:
+    """Birden çok gün söylendiyse boş çıkanları söyler (25 Ara: "27 Ocak ve 3 Ocak" → yalnız 3 Ocak silindi, öbürü sessizce geçildi)."""
+    g = sorted(_gunler(_tr(soz), date.today())[0])
+    bos = [x for x in g if not any(e.on(x) if e.all_day else e.start.date() == x for e in v)]
+    return " ".join(f"{x.day} {cal.AY[x.month - 1]} için silinecek bir şey bulamadım." for x in bos) if len(g) > 1 else ""
+
+
 def ad(e: cal.Event) -> str:
     return f"{e.title} ({e.start.day} {cal.AY[e.start.month - 1]})"
 

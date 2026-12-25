@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **25 Ara 19:50, Deniz'in testinden çıkanlar düzeltildi** (CLAUDE.md "Son test turu"; yalnız PC). Kaydırma gerçek tarayıcıda, Whisper ipuçları bozulmuş sentez sesle ölçüldü. **Denenmedi:** Deniz'in
+  kendi sesiyle yeni ipuçları, boş sekmeye adres yazma. **Bekleyen:** lambanın markası; ses tanıma hâlâ kötüyse buluta (ElevenLabs/Wispr) geçiş kararı.
+
 - **25 Ara 19:30, temel turu bitti** (CLAUDE.md "Temel turu"), APK 0.8.4 (27): komut listesi, ezber, geri al, kısayollar, tek kulak, pano varsayılan HUD. 102 kör cümlede 102 doğru; kulak
   gerçek Whisper + sentez sesle denendi (söz bitince ~0,75 sn). **Denenmedi:** gerçek mikrofonla HUD + kulak, telefonda 0.8.4. **Açık:** ışık artırma (SmartThings uygulaması takılıyor);
   Deniz'den lambanın markası/modeli bekleniyor, ona göre ev ağından doğrudan kontrol. Sıradaki: `docs/test-listesi.md` "SON TEST".

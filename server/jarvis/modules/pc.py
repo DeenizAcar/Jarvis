@@ -464,6 +464,10 @@ def open_url(url: str, monitor: str | None = None) -> bool:
     if not url.startswith(("https://", "http://")):
         log.warning("Açılmadı (http/https değil): %s", url[:80])
         return False
+    from jarvis.modules import kisayol
+
+    if not monitor and kisayol.ayni_sekme(url):
+        return True
     browser = _default_browser() if monitor else None
     try:
         if browser:

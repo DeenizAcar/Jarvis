@@ -481,6 +481,13 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Işık:** SmartThings uygulaması takılıyor (tıklamayı bazen hiç almıyor); betikle daha fazla uğraşma. Betik fare kullanımdaysa ya da üstte başka pencere varsa tıklamaz (`ERR mesgul`),
   elektriği kesikse `ERR cevrimdisi`. API ücretli. Kalıcı çözüm lambayla ev ağından doğrudan konuşmak: markası/modeli Deniz'den bekleniyor. Deniz bilgisayar başındayken ışık betiğini deneme.
 
+## Son test turu (25 Ara 19:40; test `tests/test_rapor25d.py`: Deniz'in cümleleri sırasıyla)
+- **Whisper'a kelime listesi değil örnek cümle** verilir (`stt.ORNEK`, yalnız komut dinlemede; ders kaydı `HOTWORDS`). Değiştirirsen gürültü ve sohbette sahte "Jarvis/Ultron" çıkmadığını ölç.
+- Tek başına "geri", "yeni", "ses"… uygulama adı sayılmaz (`apps._GENEL_SOZ`); "geri aç" = son yapılanı geri al. "X'i kapattı" duyulursa "X'i kapat" da denenir.
+- **Sürekli kaydırma** `kisayol.kaydir`: ajansız, fareye dokunmadan (WM_MOUSEWHEEL iletisi), "hızlandır / yavaşlat / dur". Boş sekme öndeyse site o sekmede açılır; "aynı sekmede … aç".
+- Ajan çalışırken yalnız düzeltmeye benzeyen söz (`_DUZELTME`) göreve eklenir; başka istek Claude'a gider, görevi bilir (`_gorev_baglami`).
+- ElevenLabs anahtarında ses tanıma (speech_to_text) izni yok; buluta ses göndermek Deniz'in kararı.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

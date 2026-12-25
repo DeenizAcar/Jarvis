@@ -20,7 +20,11 @@ from jarvis.config import LOCAL_DIR, load_config
 log = logging.getLogger("jarvis.stt")
 MODELS_DIR = LOCAL_DIR / "models"
 # Whisper'ın özel adları doğru yazması için ipucu.
-HOTWORDS = "Jarvis OBS IEULearn Spotify YouTube Steam Gmail WhatsApp"
+HOTWORDS = "Jarvis OBS IEULearn Spotify YouTube Steam Gmail WhatsApp"  # ders kaydı
+# Komut dinlerken kelime listesi yerine örnek cümleler (25 Ara, bozulmuş sentez sesle ölçüldü: örneklerde GEÇMEYEN komutlarda benzerlik
+# 0,55 → 0,74, gürültü ve sohbette sahte ad 0/36). Kelime listesi "GITAP DESTAPI AÇ", "kılodu aç" ürettiriyordu. En çok ~220 jeton.
+ORNEK = ("Ultron, Chrome'da yeni sekme aç.", "Jarvis, GitHub Desktop'ı yan monitöre taşı.", "Ultron, Spotify'ın sesini yüzde yirmi kıs.", "Jarvis, Claude'u kapat.",
+         "Ultron, takvimden 5 Mart'taki sınavı sil.", "Jarvis, ışığı aç.", "Ultron, Discord'u önüme getir.", "Jarvis, IEULearn'de ödevim var mı?", "Ultron, sekmeyi kapat.")
 
 _model = None
 _device = ""
@@ -131,7 +135,7 @@ _HALLUCINATIONS = ("izlediğiniz için teşekkür", "altyazı m.k", "altyazı mk
 MIN_AVG_LOGPROB = -1.0
 
 
-def _run(model, pcm, vad: bool = True) -> tuple[str, float]:
+def _run(model, pcm, vad: bool = True, komut: bool = False) -> tuple[str, float]:
     """(metin, güven). Güven: bölütlerin ortalama log-olasılığı (0'a yakın = emin).
     vad=False: konuşmayı istemci zaten ayırdıysa (HUD sürekli dinleme). Whisper'ın Silero VAD'ı JBL kulaklıktan
     gelen net konuşmayı da sessizlik sayıp atıyordu (16 Ara: -30 dB konuşma → 0 karakter)."""
@@ -139,7 +143,8 @@ def _run(model, pcm, vad: bool = True) -> tuple[str, float]:
 
     segments, _info = model.transcribe(
         pcm, language="tr", beam_size=5, vad_filter=vad,
-        condition_on_previous_text=False, hotwords=f"{HOTWORDS} {sozluk.ipucu()}".strip(),
+        condition_on_previous_text=False,
+        **({"initial_prompt": f"{' '.join(ORNEK)} {sozluk.ipucu(120)}".strip()} if komut else {"hotwords": f"{HOTWORDS} {sozluk.ipucu()}".strip()}),
         # Varsayılan 6 sıcaklıkla yeniden dener: anlaşılmayan 3 sn'lik bir parça 21 sn sürmüş, bu sırada gerçek komutlar
         # beklemişti. İki deneme yeter: 27 kayıtlık karşılaştırmada metin 26'sında aynı, güven farkı yok (23 Ara).
         temperature=[0.0, 0.2],
@@ -163,18 +168,20 @@ def transcribe(data: bytes, vad: bool = True) -> Transcript:
         except Exception as e:
             raise SttError(f"Ses dosyası açılamadı: {e}") from e
         try:
-            text, conf = _run(model, pcm, vad)
+            text, conf = _run(model, pcm, vad, True)
         except Exception as e:
             # CUDA modeli yüklenip ilk çalıştırmada patlayabilir (ör. cuDNN DLL'i): CPU ile bir kez dene.
             if _device == "cuda" and load_config().voice.stt_device == "auto" and _looks_like_cuda(e):
                 log.warning("CUDA ile çözümleme başarısız (%s); CPU'ya geçiliyor.", e)
-                text, conf = _run(_ensure(force_cpu=True), pcm, vad)
+                text, conf = _run(_ensure(force_cpu=True), pcm, vad, True)
             else:
                 raise SttError(f"Ses çözümlenemedi: {e}") from e
         from jarvis.modules import sozluk
         from jarvis.router.intents import tr_lower
         from jarvis.voice import uydurma
 
+        if sum(o in text for o in ORNEK) > 1:  # Whisper verdiğim örnekleri geri okuduysa kimse bir şey söylememiştir
+            text = ""
         ham = len(text)
         text, supheli = uydurma.temizle(text)
         if len(text) < ham:  # metin loglanmaz: hitap edilmeyen konuşma olabilir

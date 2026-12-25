@@ -245,6 +245,58 @@ def _kisayol(t: str):
     return _say("kisayol", kisayol.yap(ad))
 
 
+_SUREKLI = {"sürekli", "devamlı", "durmadan", "otomatik", "yavaş", "yavaşça", "hızlı", "hızlıca", "aşağı", "aşağıya", "yukarı", "yukarıya", "doğru", "kaydır", "kay",
+            "sayfayı", "sayfada", "ekranı", "şekilde", "bir", "biraz"}
+
+
+def _kaydir(t: str):
+    from jarvis.modules import kisayol
+
+    s = set(t.split())
+    if not s <= _SUREKLI or not s & {"sürekli", "devamlı", "durmadan", "otomatik", "yavaş", "yavaşça"}:
+        return None
+    return _say("kaydir", kisayol.kaydir(1 if s & {"yukarı", "yukarıya"} else -1, 0 if s & {"yavaş", "yavaşça"} else 3 if s & {"hızlı", "hızlıca"} else 1))
+
+
+def _kaydir_hiz(t: str):
+    from jarvis.modules import kisayol
+
+    soz = kisayol.kaydir_hiz(-1 if "yavaş" in t else 1)
+    return _say("kaydir", soz) if soz else None
+
+
+def _kaydir_dur(_: str):
+    from jarvis.agent import core
+    from jarvis.modules import kisayol
+
+    vardi = kisayol.kaydir_dur()
+    if core.running():
+        core.stop()
+        vardi = True
+    return _say("kaydir", "Durdum." if vardi else "Zaten kaydırmıyorum.")
+
+
+def _ayni(t: str):
+    from jarvis.modules import kisayol
+    from jarvis.router import intents
+
+    m = _AYNI.match(t)
+    izin = kisayol.AYNI.set(True)
+    try:
+        return intents._match(f"{m.group('x') or m.group('y')} aç")
+    finally:
+        kisayol.AYNI.reset(izin)
+
+
+def _gorev_ek(t: str):
+    from jarvis.agent import core
+
+    return _say("ajan", "Tamam, göreve ekledim." if core.add_note(t.removeprefix("göreve ekle ")) else "Şu an süren bir görev yok.")
+
+
+_AYNI = re.compile(r"^(?:aynı|bu|şu anki|açık olan) sekmede (?P<y>(?!yeni\b).+?) aç$|^(?P<x>(?!yeni\b).+?) (?:aynı|bu|şu anki|açık olan) sekmede aç$")
+
+
 def _pano(_: str):
     from jarvis.modules import kisayol
 
@@ -252,6 +304,11 @@ def _pano(_: str):
 
 
 INTENTS: list = [
+    ("kaydir", re.compile(r"^(?=.*\b(?:kaydır|kay)$|.*\bkaydır\b)(?=.*\b(?:aşağı|yukarı)).+$"), _kaydir),
+    ("kaydir", re.compile(r"^(?:biraz |daha |çok )*(?:hızlı|hızlan|hızlandır|yavaş|yavaşla|yavaşlat)(?: kaydır)?$"), _kaydir_hiz),
+    ("kaydir", re.compile(r"^(?:tamam |artık )?(?:kaydırmayı (?:durdur|bırak|kes|kapat)|kaydırma)(?: artık)?$"), _kaydir_dur),
+    ("ayni_sekme", _AYNI, _ayni),
+    ("ajan_ek", re.compile(r"^göreve ekle .+$"), _gorev_ek),
     ("pano", re.compile(r"^(?:jarvis'?i?n? |ultron'?u?n? |senin )?(?:hud|hud'?u|panoyu|pano|panonu|panelini)(?: ekranını)? (?:aç|göster|getir)$"), _pano),
     ("kisayol", _KISA, _kisayol),
     ("kamera", re.compile(r"^(?!.*\b(?:deme|demedim|dedi|dediğimde|bakma)\b)(?:(?:şu )?elimdeki(?: şey)? (?:ne|nedir)(?: bu)?"

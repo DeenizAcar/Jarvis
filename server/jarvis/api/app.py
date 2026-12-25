@@ -422,6 +422,13 @@ ADSIZ = ("\n\n[Mikrofon bu cümleyi adın söylenmeden, sen az önce konuştukta
          "birine anlatılan anı, telefon/oyun sohbeti) not_for_me: true yaz, diğer alanları boş metin bırak.]")
 
 
+def _gorev_baglami() -> str:
+    from jarvis.agent import core
+
+    r = core.running()
+    return f"\n\n[Şu an bir bilgisayar görevi sürüyor: \"{r.task[:200]}\". Söz ona düzeltmeyse goreve_ekle; ayrı bir istekse görevden bağımsız cevapla.]" if r else ""
+
+
 async def _answer(text: str, device: Device) -> ChatOut:
     """Yazılı ve sesli komutların ortak yolu: yönlendirici, eşleşmezse Claude."""
     from jarvis.modules import geri
@@ -470,7 +477,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
         sid = _brain_session()
         t1 = time.perf_counter()
         try:
-            reply = await bridge().ask(istem + await asyncio.to_thread(tarz.istem) + await asyncio.to_thread(mod_istemi) + await asyncio.to_thread(muzik_yorum.baglam) + (ADSIZ if adsiz else ""), sid)
+            reply = await bridge().ask(istem + await asyncio.to_thread(tarz.istem) + await asyncio.to_thread(mod_istemi) + await asyncio.to_thread(muzik_yorum.baglam) + _gorev_baglami() + (ADSIZ if adsiz else ""), sid)
         except Exception as e:  # noqa: BLE001 - claude.exe yok/bozuk: 500 yerine anlaşılır cevap
             logging.getLogger("jarvis.chat").exception("Claude köprüsü hatası")
             reply = BrainReply(ok=False, speak="Claude'a şu an ulaşamıyorum. Basit komutlar çalışıyor.",

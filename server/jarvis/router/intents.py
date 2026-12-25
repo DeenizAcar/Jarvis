@@ -498,11 +498,14 @@ def _dur(t: str) -> RouterReply | None:
     from jarvis.agent import core as agent
     from jarvis.router import pending
 
+    from jarvis.modules import kisayol
+
+    kaydi = kisayol.kaydir_dur()
     if agent.running():
         pending.clear()
         agent.stop()
         return _say("ajan", "Durdum.")
-    return _iptal(t)
+    return _say("kaydir", "Durdum.") if kaydi else _iptal(t)
 
 
 def _belirsiz(_: str) -> RouterReply | None:
@@ -1375,6 +1378,8 @@ def _yerlesim(t: str) -> RouterReply | None:
         name, where = commands.place(app, key) or (None, None)
         (done.append(f"{name} {where} monitörde") if name else missing.append(app))
     msg = (", ".join(done) + ".") if done else ""
+    if missing and not done and not _original["model"]:
+        return None  # adı yanlış duyulmuş olabilir: "kılavdu" (Claude) → Claude çözsün
     if missing:
         msg += f" {', '.join(missing)} bulamadım."
     return _say("yerlesim", msg.strip())
@@ -1905,6 +1910,8 @@ def _variants(t: str) -> list[str]:
     harfli = " ".join(_HARF_MAP.get(w.translate(_ASCII), w) for w in t.split())
     if harfli != t:
         out += [harfli, *_simplify(harfli)]
+    if m := re.match(r"^(.{3,40}(?:[ıiuü])) kapattı$", t):  # Whisper "kapat"ı böyle yazıyor: "geri bildirim merkezini kapattı"
+        out.append(f"{m.group(1)} kapat")
     return [v for v in dict.fromkeys(x.strip() for x in out) if v and v != t]
 
 
@@ -2032,6 +2039,9 @@ def tek_komut(text: str, phone: bool = False) -> RouterReply | None:
     return r
 
 
+_DUZELTME = re.compile(r"^(?:hayır|yok|öyle|onu|onun|bunu|şunu|orada|oraya|biraz|daha|değil|ama|yanlış|bir de|önce|sonra|tamam)\b")
+
+
 def _route_one(text: str, phone: bool = False, from_model: bool = False) -> RouterReply | None:
     _ctx.set({"phone": phone, "model": from_model,
               "text": re.sub(rf"^\s*(hey )?{NAME}\b[,:]?\s*", "", text, flags=re.I).strip()})
@@ -2048,7 +2058,11 @@ def _route_one(text: str, phone: bool = False, from_model: bool = False) -> Rout
         # Ajan görev üzerindeyken kalıba uymayan cümle bir düzeltmedir: göreve eklenir (Skydive raporu B2)
         from jarvis.agent import core as agent
 
-        if agent.running() and agent.add_note(_original["text"] or text):
+        # Ayrı bir istek ("memelileri anlat") göreve eklenmez, Claude'a gider; o görevin sürdüğünü bilir (25 Ara: soru yutulmuştu)
+        if agent.running() and re.search(r"^(?:\S+ ){0,4}(?:durdur|bırak|vazgeç)$", t):
+            agent.stop()
+            return _say("ajan", "Durdum.")
+        if agent.running() and _DUZELTME.match(t) and agent.add_note(_original["text"] or text):
             return _say("ajan", "Tamam, göreve ekledim.")
     return reply
 

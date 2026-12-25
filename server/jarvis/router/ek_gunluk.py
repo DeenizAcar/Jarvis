@@ -44,13 +44,13 @@ def _takvim_sil(t: str):
         return _say("takvim_sil", f"{len(v)} etkinlik uyuyor, hangisi? " + ", ".join(ts.ad(e) for e in v[:4]) + ".")
     if any(e.repeats for e in v):
         return _say("takvim_sil", f"{next(e for e in v if e.repeats).title} tekrarlayan bir etkinlik, yanlışlıkla hepsini silmeyeyim. Onu takvimden sen sil.")
-    return _onayla("takvim_sil", "Takvimden sileyim mi: " + ", ".join(ts.ad(e) for e in v) + "?", "takvim_sil", ids=[e.id for e in v])
+    return _onayla("takvim_sil", "Takvimden sileyim mi: " + ", ".join(ts.ad(e) for e in v) + "?", "takvim_sil", ids=[e.id for e in v], ek=ts.bos_gunler(soz, v))
 
 
 def _sil_evet(d: dict):
     from jarvis.modules import takvim_sil as ts
 
-    return _say("takvim_sil", ts.sil(d["ids"]))
+    return _say("takvim_sil", (ts.sil(d["ids"]) + " " + d.get("ek", "")).strip())
 
 
 def _takvim_geri(_: str):
@@ -202,7 +202,7 @@ def _geri_al(_: str):
 
 INTENTS = [
     ("geri_al", re.compile(r"^(?:(?:hayır|yok|öyle değil|yanlış|yanlış oldu|yanlış yaptın|olmadı) )?(?:(?:bunu|onu|şunu|hepsini|yaptığını|son yaptığını|az önce(?:ki)?(?:ni| yaptığını| işi)?|son işi) )?"
-                           r"(?:geri al|eski haline (?:getir|döndür)|eskisi gibi yap)$|^(?:öyle değil|yanlış yaptın|yanlış oldu)$"), _geri_al),
+                           r"(?:geri al|eski haline (?:getir|döndür)|eskisi gibi yap)$|^(?:öyle değil|yanlış yaptın|yanlış oldu)$|^(?:hayır )?(?:onu |bunu |tekrar |yeniden )*geri (?:aç|getir)$"), _geri_al),
     ("muzik_yorum", re.compile(rf"^(?:{_SARKI}(?:yı|yi|ı|i)? (?:nasıl|nasıl buldun|sevdin mi|beğendin mi|hakkında ne düşünüyorsun|yorumla|güzel mi)"
                                rf"|{_SARKI}(?:ya|ye|a|e) (?:laf at|yorum yap|ne diyorsun))$"), _muzik("simdi")),
     ("muzik_yorum", re.compile(r"^(?:benim )?müzik zevkim(?:i|e)? (?:puanla|puan ver|nasıl|yorumla|kaç puan)$"), _muzik("puan")),

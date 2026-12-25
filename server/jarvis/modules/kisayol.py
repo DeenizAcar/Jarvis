@@ -6,6 +6,8 @@ from __future__ import annotations
 import ctypes
 import logging
 import re
+import threading
+from contextvars import ContextVar
 
 from jarvis.modules import geri
 from jarvis.testguard import real_effect
@@ -49,9 +51,30 @@ def _goster(h: int, nasil: int) -> None:
     ctypes.windll.user32.ShowWindow(h, nasil)
 
 
+def _benim(baslik: str) -> bool:
+    return baslik.strip().lower().startswith(("jarvis", "ultron"))
+
+
+@real_effect(None)
+def _arkadaki(tarayici: bool):
+    """Pano öndeyken ya da tarayıcı arkadayken: üstten ilk uygun pencereyi öne alır → (hwnd, başlık, exe)."""
+    from jarvis.agent import winio
+
+    for p in winio.windows():
+        exe = p["process"].lower()
+        if p["layered"] or _benim(p["title"]) or p["title"] == "Program Manager" or tarayici and exe not in TARAYICI:
+            continue
+        return (p["hwnd"], p["title"], exe) if winio.bring_to_front(p["hwnd"]) else None
+    return None
+
+
 def yap(ad: str) -> str:
     h, baslik, exe = _on()
-    if not h or baslik.strip().lower().startswith("jarvis"):
+    if ad in ("yeni sekme aç", "kapanan sekmeyi aç") and (_benim(baslik) or exe not in TARAYICI):  # zararsız: tarayıcıyı kendisi öne alır
+        h, baslik, exe = _arkadaki(True) or (h, baslik, exe)
+    elif h and _benim(baslik):
+        h, baslik, exe = _arkadaki(False) or (h, baslik, exe)
+    if not h or _benim(baslik):
         return "Önde Jarvis'in penceresi var; önce istediğin pencereye tıkla."
     if ad in PENCERE:
         nasil, soz, ters = PENCERE[ad]
@@ -64,6 +87,98 @@ def yap(ad: str) -> str:
     _bas(tus)
     geri.kaydet("sayfa", ters)
     return soz
+
+
+# ── Sürekli kaydırma: ajansız, durdurulana kadar (25 Ara: ajan her adımda 4 sn düşünüyordu, "durdur" da geç ulaşıyordu) ──
+HIZ = (45, 90, 170, 320, 600)  # piksel/sn
+KAYDIR_EN_COK = 300.0
+_kay: dict = {"no": 0, "acik": False, "hiz": 1, "yon": -1}
+
+
+@real_effect(None)
+def _tekerlek(h: int, delta: int) -> bool:
+    """Fareye dokunmadan pencerenin ortasına tekerlek iletisi yollar; pencere kapandıysa False."""
+    from ctypes import wintypes
+
+    u = ctypes.windll.user32
+    if not u.IsWindow(h):
+        return False
+    r = wintypes.RECT()
+    u.GetWindowRect(h, ctypes.byref(r))
+    x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+    u.PostMessageW(wintypes.HWND(h), 0x020A, wintypes.WPARAM((delta & 0xFFFF) << 16), wintypes.LPARAM((y & 0xFFFF) << 16 | x & 0xFFFF))
+    return True
+
+
+def kaydir(yon: int, hiz: int = 1) -> str:
+    """yon: -1 aşağı, 1 yukarı."""
+    h, baslik, _exe = _on()
+    if h and _benim(baslik):
+        h, baslik, _exe = _arkadaki(False) or (h, baslik, _exe)
+    if not h or _benim(baslik):
+        return "Önde Jarvis'in penceresi var; önce istediğin pencereye tıkla."
+    _kay.update(no=_kay["no"] + 1, acik=True, yon=yon, hiz=hiz)
+    no = _kay["no"]
+
+    def is_() -> None:
+        import time
+
+        son, artik, t = time.monotonic() + KAYDIR_EN_COK, 0.0, time.monotonic()
+        while _kay["acik"] and _kay["no"] == no and time.monotonic() < son:
+            time.sleep(0.05)
+            simdi = time.monotonic()
+            artik += HIZ[_kay["hiz"]] * (simdi - t) * 1.2  # 120 birim yaklaşık 100 piksel
+            t = simdi
+            if int(artik):
+                if not _tekerlek(h, _kay["yon"] * int(artik)):
+                    break
+                artik -= int(artik)
+        if _kay["no"] == no:
+            _kay["acik"] = False
+
+    threading.Thread(target=is_, daemon=True, name="kaydir").start()
+    return "Kaydırıyorum. Dur deyince dururum."
+
+
+def kaydir_hiz(fark: int) -> str | None:
+    if not _kay["acik"]:
+        return None
+    _kay["hiz"] = max(0, min(len(HIZ) - 1, _kay["hiz"] + fark))
+    return "Hızlandırdım." if fark > 0 else "Yavaşlattım."
+
+
+def kaydir_dur() -> bool:
+    vardi, _kay["acik"] = _kay["acik"], False
+    return vardi
+
+
+# ── Aynı sekmede açma ──
+AYNI: ContextVar[bool] = ContextVar("ayni_sekme", default=False)
+
+
+@real_effect(False)
+def ayni_sekme(url: str) -> bool:
+    """Öndeki tarayıcıda boş sekme varsa (ya da "aynı sekmede" dendiyse) adresi oraya yazar; olmadıysa False, yeni sekme açılır."""
+    import time
+
+    from jarvis.agent import winio
+
+    h, baslik, exe = _on()
+    if AYNI.get() and (exe not in TARAYICI or _benim(baslik)):
+        h, baslik, exe = _arkadaki(True) or (0, "", "")
+    if not h or exe not in TARAYICI or _benim(baslik) or not (AYNI.get() or baslik.lower().startswith(("yeni sekme", "new tab"))):
+        return False
+    winio.press("ctrl+l")
+    time.sleep(0.12)
+    baska = lambda: winio.foreground()[0] != h  # noqa: E731  (Deniz başka pencereye geçtiyse oraya yazma)
+    if baska():
+        return False
+    winio.type_text(url, stop=baska)
+    if baska():
+        return False
+    winio.press("delete")  # tarayıcının kendiliğinden tamamladığı kısmı sil
+    winio.press("enter")
+    return True
 
 
 _ADRES = re.compile(r"https://(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}(?:/[^\s\"'<>\\^`{|}]*)?", re.I)

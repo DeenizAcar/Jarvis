@@ -25,11 +25,13 @@ ALIASES = {
     "calculator": "hesap makinesi", "ayarları": "ayarlar", "word": "word", "excel": "excel",
     "vs code": "visual studio code", "vscode": "visual studio code", "terminal": "terminal",
     "görev yöneticisi": "görev yöneticisi", "paint": "paint", "edge": "microsoft edge",
-    "cloud": "claude", "klod": "claude", "clod": "claude",  # Whisper "Claude"u böyle yazıyor
+    "cloud": "claude", "klod": "claude", "clod": "claude", "kılavd": "claude", "kılavdu": "claude", "klavd": "claude", "kloud": "claude",  # Whisper "Claude"u böyle yazıyor
 }
 # Kapatılmayacaklar (Jarvis'in kendisi, sistem kabuğu)
 NEVER_CLOSE = {"explorer.exe", "python.exe", "pythonw.exe", "jarvis-service.exe", "claude.exe",
                "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe", "textinputhost.exe"}
+# Tek başına uygulama adı sayılmayan sözler ("geri aç" → Geri Bildirim Merkezi açılmıştı, 25 Ara)
+_GENEL_SOZ = {"geri", "yeni", "ileri", "ses", "ekran", "sayfa", "sekme", "pencere", "bunu", "onu", "tekrar", "hızlı", "yavaş", "uygulama", "program"}
 _SUFFIXES = ("nı", "ni", "nu", "nü", "yı", "yi", "yu", "yü", "ı", "i", "u", "ü",  # "-(y/n)ı" belirtme eki
              "nın", "nin", "nun", "nün", "ye", "ya", "ne", "na", "e", "a")  # "balatronun", "learne git"
 
@@ -108,6 +110,8 @@ def resolve(spoken: str) -> tuple[str, str] | None:
         c = ALIASES.get(c, c)
         if c in apps:
             return c, apps[c]
+        if c in _GENEL_SOZ:
+            continue
         # "spotify" → "spotify", "steam" → "steam"; tek aday başlayan varsa
         starts = [n for n in apps if n.startswith(c + " ") or n == c]
         if len(starts) == 1:

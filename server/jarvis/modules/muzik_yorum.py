@@ -151,6 +151,14 @@ def _uygun() -> bool:
             and not aliskanlik._mesgul() and not pc.user_away(15))
 
 
+def _sessiz_ol() -> bool:
+    """Jarvis konuşuyor ya da görüşme var: hoparlörden ölçülen ritim şarkının olmaz."""
+    from jarvis.voice import gorusme
+    from jarvis.voice.kulak import ses
+
+    return bool(ses.metin) or gorusme.var()
+
+
 def _say() -> None:
     from jarvis.storage.db import kv_get, kv_set
 
@@ -170,6 +178,8 @@ def bak(simdi: float | None = None) -> str | None:
         if s != _d["sarki"]:
             _d.update(sarki=s, bas=t, karar=False, ritim=None)
             return None
+        if s and _d["ritim"] is None and t - _d["bas"] >= 5 and not _sessiz_ol():  # sorulunca beklemesin; ses kaydedilmez, yalnız sayılar
+            _d["ritim"] = _ritim(4)
         if not s or _d["karar"] or t - _d["bas"] < DINLE:
             return None
         _d["karar"] = True
@@ -177,7 +187,7 @@ def bak(simdi: float | None = None) -> str | None:
         tekrar = kacinci(s) >= 3
         if t - _d["son"] < (ARA_ULTRON if ultron.aktif() else ARA_JARVIS) or not (tekrar or random.random() < OLASILIK) or not _uygun():
             return None
-        _d["ritim"] = _ritim(6)
+        _d["ritim"] = _d["ritim"] or _ritim(6)
         _say()  # başarısız deneme de sayılsın: kota bitince her şarkıda yeniden denemesin
         soz = yorumla(s)
         if not soz or spotify.calan() != s or not _uygun():

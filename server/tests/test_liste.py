@@ -32,7 +32,7 @@ for ad, (_, _, d) in liste.K.items():
     H.reset()
     try:
         r = liste.yap(liste.temiz([{"ad": ad, "a": d, "n": 3}]))
-        ok(f"iş: {ad}", r is not None and r.intent != "ajan", r)
+        ok(f"iş: {ad}", r is not None and (r.intent != "ajan" or ad == "goreve_ekle"), r)
     except RuntimeError as e:
         ok(f"iş: {ad} (ağ)", ad in AG and "BLOCKED" in str(e), e)
 ok("talimatta hepsi var", all(f"- {a}" in cb.SYSTEM_PROMPT for a in liste.K) and "%%" not in cb.SYSTEM_PROMPT)

@@ -1,16 +1,10 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
-## SON TEST (25 Ara, 19:30): yalnız bunlar, ~10 dakika
-Olmayanı "5. madde: şunu dedim, şunu yaptı" diye yaz, yeter.
-- [ ] 1. "Jarvis, panoyu aç" → renk düğmeli, işlemcili geniş ekran gelmeli. O açıkken "Jarvis, saat kaç" → bir kez cevap vermeli.
-- [ ] 2. İçinden geldiği gibi, kalıpsız konuş: "Jarvis, yarın mont giysem mi", "teslim etmem gereken bir şey kaldı mı".
-- [ ] 3. "Ultron, spotify sesini kıs" → "geri al" → eski sesine dönmeli, Windows sesi hiç oynamamalı.
-- [ ] 4. "Ultron, GitHub Desktop'ı aç" → 10 sn sonra adını söylemeden "kapatır mısın" → kapanmalı.
-- [ ] 5. Chrome öndeyken: "yeni sekme aç", "aşağı kaydır", "sekmeyi kapat", "kapanan sekmeyi aç".
-- [ ] 6. Jarvis uzun bir şey anlatırken "dur" de → susmalı.
-- [ ] 7. Discord'da arkadaşınla konuş → karışmamalı.
-- [ ] 8. Telefonda **0.8.4**'ü kur, Jarvis'i bir kez aç. "Ultron, takvimden denemeyi sil" → "takvimi geri al".
-- [ ] 9. Bir şarkı aç: "Ultron, bu şarkı nasıl", sonra "Jarvis, bu şarkı nasıl".
+## KISA TEKRAR (25 Ara, 19:50): yalnız düzelenler, ~3 dakika
+- [ ] 1. "Ultron, GitHub Desktop'ı aç", "Ultron, yan monitörüme Claude'u aç" → doğru duymalı.
+- [ ] 2. "Yeni sekme aç" → "YouTube'a gir" → aynı sekmede açılmalı.
+- [ ] 3. "Sürekli aşağı kaydır, yavaş yavaş" → "biraz hızlı" → "dur".
+- [ ] 4. "Sekmeyi kapat" → "geri aç" → sekme geri gelmeli.
 
 ## EVDE İLK DENEME (24 Ara): buradan başla, sırayla
 Takılırsan o adımı atla, "3. adım olmadı, şunu dedi" diye yaz. Aşağıdaki numaralı bölümler ayrıntı içindir.
