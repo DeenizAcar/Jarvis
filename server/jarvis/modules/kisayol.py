@@ -147,15 +147,104 @@ def kaydir_hiz(fark: int) -> str | None:
     return "Hızlandırdım." if fark > 0 else "Yavaşlattım."
 
 
-def video(t: str) -> str | None:
-    """Önde YouTube videosu varsa k tuşu (oynat/duraklat). Başka sayfada tuşun ne yapacağı belli değil: None."""
+def _youtube() -> tuple[int, str, str] | None:
     h, baslik, exe = _on()
     if h and _benim(baslik):
         h, baslik, exe = _arkadaki(True) or (h, baslik, exe)
-    if exe not in TARAYICI or not re.search(r".+ - YouTube\b", baslik):
+    return (h, baslik, exe) if exe in TARAYICI and re.search(r"(?:^|.* - |\) )YouTube\b", baslik) else None
+
+
+def video(t: str) -> str | None:
+    """Önde YouTube videosu varsa k tuşu (oynat/duraklat). Başka sayfada tuşun ne yapacağı belli değil: None."""
+    y = _youtube()
+    if not y or not re.search(r".+ - YouTube\b", y[1]):
         return None
     _bas("k")
     return "Durdurdum." if re.search(r"durdur|duraklat", t) else "Devam ettirdim."
+
+
+def video_sar(sn: int, ileri: bool) -> str | None:
+    """l/j = 10 sn, ok = 5 sn."""
+    import time
+
+    y = _youtube()
+    if not y or not re.search(r".+ - YouTube\b", y[1]) or not 5 <= sn <= 600:
+        return None
+    for tus in ["l" if ileri else "j"] * (sn // 10) + ["right" if ileri else "left"] * round(sn % 10 / 5):
+        _bas(tus)
+        time.sleep(0.04)
+    return f"{sn} saniye {'ileri' if ileri else 'geri'} aldım."
+
+
+def sekme_no(n: int) -> str:
+    """1-8; 9 = son sekme."""
+    h, baslik, exe = _on()
+    if _benim(baslik) or exe not in TARAYICI:
+        h, baslik, exe = _arkadaki(True) or (h, baslik, exe)
+    if exe not in TARAYICI or _benim(baslik):
+        return "Önde tarayıcı yok, bir şeye basmadım."
+    _bas(f"ctrl+{n}")
+    return "Son sekmedesin." if n == 9 else "İlk sekmedesin." if n == 1 else f"{n}. sekmedesin."
+
+
+_SURELI = re.compile(r"\b(\d+) (?:saniye|dakika|saat)$")
+_ui = None
+
+
+@real_effect({})
+def _ogeler() -> dict:
+    global _ui
+    from jarvis.agent import uia
+
+    _ui = _ui or uia.Uia()
+    return _ui.snapshot()
+
+
+@real_effect(None)
+def _tikla(x: int, y: int) -> None:
+    from jarvis.agent import winio
+
+    winio.click(x, y)
+
+
+def video_adaylari(ogeler: list[dict], pencere: list[int]) -> list[tuple[int, int, str]]:
+    """Görünen video başlıkları, yukarıdan aşağı. Üst 230 piksel alınmaz: sayfa kaymışsa başlık YouTube çubuğunun altında kalır ve tıklama
+    çubuğa gider (25 Ara: ajan aynı videoya 4 kez boşuna tıkladı). Bir dakikadan kısalar (Shorts, reklam) sona."""
+    ust, alt = pencere[1] + 230, pencere[3] - 40
+    v = []
+    for e in ogeler:
+        r = e.get("rect") or [0, 0, 0, 0]
+        x, y = (r[0] + r[2]) // 2, (r[1] + r[3]) // 2
+        if e.get("type") == "Hyperlink" and _SURELI.search(e.get("name", "")) and r[1] > ust and r[3] < alt and pencere[0] < x < pencere[2]:
+            v.append((e["name"].endswith("saniye"), y // 60, x, y, e["name"]))
+    return [(x, y, ad) for _k, _s, x, y, ad in sorted(v)]
+
+
+def video_ac(rastgele: bool = False) -> str | None:
+    """Öndeki YouTube sayfasında görünen bir videoyu açar ve başlığın değiştiğini görür; olmazsa sıradakini dener."""
+    import random
+    import time
+
+    y = _youtube()
+    if not y:
+        return None
+    kaydir_dur()
+    d = _ogeler()
+    adaylar = video_adaylari(d.get("elements") or [], (d.get("window") or {}).get("rect") or [0, 0, 0, 0])
+    if rastgele:
+        random.shuffle(adaylar)
+    for x, yy, _ad in adaylar[:3]:
+        if _on()[0] != y[0]:  # Deniz başka pencereye geçti: oraya tıklama
+            return "Pencere değişti, tıklamadım."
+        _tikla(x, yy)
+        for _ in range(25):
+            time.sleep(0.1)
+            if _on()[1] != y[1]:
+                from jarvis.modules import geri
+
+                geri.kaydet("sayfa", "önceki sayfa")
+                return "Açtım."
+    return None
 
 
 def kaydir_dur() -> bool:

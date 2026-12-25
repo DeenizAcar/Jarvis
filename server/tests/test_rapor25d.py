@@ -155,5 +155,39 @@ ok("videoyu durdur ajansız", bas == ["k"] and r.intent == "video", bas, r)
 bas.clear(); on[1] = "Ödev - Google Dokümanlar - Google Chrome"; I.route("Videoyu durdur."); ok("YouTube değilse tuşa basılmaz", bas == [], bas)
 on[1] = "YouTube - Google Chrome"; geri.yeni(); AC("https://www.youtube.com")
 bas.clear(); geri.yeni(); r = I.route("geri al"); ok("aynı sekmede açılan sayfa geri alınır", bas == ["alt+left"], bas, r)
+# ── 20:13 deneme kaydı: doğru duyulup atılan cümleler ──
+from jarvis.voice import gorusme, wake  # noqa: E402
+gorusme.var = lambda: False
+SOHBET = ["Kanka dün akşam maçı izledin mi, çok kötü oynadılar.", "Anne yemek hazır mı, geliyorum birazdan.", "Bence o film hiç güzel değil.", "Tamam tamam, sonra konuşuruz.",
+          "Bu video çok komikmiş ya.", "Yarın okula gitmeyeceğim galiba.", "Selam, nasılsın?", "Saat kaçta geliyorsun?", "Adam videoyu durdurmuş, gülüyor.", "Ben de öyle yaptım zaten."]
+yed = core.running
+for gorev in (None, NS(task="video aç")):
+    core.running = lambda g=gorev: g
+    red = [c for c in SOHBET if wake.takip(c, False)[0]]
+    ok(f"sohbet alınmaz (görev {'var' if gorev else 'yok'})", not red, red)
+red = [c for c in ("Videoyu durdur.", "Durdur videoyu.", "Bir tanesini aç.", "Ekrandaki videolardan bir tane video aç.", "Durdur, yeni video açma. Videoyu durdur.",
+                   "16 tane video var ekranda. Bir tanesine tıklasan artık.") if not wake.takip(c, False)[0] or not wake.addressed(c, True)[0]]
+ok("görev sürerken açık istek adsız da alınır", not red, red)
+gorusme.var = lambda: True; ok("görüşmede yine alınmaz", not wake.takip("Videoyu durdur.", False)[0]); gorusme.var = lambda: False
+durdu, bas[:], on[:] = [], [], [1, "Bir Video - YouTube - Google Chrome", "chrome.exe"]
+_st, core.stop = core.stop, lambda: durdu.append(1) or True
+for c in ("Durdur videoyu.", "Videoyu durdur."):
+    bas.clear(); durdu.clear(); r = I.route(c); ok(f"{c} hem görev hem video durur", bas == ["k"] and durdu, bas, durdu, r)
+core.running, core.stop = yed, _st
+bas.clear(); r = I.route("Otuz saniyeleri al."); ok("30 sn ileri", bas == ["l"] * 3 and "ileri" in r.speak, bas, r)
+bas.clear(); r = I.route("15 saniye geri sar"); ok("15 sn geri", bas == ["j", "left"], bas, r)
+bas.clear(); r = I.route("Chrome'un ilk sekmesine geri dön."); ok("ilk sekme", bas == ["ctrl+1"], bas, r)
+bas.clear(); r = I.route("3. sekmeye geç"); ok("3. sekme", bas == ["ctrl+3"], bas, r)
+og = [dict(type="Hyperlink", name="Dumbledore asked calmly 12 saniye", rect=[300, 119, 588, 139]), dict(type="Hyperlink", name="Kısa 54 saniye", rect=[300, 500, 700, 540]),
+      dict(type="Hyperlink", name="Uzun video 19 dakika", rect=[800, 500, 1200, 540]), dict(type="Button", name="Çal 3 dakika", rect=[300, 600, 400, 640])]
+v = K.video_adaylari(og, [0, 0, 2560, 1400])
+ok("çubuğun altındaki video seçilmez, uzun olan önce", [x[2] for x in v] == ["Uzun video 19 dakika", "Kısa 54 saniye"], v)
+tik = []
+def _t(x, y): tik.append((x, y)); on[1] = "Uzun video - YouTube - Google Chrome" if len(tik) == 2 else on[1]
+K._ogeler, K._tikla = lambda: {"window": {"rect": [0, 0, 2560, 1400]}, "elements": og}, _t
+for c in ("Bir tane video aç.", "Ekrandaki videolardan bir tane video aç.", "Hadi bir tane video aç artık."):
+    tik.clear(); on[1] = "YouTube - Google Chrome"; r = I.route(c)
+    ok(f"ajansız, açılmazsa sıradakine geçer: {c}", r and r.speak == "Açtım." and tik == [(1000, 520), (500, 520)], r, tik)
+on[1] = "Ödev - Google Chrome"; tik.clear(); I.route("bir tane video aç"); ok("YouTube değilse tıklamaz", not tik, tik)
 print("\nHATALI:", bad)
 sys.exit(bool(bad))

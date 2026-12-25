@@ -59,8 +59,10 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
         return True, _strip_original(text, m.group("rest"))
     if _DUR.match(t) and durdurulacak():  # "Dur deyince dururum": üstünden ne kadar geçerse geçsin ad gerekmez
         return True, text.strip()
-    if follow and (time.monotonic() < _sus or _is_var() and t not in _SHORT):
-        return False, ""  # iş sürerken odadaki konuşma göreve eklenmesin: adla seslenmek gerekir (25 Ara)
+    if follow and time.monotonic() < _sus:
+        return False, ""
+    if follow and _is_var() and t not in _SHORT and not istek_gibi(text):
+        return False, ""  # iş sürerken odadaki sohbet göreve karışmasın; ama açık istek adsız da geçer ("videoyu durdur" 3 kez atılmıştı, 25 Ara)
     if follow and (len(t.split()) >= 2 or t in _SHORT or t in _SIK and _sinavda() or t in _TEK):
         return _adsiz_kabul(text)
     return False, ""
@@ -71,6 +73,9 @@ _TEK = {"kapat", "durdur", "aç", "devam", "geç", "sonraki", "önceki", "tekrar
 _RICA = re.compile(r"(?:^|\s)\w*[aeıiuüoö]?r m[ıiuü]s[ıiuü]n(?:[ıi]z)?(?: \w+)?$")
 # "gelir misin", "ister misin", "bilir misin": arkadaşa da söylenir, istek sayılmaz
 _SOHBET = re.compile(r"\b(?:gelir|gider|ister|sever|bilir|inanır|hatırlar|oynar|çıkar|içer|yer|girer|kalır) m[ıiuü]s[ıiuü]n")
+_ISTEK = {"yaz", "seç", "bitir", "tıkla", "kaydır", "sil", "gönder", "dön", "anlat", "hızlandır", "yavaşlat", "aç", "kapat", "başlat"}
+# Kalıbı var diye istek sayılmayanlar: arkadaşa da söylenir
+_SOHBET_NIYET = {"selam", "tamam", "ping", "tesekkur", "saat", "tarih", "iyi_geceler", "bos", "pc_guc", "pc_guc_onay", "evet", "hayir", "iptal", "sus"}
 _adsiz: tuple[str, float] = ("", -1e9)
 
 
@@ -92,8 +97,12 @@ def istek_gibi(text: str) -> bool:
     t = normalize(text)
     if not t or len(t.split()) > 25:
         return False
-    if t in _TEK or intents._planned(t):
+    if t in _TEK or intents._planned(t) or len(t.split()) >= 2 and intents._planned(t, lambda ad: ad not in _SOHBET_NIYET):
         return True
+    for c in re.split(r"[.,;:!?]+", text):  # "Durdur, yeni video açma. Videoyu durdur." / "Claude'a şöyle yaz. Selam…"
+        w = [x for x in normalize(c).split() if x not in ("artık", "lütfen", "ya", "hadi", "işte")]
+        if w and (w[-1] in ("durdur", "dur") or len(w) >= 2 and (w[-1] in _ISTEK or _is_var() and re.search(r"\w{3}s[ae]n$", w[-1]))):
+            return True
     if _SOHBET.search(t):
         return False
     return bool(_RICA.search(t)) or len(t.split()) >= 2 and intents._imperative(t).rpartition(" ")[2] in intents._FIILLER
@@ -107,7 +116,7 @@ def takip(text: str, yeni: bool) -> tuple[bool, str]:
     from jarvis.router import pending
     from jarvis.voice import gorusme
 
-    if gorusme.var() or time.monotonic() < _sus or _is_var():
+    if gorusme.var() or time.monotonic() < _sus:
         return False, ""
     if istek_gibi(text) or normalize(text) in _SHORT and pending.peek():
         return _adsiz_kabul(text)
@@ -184,7 +193,7 @@ def kes(text: str, okunan: str, emin: bool = False) -> tuple[bool, str]:
     from jarvis.voice import gorusme
 
     w = t.split()
-    if emin and not gorusme.var() and not _is_var() and sum(x in soz for x in w) * 2 < len(w) and istek_gibi(text):
+    if emin and not gorusme.var() and sum(x in soz for x in w) * 2 < len(w) and istek_gibi(text):
         return _adsiz_kabul(text)
     return False, ""
 

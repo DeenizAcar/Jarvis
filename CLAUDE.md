@@ -489,6 +489,8 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **"Dur"** (`kulak._dur_yokla`, `_durdur`): Jarvis konuşurken/düşünürken son 1,5 sn'ye 0,3 sn'de bir `stt.dur_duy` (ayrı kısa ipucu) ile bakılır; ipucusuz ikinci dinleme de
   aynı sözü duymalı. Daha gevşek her kural Jarvis'in kendi sesiyle yanlış durduruyor (tts_cache dosyalarıyla ölç).
   `kes` işleri `is_` kuyruğuna KONMAZ (o işçi o an konuşuyor, "dur" konuşma bitince işlenirdi). Kaydırma/görev sürerken adsız "dur" her zaman geçer (`wake.durdurulacak`).
+- **İlk deneme kaydının dersi:** duyma iyiydi (27 parça), cümleler `wake`te atılıyordu. Görev/kaydırma sürerken de açık istek (`istek_gibi`) adsız geçer, sohbet geçmez; kural değişince iki yönü de `test_rapor25d.py`'de dene.
+- **YouTube ajansız:** `kisayol.video_ac` (UIA'dan süreli başlık, üst 230 piksel hariç: sayfa kayınca başlık çubuğun altında kalıyor), `video`, `video_sar`; `sekme_no`. Yalnız önde YouTube varken.
 - **Deneme kaydı** `voice/deneme.py` (Deniz istedi): "deneme kaydını başlat / bitir / sil"; 20 dk, `data/deneme/*.wav` + `kayit.jsonl` (duyulan, kabul, tür, mikrofon), 7 günde silinir, görüşmede yazmaz.
   Kapalıyken hitap edilmeyen söz yine hiçbir yere yazılmaz. "Neden duymadı" sorusunda önce buraya bak; yalnız Deniz isteyince oku.
 - "Tekrar kapat" = son geri alınanı yeniden yap (`geri.yinele`); çıplak "kapat" sayfa/sekme açıldıysa sekmeyi kapatır, Chrome'u değil (`ek_gunluk._ISLER`).

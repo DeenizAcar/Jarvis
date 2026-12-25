@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **25 Ara 20:30: Deniz'in deneme kaydı incelendi.** Whisper iyi duymuş; ekran görevi sürerken adsız istekler atılıyormuş, düzeldi (kaydındaki 27 cümle artık kabul). Video aç/sar/durdur ve "ilk sekme" ajansız
+  (gerçek YouTube'da denendi: 0,7 sn). Kayıtlar `server/data/deneme`de, 7 günde silinir; ses ayarı değişirse bunlarla ölç. **Bekleyen:** Deniz'in yeni denemesi, lambanın markası.
+
 - **25 Ara 20:15:** Deniz'in ilk "deneme kaydını başlat"ı "başlattı" duyulduğu için BAŞLAMAMIŞTI; düzeldi, canlıda doğrulandı. "videoyu durdur" (YouTube'da k tuşu), "… diyorum sana", aynı sekmede
   açılan sayfayı geri alma eklendi. **Bekleyen:** Deniz'in deneme kaydı (`server/data/deneme`).
 

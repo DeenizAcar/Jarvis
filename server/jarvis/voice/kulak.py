@@ -466,6 +466,8 @@ class Kulak:
             if not metin:
                 self._kayit(pcm, "", False, tur, False)
                 return None
+            if tur == "ad" and wake.durdurulacak():  # görev ya da kaydırma sürüyor: süre geçse de açık isteği adsız al
+                tur = "takip2"
             tamam, komut = wake.takip(metin, tur == "takip") if emin and tur in ("takip", "takip2") else wake.addressed(metin)
             self._kayit(pcm, metin, emin, tur, tamam)
             if not tamam or self.hud_dinliyor():

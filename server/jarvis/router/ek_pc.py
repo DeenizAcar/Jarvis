@@ -291,10 +291,50 @@ def _ayni(t: str):
 
 
 def _video(t: str):
+    from jarvis.agent import core
     from jarvis.modules import kisayol
 
     soz = kisayol.video(t)
+    if soz and "dur" in t.replace("video", "") and core.running():  # "videoyu durdur": video açmaya uğraşan görev de bırakılsın
+        core.stop()
     return _say("video", soz) if soz else None
+
+
+def _sar(t: str):
+    from jarvis.modules import kisayol
+
+    m = _SAR.match(t)
+    soz = kisayol.video_sar(int(m.group("n")), not m.group("y").startswith("g"))
+    return _say("video", soz) if soz else None
+
+
+_VIDEO_SOZ = {"hadi", "bana", "ekrandaki", "ekrandan", "buradaki", "buradan", "şuradan", "oradan", "videolardan", "videolarından", "herhangi", "rastgele", "bir", "tane",
+              "tanesini", "tanesine", "birini", "birine", "başka", "video", "videoya", "ilk", "artık", "lütfen", "aç", "oynat", "tıkla", "seç", "izle", "youtubedan"}
+
+
+def _video_ac(t: str):
+    from jarvis.modules import kisayol
+
+    if not set(t.split()) <= _VIDEO_SOZ:
+        return None
+    soz = kisayol.video_ac("rastgele" in t or "başka" in t)
+    return _say("video", soz) if soz else None
+
+
+_NO = {"ilk": 1, "birinci": 1, "ikinci": 2, "üçüncü": 3, "dördüncü": 4, "beşinci": 5, "altıncı": 6, "yedinci": 7, "sekizinci": 8, "son": 9, "en son": 9}
+
+
+def _sekme_no(t: str):
+    from jarvis.modules import kisayol
+
+    n = _SEKME_NO.match(t).group("n")
+    return _say("kisayol", kisayol.sekme_no(_NO.get(n) or int(n)))
+
+
+# "otuz saniye ileri al" bazen "otuz saniyeleri al" duyuluyor
+_SAR = re.compile(r"^(?:videoyu |videoda )?(?P<n>\d{1,3}) saniye ?(?P<y>i?leri|geri)(?:ye|ye doğru)? (?:al|sar|git|atla)$")
+_SEKME_NO = re.compile(r"^(?:(?:chrome|chromeun|chromeda|tarayıcının|tarayıcıda) )?(?P<n>ilk|birinci|ikinci|üçüncü|dördüncü|beşinci|altıncı|yedinci|sekizinci|son|en son|[1-8]) "
+                       r"sekme(?:ye|sine)(?: geri)? (?:dön|geç|git|gel)$")
 
 
 def _gorev_ek(t: str):
@@ -317,7 +357,10 @@ INTENTS: list = [
     ("kaydir", re.compile(r"^(?:(?:biraz|daha|çok|iyice|şimdiki|şu anki|haline|halinin|halinden|hızını|hızının|kaydırmayı|onu|bunu|bir|iki|üç|dört|buçuk|\d(?:[.,]\d)?|kat|katı|katına|kadar) )*(?:hızlı|hızlan|hızlandır|yavaş|yavaşla|yavaşlat)(?: kaydır)?$"), _kaydir_hiz),
     ("kaydir", re.compile(r"^(?:tamam |artık )?(?:kaydırmayı (?:durdur|bırak|kes|kapat)|kaydırma)(?: artık)?$"), _kaydir_dur),
     ("ayni_sekme", _AYNI, _ayni),
-    ("video", re.compile(r"^(?:bu |şu )?(?:videoyu|videoya|video) (?P<f>durdur|duraklat|devam et|devam ettir|oynat|başlat)$"), _video),
+    ("video", re.compile(r"^(?:bu |şu )?(?:videoyu|videoya|video) (?P<f>durdur|duraklat|devam et|devam ettir|oynat|başlat)$|^(?:durdur|duraklat|oynat) (?:bu |şu )?videoyu$"), _video),
+    ("video", _SAR, _sar),
+    ("video", re.compile(r"^(?=.*\b(?:video\w*|bir tanesin[ie]|birini|birine)\b).+ (?:aç|oynat|tıkla|seç|izle)(?: artık| lütfen)?$"), _video_ac),
+    ("kisayol", _SEKME_NO, _sekme_no),
     ("ajan_ek", re.compile(r"^göreve ekle .+$"), _gorev_ek),
     ("pano", re.compile(r"^(?:jarvis'?i?n? |ultron'?u?n? |senin )?(?:hud|hud'?u|panoyu|pano|panonu|panelini)(?: ekranını)? (?:aç|göster|getir)$"), _pano),
     ("kisayol", _KISA, _kisayol),
