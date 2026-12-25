@@ -27,6 +27,26 @@ _SHORT = {"evet", "hayır", "dur", "durdur", "iptal", "tamam", "yeter", "vazgeç
 _END = re.compile(rf"^(?P<rest>.*?)\s+(?:hey\s+)?{_NAME}$")
 
 
+_AD_BASTA = re.compile(rf"^(?:hey\s+)?(?:{_NAME}|[uüoa]ltr[oa]n)\b[\s,.!?:;]*", re.I)
+
+
+def hitap_cumlesi(text: str) -> str | None:
+    """"Vay be. Ultron videoyu durdur." → "Ultron videoyu durdur." (25 Ara: baştaki söz yüzünden 15 sn'lik ajana gitmişti)."""
+    v = re.split(r"(?<=[.!?…])\s+", text.strip())
+    i = next((i for i in range(len(v) - 1, -1, -1) if _AD_BASTA.match(v[i])), None)
+    return None if i is None else " ".join(v[i:])
+
+
+def _gorusmede() -> bool:
+    from jarvis.voice import gorusme
+
+    return gorusme.var()
+
+
+# Yanındakine gösterme, hayret: "bak bak şu efektlere", "vay be", "gördün mü" (25 Ara: Claude "ekranı göremiyorum" diye karıştı)
+_SEYIR = re.compile(r"^(?:(?:bak|baksana) (?:bak\b|(?:şu|şuna|buna|bu)\b)|(?:vay|oha|vuhu|of of|aa+|gördün mü|görüyor musun|izle bak)\b)")
+
+
 def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
     """(Jarvis'e mi söylendi, hitap çıkarılmış komut). Komut boş olabilir ("Jarvis?" → sadece seslenme)."""
     t = normalize(text)
@@ -50,6 +70,10 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
         if greet:  # "Günaydın Jarvis" / "İyi geceler Jarvis": selam komutun kendisi
             return True, f"{greet.group(1)} {rest}".strip()
         return True, _strip_original(text, rest)
+    if (h := hitap_cumlesi(text)) and h != text.strip():
+        rest = normalize(_AD_BASTA.sub("", h))
+        if len(rest.split()) >= 2 and not _ABOUT_START.match(rest) and istek_gibi(rest) and not _gorusmede():
+            return True, _AD_BASTA.sub("", h).strip()
     from jarvis.voice import gorusme
 
     if gorusme.var():  # Discord'da arkadaşına anlatıyor olabilir: "bak bunu yapan Jarvis"
@@ -63,6 +87,8 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
         return False, ""
     if follow and _is_var() and t not in _SHORT and not istek_gibi(text):
         return False, ""  # iş sürerken odadaki sohbet göreve karışmasın; ama açık istek adsız da geçer ("videoyu durdur" 3 kez atılmıştı, 25 Ara)
+    if follow and _SEYIR.match(t) and (t.endswith(" bak") or not istek_gibi(text)):
+        return False, ""
     if follow and (len(t.split()) >= 2 or t in _SHORT or t in _SIK and _sinavda() or t in _TEK):
         return _adsiz_kabul(text)
     return False, ""

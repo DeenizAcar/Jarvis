@@ -418,8 +418,8 @@ async def api_chat(body: ChatIn, device: Device = Depends(require_device)) -> Ch
 
 
 ADSIZ = ("\n\n[Mikrofon bu cümleyi adın söylenmeden, sen az önce konuştuktan sonra duydu. Soru, bilgi isteği, iş ya da önceki konuya cevapsa sana "
-         "söylenmiştir: normal cevapla (şüphedeysen de cevapla). YALNIZ açıkça başka bir insana söyleniyorsa (\"kanka\", \"abi\", \"sen dün neredeydin\", "
-         "birine anlatılan anı, telefon/oyun sohbeti) not_for_me: true yaz, diğer alanları boş metin bırak.]")
+         "söylenmiştir: normal cevapla (şüphedeysen de cevapla). Açıkça başka bir insana söyleniyorsa (\"kanka\", \"abi\", \"sen dün neredeydin\", "
+         "birine anlatılan anı, telefon/oyun sohbeti, yanındakine bir şey gösterme: \"bak bak şuna\", \"vay be\", \"gördün mü\") not_for_me: true yaz, diğer alanları boş metin bırak.]")
 
 
 def _gorev_baglami() -> str:

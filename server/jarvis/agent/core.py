@@ -57,6 +57,10 @@ Kurallar:
 - Silmeden/değiştirmeden önce AÇIK ya da SEÇİLİ öğenin adını oku; görevde istenenle birebir uymuyorsa dokunma, doğrusunu bul. Delete tuşuna
   yalnız doğru öğe seçiliyken bas.
 - Aynı eylem iki kez işe yaramadıysa başka yol dene; ilerleme yoksa "fail".
+- Yazı kutusuna BİR kez tıklanır; "Odaktaki öğe" Edit ise tıklama, hemen "type" ile yaz.
+- Aç/kapa düğmesinin adı, basınca NE OLACAĞINI söyler: "Oynat" yazıyorsa video şu an DURMUŞ, "Duraklat" yazıyorsa oynuyor. İstenen olduysa
+  aynı düğmeye tekrar basma, "done" de.
+- Yazma testi/oyununda ekranda görünen BÜTÜN kelimeleri sırayla, aralarında boşlukla ve sonda boşlukla tek "type"ta yaz; başlat düğmesi arama.
 - Adı "Jarvis" ya da "Ultron" olan pencere senin kendi arayüzün: kapatma, tıklama; görevin penceresini open_app/open_url ile öne getir.
 - Klavyeyle yapılabileni düğme düğme TIKLAMA: hesap makinesinde işlemin tamamını tek "type" ile yaz ("15*7="), kısayol varsa kısayolu kullan.
 - "thought" en çok 10 kelime; uzun açıklama yazma (her kelime gecikme).
@@ -519,6 +523,8 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
                     "then": act.get("then"), "ask": reason, "proc": win.get("process"),
                     "title": _title_key(win.get("title"))}.items() if v not in (None, "", [])})
             fails = 0 if note.startswith("ok") else fails + 1
+            if note == "ok" and a == "click" and (target or {}).get("type") == "Edit":  # 25 Ara: aynı kutuya 7 kez tıkladı
+                note = "ok: kutu yazmaya hazır, tekrar tıklama, \"type\" ile yaz"
             run.history.append(f"{run.step}. {a} {_brief(act, target)} → {note}")
             if note.startswith("ok") and act.get("then") and not run.teach and a not in ("open_app", "open_url"):
                 _sequence(run, act["then"], ui, fg0, mon)
@@ -544,10 +550,38 @@ _NARRATION = {"open_app": "Uygulamayı açıyorum.", "open_url": "Sayfayı açı
 _ILK = re.compile(r"^(?:(?:bilgisayarda|ekranda|şimdi|önce)\s+)*(?P<ad>[^,.;:()]{2,40}?)(?:\s+(?:uygulamasını|programını))?\s+(?:aç|açıp)\b", re.I)
 
 
+_SITE = re.compile(r"^[^.;:]{0,60}?\b(?P<h>(?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|tv|app|edu)(?:\.tr)?)(?:['’][a-zçğıöşü]+)?(?: (?:sitesini|sitesine|sayfasını|adresini|adresine))? (?:aç|git|gir)", re.I)
+
+
+def _ilk_site(run: Run, overlay) -> bool:
+    """Görev "… x.com sitesini aç ve …" diye başlıyorsa sayfa modelsiz açılır (3-4 sn kazanç). Sorulması gereken adres modele kalır."""
+    from jarvis.modules import kisayol
+
+    m = _SITE.match(run.task)
+    act = {"action": "open_url", "text": f"https://{m.group('h').lower()}", "risk": "none"} if m else None
+    if not act or risk_of(act, None, {}, _said(run)):
+        return False
+    overlay.status(f"{m.group('h')} açılıyor…")
+    izin = kisayol.AYNI.set(bool(re.search(r"yeni sekme açmadan|(?:aynı|şu anki|bu) sekmede", run.task, re.I)))
+    try:
+        note = _do(act, None, None, run)
+    finally:
+        kisayol.AYNI.reset(izin)
+    if not note.startswith("ok"):
+        return False
+    run.step = 1
+    run.history.append(f"1. open_url {act['text']!r} → ok: sayfa açıldı")
+    run.trace.append({"action": "open_url", "text": act["text"]})
+    _log(run, event="ilk_site", url=act["text"])
+    return True
+
+
 def _ilk_uygulama(run: Run, overlay) -> None:
     """Görev "X'i aç …" diye başlıyorsa ve X kuruluysa, ekrana bakıp Gemini'ye sormadan açılır (4-6 sn kazanç)."""
     from jarvis.agent import apps
 
+    if _ilk_site(run, overlay):
+        return
     m = _ILK.match(run.task)
     hit = apps.resolve(m.group("ad")) if m else None
     if not hit:

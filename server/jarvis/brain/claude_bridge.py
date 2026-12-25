@@ -318,9 +318,10 @@ class ClaudeBridge:
         return reply
 
     # ── Tek seferlik, sohbetten ayrı çağrı ──
-    def tek(self, sistem: str, istem: str, png: bytes | None = None, araclar: str = "", sure: float = 90,
+    def tek(self, sistem: str, istem, png: bytes | None = None, araclar: str = "", sure: float = 90,
             tur: str = "image/png") -> BrainReply:
-        """Sohbet oturumuna karışmaz; cevap Jarvis'e komut veremez (isler/computer_task yok). araclar: "" ya da "WebSearch"."""
+        """Sohbet oturumuna karışmaz; cevap Jarvis'e komut veremez (isler/computer_task yok). araclar: "" ya da "WebSearch".
+        istem: metin ya da onu üreten fonksiyon (Claude süreci açılırken çalışır; hazırlığı süren işte bekleme kısalır)."""
         from jarvis.modules import ultron
 
         if sistem.startswith("Sen Jarvis") and ultron.aktif():
@@ -328,6 +329,8 @@ class ClaudeBridge:
         reply = None
         order = _token_order() or [(None, None)]
         for _key, token in order:
+            if callable(istem):
+                istem = _bir_kez(istem)
             reply = self._run_tek(sistem, istem, png, araclar, sure, token, tur)
             if reply.ok or reply.error not in _SWITCH_ERRORS:
                 break
@@ -350,12 +353,16 @@ class ClaudeBridge:
         if png:
             icerik.append({"type": "document" if tur == "application/pdf" else "image", "source": {"type": "base64", "media_type": tur,
                                                        "data": base64.b64encode(png).decode()}})
-        icerik.append({"type": "text", "text": istem})
-        satir = json.dumps({"type": "user", "message": {"role": "user", "content": icerik}}, ensure_ascii=False) + "\n"
+        ortak = {"cwd": self.workdir, "env": _child_env(token), "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+
+        def satir(metin: str) -> bytes:
+            return (json.dumps({"type": "user", "message": {"role": "user", "content": [*icerik, {"type": "text", "text": metin}]}},
+                               ensure_ascii=False) + "\n").encode("utf-8")
         try:
-            p = subprocess.run(self._tek_args(sistem, araclar), input=satir.encode("utf-8"), capture_output=True,
-                               cwd=self.workdir, env=_child_env(token), timeout=sure,
-                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if callable(istem):
+                p = _onden(self._tek_args(sistem, araclar), lambda: satir(istem()), sure, ortak)
+            else:
+                p = subprocess.run(self._tek_args(sistem, araclar), input=satir(istem), capture_output=True, timeout=sure, **ortak)
         except subprocess.TimeoutExpired:
             return BrainReply(False, MSG_TIMEOUT, MSG_TIMEOUT, None, "timeout", int((time.monotonic() - started) * 1000))
         elapsed = int((time.monotonic() - started) * 1000)
@@ -510,6 +517,29 @@ def kopru() -> ClaudeBridge:
 
         _ortak = ClaudeBridge(load_config().brain)
     return _ortak
+
+
+def _bir_kez(f):
+    """Limitte öbür hesapla yeniden sorulursa hazırlık tekrarlanmaz."""
+    v: list = []
+
+    def g():
+        if not v:
+            v.append(f())
+        return v[0]
+    return g
+
+
+def _onden(args: list[str], girdi, sure: float, ortak: dict):
+    """Süreci açar, girdiyi o açılırken hazırlar; sonuç subprocess.run'ınki gibidir."""
+    p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **ortak)
+    try:
+        cikti, hata = p.communicate(girdi(), timeout=sure)
+    except BaseException:
+        p.kill()
+        p.communicate()
+        raise
+    return subprocess.CompletedProcess(args, p.returncode, cikti, hata)
 
 
 def _main_model(model_usage: dict) -> str | None:

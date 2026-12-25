@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **25 Ara 21:50, Deniz'in arkadaşına gösterirken yaptığı denemeler incelendi** (CLAUDE.md "Gösteri denemesi turu"; yalnız PC, APK gerekmez). HUD'u çok beğendi. Hedefi "skydive" seviyesi: %100 anlama + hız.
+  Düzeltilen: ortadaki ad, yanındakine söylenen söz, "Chrome'a geri gel", yavaş kaydırma, 10fastfingers, ajanın videoyu yeniden başlatması, model seçimi, şarkı yorumu (~1 sn kısa). **Denenmedi:** gerçek sesle bu cümleler,
+  gerçek 10fastfingers testi. **Açık:** ajan adımı hâlâ 1,5-3 sn (Gemini), Claude'a giden söz 1,2-3 sn, bozuk duyma ("ada oyna boyna"). Sıradaki: Deniz'in denemesi (deneme kaydı açıkken).
+
 - **25 Ara 21:05, HUD'un görünümü baştan çizildi** (Deniz: "20 kat güzelleştir, beni şaşırt"; CLAUDE.md "HUD'un yeni görünümü"), APK 0.8.5 (28) derlendi. Gerçek pano verisiyle, bütün durumlarda ve WebGL'siz
   Chrome'da denendi. **Denenmedi:** gerçek konuşma sesiyle dalgalar, gerçek telefonda hız ve görünüm. Sıradaki: Deniz'in fikri. Geri almak: bu commit'i `git revert`.
 

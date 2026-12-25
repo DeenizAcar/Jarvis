@@ -125,7 +125,7 @@ for bpm in (90, 128):
     ok(f"tempo {bpm}", abs(dongu.olc(x, sr)["bpm"] - bpm) <= 2, dongu.olc(x, sr))
 ok("sessizlikte ölçmez", dongu.olc(np.zeros(sr * 8), sr) is None)
 sorulan, soylenen = [], []
-my._sor = lambda si, i: sorulan.append((si, i)) or types.SimpleNamespace(ok=True, speak="Bas iyi, sözler zayıf.")
+my._sor = lambda si, i: sorulan.append((si, i() if callable(i) else i)) or types.SimpleNamespace(ok=True, speak="Bas iyi, sözler zayıf.")
 my.sozler = lambda s: "la la"
 my._ritim = lambda sn: {"bpm": 128, "bas": 70, "sertlik": 60, "vurus": 80}
 my._soyle = soylenen.append

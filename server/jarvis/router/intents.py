@@ -1833,6 +1833,11 @@ _POLITE = [
     (r"\bfulle$", "yüzde 100 yap"), (r"\byarıya (indir|getir|düşür|çek|kıs|al)$", "yüzde 50 yap"),
     (r"^odayı aydınlat$", "ışığı aç"), (r"^odayı karart$", "ışığı kapat"),
     (r"^(maillerime|mailime|maillere|gelen kutuma) bak$", "gmail aç"),
+    (r"^tam dur$", "dur"),  # "tamam, dur"
+    # "arkadaki müziği de kapatsana o sırada" (25 Ara)
+    (r"^(?:o sırada|bu sırada|o arada|bu arada|bir yandan) | (?:o sırada|bu sırada|o arada|bu arada|bir yandan)$", ""),
+    (r"\b(?:arkadaki|arkada çalan|arka plandaki) (?=müzi|şarkı)", ""),
+    (r"^((?:\S+ )?\S+[ıiuü]) (?:da|de) (?=\S+$)", r"\1 "),
     # Dolgu ve kibarlık
     (r"\b(lütfen|acaba|bi zahmet|rica etsem|rica ediyorum|benim için|bi koşu)\b", ""),
     (r"\b(bi tık|bir tık|azıcık|biraz daha|bir az)\b", "biraz"),
@@ -1953,8 +1958,8 @@ def _planned(part: str, izin: Callable[[str], bool] = lambda ad: ad in _PARCA or
                 ok = _cal_query(m.group("q")) is not None and len(v.split()) <= 6
             elif name == "mod":
                 ok = _mod_adi(m) is not None
-            elif name in ("git", "uygulama_kapat"):
-                ok = _known_target(m.group("x") if name == "git" else m.group("app"))
+            elif name in ("git", "uygulama_kapat", "pencereye"):  # "yarın gelir misin" pencere değildir
+                ok = _known_target(m.group("app") if name == "uygulama_kapat" else m.group("x"))
             else:
                 ok = True
             if ok:

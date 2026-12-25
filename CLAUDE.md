@@ -504,6 +504,14 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Deneme: `hud` klasörünü yerelde sun, `index.html?durum=speaking&ultron#demo`. Browser paneli gizliyken saniyede 1 kare çizer (renk geçişi yarım görünür): hız ve son görüntü için Playwright + Chrome
   (`--use-angle=d3d11`). Ölçüm: 1536x864'te ana iş parçacığı boşta %4, konuşurken %5-7.
 
+## Gösteri denemesi turu (25 Ara 21:45, test `tests/test_rapor25e.py`)
+- **Ad cümlenin ortasında** ("Vay be. Ultron videoyu durdur"): ad bir cümlenin BAŞINDAYSA ve devamı istekse hitaptır (`wake.hitap_cumlesi`). Yanındakine gösterme ("bak bak şu…", "vay be") cevapsız (`_SEYIR`).
+- "Chrome'a geri gel" = penceresi yerinde öne gelir (`ek_pc._pencereye`, listede `pencereye_gec`), monitör değişmez. Yeni ek kalıp geniş yazılırsa `intents._planned`e de koşulunu ekle: yoksa `istek_gibi`
+  sohbeti ("yarın gelir misin") istek sayar.
+- **Gemini sırası** `gemini._sirala`: iki modelin hızı gün içinde yer değiştiriyor; son 15 dakikada 1,3 kat hızlı olan öne geçer, `YEDEK_SN` 2.
+- **Ajan:** "x.com sitesini aç ve …" ilk adımı modelsiz (`_ilk_site`). Aç/kapa düğmesi ve yazı kutusu kuralları SYSTEM'de: 3.5 modeli durdurduğu videoyu yeniden başlatıyordu (3/3 → 0/3). Kural değişince iki modelle de dene.
+- `kopru().tek(sistem, istem)`: `istem` fonksiyon olabilir, Claude süreci açılırken çalışır. Test ortamı (`scripts/olcum/harness.py`) gerçek Gmail'i görmez.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

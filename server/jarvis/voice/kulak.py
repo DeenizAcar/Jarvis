@@ -570,7 +570,9 @@ def _hitapli(duyulan: str, komut: str) -> str:
     """Hangi adla başladıysa komutun başına konur: modu yönlendirici buna göre değiştirir."""
     from jarvis.modules import ultron
 
-    ad = {True: "Ultron", False: "Jarvis"}.get(ultron.hitap(duyulan))
+    from jarvis.voice import wake
+
+    ad = {True: "Ultron", False: "Jarvis"}.get(ultron.hitap(wake.hitap_cumlesi(duyulan) or duyulan))
     if not ad or ultron.komut(komut) is not None:
         return komut or "jarvis"
     return f"{ad}, {komut}" if komut else ad

@@ -35,6 +35,7 @@ SITES: dict[str, str] = {
     "learn": "https://learn.ieu.edu.tr", "ieulearn": "https://learn.ieu.edu.tr", "ieu learn": "https://learn.ieu.edu.tr",
     "obs": "https://obs.izmirekonomi.edu.tr/oibs/std/", "google takvim": "https://calendar.google.com",
     "prime video": "https://www.primevideo.com", "disney": "https://www.disneyplus.com",
+    **dict.fromkeys(("10fastfingers", "10 fast fingers", "ten fast fingers", "tenfastfingers", "tenfestfingers", "ten fest fingers", "fast fingers"), "https://10fastfingers.com/typing-test/turkish"),
     "trendyol": "https://www.trendyol.com", "hepsiburada": "https://www.hepsiburada.com",
 }
 _DOMAIN = re.compile(r"\b((?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|ai|tv|app|co|me|edu|gov)(?:\.tr)?)(?![a-z0-9-])(?:/\S*)?", re.I)

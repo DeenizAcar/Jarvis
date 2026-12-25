@@ -245,7 +245,7 @@ def _kisayol(t: str):
     return _say("kisayol", kisayol.yap(ad))
 
 
-_SUREKLI = {"sürekli", "devamlı", "durmadan", "otomatik", "yavaş", "yavaşça", "hızlı", "hızlıca", "aşağı", "aşağıya", "yukarı", "yukarıya", "doğru", "kaydır", "kay",
+_SUREKLI = {"ve", "hafif", "hafifçe", "usulca", "usul", "ağır", "sayfa", "sürekli", "devamlı", "durmadan", "otomatik", "yavaş", "yavaşça", "hızlı", "hızlıca", "aşağı", "aşağıya", "yukarı", "yukarıya", "doğru", "kaydır", "kay",
             "sayfayı", "sayfada", "ekranı", "şekilde", "bir", "biraz", "iki", "üç", "kat", "katı", "buçuk", "hızla", "hızlanarak", "yavaşlayarak", "kaydırma", "kaydırmaya", "devam", "et", "başla"}
 
 
@@ -255,9 +255,9 @@ def _kaydir(t: str):
     s = set(t.split())
     if s & {"kaydırma", "kaydırmaya"} and not ({"devam", "et"} <= s or "başla" in s):  # "aşağı kaydırma" = kaydırma!
         return None
-    if not s <= _SUREKLI or not s & {"devam", "başla", "hızlı", "hızlıca", "hızla", "hızlanarak", "sürekli", "devamlı", "durmadan", "otomatik", "yavaş", "yavaşça"}:
+    if not s <= _SUREKLI or not s & {"devam", "başla", "hızlı", "hızlıca", "hızla", "hızlanarak", "sürekli", "devamlı", "durmadan", "otomatik", "yavaş", "yavaşça", "hafifçe", "usulca"}:
         return None
-    return _say("kaydir", kisayol.kaydir(1 if s & {"yukarı", "yukarıya"} else -1, 0 if s & {"yavaş", "yavaşça"} else 3 if s & {"hızlı", "hızlıca", "hızla", "hızlanarak"} else 1))
+    return _say("kaydir", kisayol.kaydir(1 if s & {"yukarı", "yukarıya"} else -1, 0 if s & {"yavaş", "yavaşça", "hafif", "hafifçe", "usulca", "usul", "ağır"} else 3 if s & {"hızlı", "hızlıca", "hızla", "hızlanarak"} else 1))
 
 
 def _kaydir_hiz(t: str):
@@ -337,6 +337,20 @@ _SEKME_NO = re.compile(r"^(?:(?:chrome|chromeun|chromeda|tarayıcının|tarayıc
                        r"sekme(?:ye|sine)(?: geri)? (?:dön|geç|git|gel)$")
 
 
+# "Chrome'a geri gel": penceresi neredeyse orada öne gelir (25 Ara: ana monitöre taşınmıştı). Açık değilse Claude'a kalır
+_PENCERE = re.compile(r"^(?P<x>.{2,30}?) (?:penceresine |uygulamasına )?(?:geri )?(?:gel|dön|geç)$")
+
+
+def _pencereye(t: str):
+    from jarvis.modules import commands
+
+    x = _PENCERE.match(t).group("x")
+    if len(x.split()) > 3 or re.search(r"\b(?:sekme|sayfa|monitör|ekran|mod|şarkı|video|jarvis|ultron)\w*", x):
+        return None
+    ad = commands.bring_existing(x)
+    return _say("uygulama", f"{ad} önde.") if ad else None
+
+
 def _gorev_ek(t: str):
     from jarvis.agent import core
 
@@ -361,6 +375,7 @@ INTENTS: list = [
     ("video", _SAR, _sar),
     ("video", re.compile(r"^(?=.*\b(?:video\w*|bir tanesin[ie]|birini|birine)\b).+ (?:aç|oynat|tıkla|seç|izle)(?: artık| lütfen)?$"), _video_ac),
     ("kisayol", _SEKME_NO, _sekme_no),
+    ("pencereye", _PENCERE, _pencereye),
     ("ajan_ek", re.compile(r"^göreve ekle .+$"), _gorev_ek),
     ("pano", re.compile(r"^(?:jarvis'?i?n? |ultron'?u?n? |senin )?(?:hud|hud'?u|panoyu|pano|panonu|panelini)(?: ekranını)? (?:aç|göster|getir)$"), _pano),
     ("kisayol", _KISA, _kisayol),

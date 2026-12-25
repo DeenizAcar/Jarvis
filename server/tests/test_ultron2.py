@@ -1,5 +1,5 @@
 """Ekranımda ne var, web/haber, mail (sahte Claude, sahte IMAP, ağ yok).   uv run python tests/test_ultron2.py"""
-import json, os, re, sys, tempfile
+import json, os, re, sys, tempfile, types
 os.environ["JARVIS_DATA_DIR"] = tempfile.mkdtemp()
 os.environ["JARVIS_NO_SCHEDULER"] = "1"
 sys.stdout.reconfigure(encoding="utf-8")
@@ -43,6 +43,22 @@ bak("tek: cevap komut veremez", r.isler is None and r.computer_task is None and 
 b.tek("sis", "soru", araclar="WebSearch"); a = giden["args"]
 bak("web: yalnız WebSearch", a[a.index("--tools") + 1] == "WebSearch" == a[a.index("--allowedTools") + 1])
 cb.subprocess.run = gercek
+
+# ── Claude açılırken hazırlık ──
+import time  # noqa: E402
+b = cb.ClaudeBridge.__new__(cb.ClaudeBridge)
+b.workdir, b._tek_args = ".", lambda *a: [sys.executable, "-X", "utf8", "-c", "import sys,json,time;time.sleep(.6);d=json.loads(sys.stdin.readline());"
+    "print(json.dumps({'type':'result','is_error':False,'structured_output':{'speak':d['message']['content'][-1]['text'],'display':'d'}}))"]
+b._reply = lambda d, *a: types.SimpleNamespace(ok=True, error=None, **d["structured_output"], isler=1, computer_task=1, note=1)
+_to, cb._token_order = cb._token_order, lambda: []
+say = []
+t = time.perf_counter(); r = b.tek("s", lambda: (say.append(1), time.sleep(.6), "çğü")[2]); sn = time.perf_counter() - t
+bak("hazırlık süreç açılırken yapılır", r.speak == "çğü" and say == [1] and r.isler is None and sn < 1.1, (r, sn))
+try:
+    b.tek("s", lambda: 1 / 0); bak("hata yutulmaz", False)
+except ZeroDivisionError:
+    bak("hata yutulmaz", True)
+cb._token_order = _to
 
 # ── Sahte köprü: modüller ──
 istek = []

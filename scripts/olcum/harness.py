@@ -97,6 +97,8 @@ def reset():
         kv_set(k, None)
 # no network at all (first run showed school.learn_snapshot() would really log in to IEULearn on an empty temp DB)
 import socket
+from jarvis.modules import posta as _posta  # noqa: E402
+_posta.get_secret = lambda k: None  # 25 Ara: Gmail bağlanınca testler gerçek hesaba girmeye kalktı
 socket.socket.connect = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("NETWORK BLOCKED"))
 socket.socket.connect_ex = socket.socket.connect
 school.learn_snapshot = lambda max_age_min=30: None

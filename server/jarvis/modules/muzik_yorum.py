@@ -117,15 +117,18 @@ def yorumla(s: tuple[str, str]) -> str:
     """Moda göre tek yorum; olmazsa ""."""
     from jarvis.modules import ultron
 
-    ritim = _d["ritim"] if _d["sarki"] == s and _d["ritim"] else None
-    if ritim is None:
-        t = threading.Thread(target=sozler, args=(s,), daemon=True)  # ikisi aynı anda
-        t.start()
-        ritim = _ritim(3.5)
-        t.join(4)
-        if _d["sarki"] == s:
-            _d["ritim"] = ritim
-    r = _sor(ULTRON if ultron.aktif() else JARVIS, _istem(s, ritim))
+    def istem() -> str:  # Claude açılırken (~1,5 sn) çalışır: ritim ve sözler o sırada hazırlanır (25 Ara: cevap 8,5 sn sürmüştü)
+        ritim = _d["ritim"] if _d["sarki"] == s and _d["ritim"] else None
+        if ritim is None:
+            t = threading.Thread(target=sozler, args=(s,), daemon=True)  # ikisi aynı anda
+            t.start()
+            ritim = _ritim(3.2)
+            t.join(1)
+            if _d["sarki"] == s:
+                _d["ritim"] = ritim
+        return _istem(s, ritim)
+
+    r = _sor(ULTRON if ultron.aktif() else JARVIS, istem)
     if not r.ok or not r.speak:
         return ""
     _d["dedi"], _d["son"] = (f"{s[0]} - {s[1]}", r.speak, time.monotonic()), time.monotonic()

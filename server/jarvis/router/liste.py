@@ -41,6 +41,7 @@ K: dict[str, tuple[str, str, str]] = {
     "laf_at": ("şarkılara arada yorum yap", "şarkılara laf at", ""),
     "uygulama_ac": ("a: program adı", "{a} aç", "discord"),
     "uygulama_kapat": ("a: program adı", "{a} kapat", "discord"),
+    "pencereye_gec": ("a programının açık penceresine geç, geri dön, geri gel (yeri değişmez)", "{a} penceresine geç", "discord"),
     "ana_monitor": ("a penceresini ana/ön monitöre, önüme, karşıma getir (kapalıysa açar)", "{a} ana monitöre taşı", "discord"),
     "yan_monitor": ("a penceresini yan/ikinci/öbür monitöre, yanıma taşı (kapalıysa açar)", "{a} yan monitöre taşı", "discord"),
     "monitor_degistir": ("a penceresini şu an olmadığı monitöre at", "{a}'in monitörünü değiştir", "discord"),
