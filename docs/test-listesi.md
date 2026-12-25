@@ -1,13 +1,11 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
-## DENEME KAYDI (25 Ara, 20:15)
-- [ ] "Jarvis, deneme kaydını başlat" → normal kullan (duymadıklarını tekrar et) → "deneme kaydını bitir" → Claude'a haber ver.
-
-## KISA TEKRAR (25 Ara, 19:50): yalnız düzelenler, ~3 dakika
-- [ ] 1. "Ultron, GitHub Desktop'ı aç", "Ultron, yan monitörüme Claude'u aç" → doğru duymalı.
-- [ ] 2. "Yeni sekme aç" → "YouTube'a gir" → aynı sekmede açılmalı.
-- [ ] 3. "Sürekli aşağı kaydır, yavaş yavaş" → "biraz hızlı" → "dur".
-- [ ] 4. "Sekmeyi kapat" → "geri aç" → sekme geri gelmeli.
+## KISA DENEME (25 Ara, 20:25): YouTube açıkken, ad söylemeden, ~2 dakika
+- [ ] 1. "Bir tane video aç" → hemen açılmalı.
+- [ ] 2. "Otuz saniye ileri al".
+- [ ] 3. "Videoyu durdur".
+- [ ] Duymadığı olursa: "Jarvis, deneme kaydını başlat" ("başladı" demeli) → tekrar et → "deneme kaydını bitir" → Claude'a yaz.
+Geçenler (25 Ara): GitHub Desktop, yeni sekme + YouTube, sürekli kaydırma + hızlandırma + dur, sekmeyi kapat + geri aç + tekrar kapat.
 
 ## EVDE İLK DENEME (24 Ara): buradan başla, sırayla
 Takılırsan o adımı atla, "3. adım olmadı, şunu dedi" diye yaz. Aşağıdaki numaralı bölümler ayrıntı içindir.

@@ -25,20 +25,19 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
-- **25 Ara 20:30: Deniz'in deneme kaydı incelendi.** Whisper iyi duymuş; ekran görevi sürerken adsız istekler atılıyormuş, düzeldi (kaydındaki 27 cümle artık kabul). Video aç/sar/durdur ve "ilk sekme" ajansız
-  (gerçek YouTube'da denendi: 0,7 sn). Kayıtlar `server/data/deneme`de, 7 günde silinir; ses ayarı değişirse bunlarla ölç. **Bekleyen:** Deniz'in yeni denemesi, lambanın markası.
-
-- **25 Ara 20:15:** Deniz'in ilk "deneme kaydını başlat"ı "başlattı" duyulduğu için BAŞLAMAMIŞTI; düzeldi, canlıda doğrulandı. "videoyu durdur" (YouTube'da k tuşu), "… diyorum sana", aynı sekmede
-  açılan sayfayı geri alma eklendi. **Bekleyen:** Deniz'in deneme kaydı (`server/data/deneme`).
-
-- **25 Ara 20:15: yanlış "dur" düzeltildi, deneme kaydı eklendi.** Önceki "dur" dinleyicisi Jarvis'in kendi sesini "dur" sanıyordu. **Sıradaki:** Deniz "deneme kaydını başlat" deyip dener;
-  sonra `server/data/deneme/kayit.jsonl` + wav'larla duyma hatalarını (ör. "genelci" = "geri aç") gerçek sesle ölç, ipucu/mikrofon/bulut seçeneklerini orada karşılaştır.
-
-- **25 Ara 20:00: "dur" gecikmesi ve "tekrar kapat" düzeltildi** (CLAUDE.md "Son test turu"). Ölçüm (gerçek Whisper, sentez ses, mikrofonsuz): kulaklıkta 0,3–0,7 sn, hoparlör yankısında 0,4–1,2 sn;
-  yankıda çok kısa "dur" 4 denemenin 2'sinde kaçtı. **Denenmedi:** Deniz'in sesiyle. **Bilinen:** şarkı yorumu hâlâ ~8–9 sn.
-
-- **25 Ara 19:50, Deniz'in testinden çıkanlar düzeltildi** (CLAUDE.md "Son test turu"; yalnız PC). Kaydırma gerçek tarayıcıda, Whisper ipuçları bozulmuş sentez sesle ölçüldü. **Denenmedi:** Deniz'in
-  kendi sesiyle yeni ipuçları, boş sekmeye adres yazma. **Bekleyen:** lambanın markası; ses tanıma hâlâ kötüyse buluta (ElevenLabs/Wispr) geçiş kararı.
+- **DEVİR, 25 Ara 20:25 (hesap değişimi): yarım iş YOK.** Her şey `main`'de ve push edildi, servis son kodla çalışıyor. APK 0.8.4 (27); bugünkü son işler yalnız PC'de, yeni APK gerekmedi.
+  - **Deniz'in ruh hali ve tarzı:** Jarvis tekrar tekrar yanlış yapınca morali bozuldu, şimdi keyfi yerinde. "Arkadaşım" diye sıcak konuş, kısa yaz, neyin denenmediğini açık söyle, kendin denemeden getirme.
+    Yeni özellik değil temeli sağlamlaştırmak istiyor. Test istersen az ve kısa iste.
+  - **Bugün son yapılanlar** (ayrıntı CLAUDE.md "Son test turu"): Whisper'a örnek cümle ipucu; "dur" konuşurken de keser; "geri aç", "tekrar kapat"; ajansız kaydırma, video aç/sar/durdur, sekme numarası;
+    görev sürerken adsız açık istek atılmıyor; deneme kaydı.
+  - **Ders:** "beni duymuyor" derse önce deneme kaydına bak: `server/data/deneme/kayit.jsonl` (`duyulan`, `kabul`, `tur`) + wav. 25 Ara kaydında 27 cümle iyi duyulmuş, `wake` kuralı atmıştı. Yalnız Deniz isteyince oku;
+    7 günde silinir. Ses ya da hitap kuralı değişirse bu gerçek kayıtlarla ölç. "Dur" kuralını gevşetme: Jarvis kendi sesiyle duruyordu.
+  - **Denenmedi:** Deniz'in sesiyle son sürüm (3 maddelik liste `docs/test-listesi.md` en baş), gerçek tarayıcıda "3. sekmeye geç", gerçek Discord görüşmesi, telefonda 0.8.4.
+  - **Bilinen sorunlar:** şarkı yorumu 8-9 sn; "genelci" (= "geri aç") gibi bozuk duyma bir kez oldu, sebebi bilinmiyor; hoparlörde çok kısa "dur" kaçabilir; ekran ajanı adım başı 2-5 sn;
+    20:03'te servis bir kez çöküp kendi açıldı (büyük ihtimalle GPU'da aynı anda 3 Whisper ölçümü: en çok 2 çalıştır).
+  - **Deniz'den beklenen:** lambanın markası/modeli (SmartThings yerine ev ağından kontrol), Gmail uygulama şifresi (`docs/kurulum.md`).
+  - **Sıradaki:** Deniz'in geri bildirimi. Gelmezse: `agent_runs` ve `message` tablosunda ajana ya da Claude'a giden sık işleri bulup doğrudan yapılır hale getirmek (şarkı yorumu süresi de aday).
+  - Claude hesabı: köprü iki token'ı kendisi değiştiriyor (19:13'te birincinin kotası dolmuş, ikinciye geçmiş); Deniz'in Claude Code hesabı değişince Jarvis'te bir şey yapmak gerekmez.
 
 - **25 Ara 19:30, temel turu bitti** (CLAUDE.md "Temel turu"), APK 0.8.4 (27): komut listesi, ezber, geri al, kısayollar, tek kulak, pano varsayılan HUD. 102 kör cümlede 102 doğru; kulak
   gerçek Whisper + sentez sesle denendi (söz bitince ~0,75 sn). **Denenmedi:** gerçek mikrofonla HUD + kulak, telefonda 0.8.4. **Açık:** ışık artırma (SmartThings uygulaması takılıyor);
