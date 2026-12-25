@@ -4,7 +4,7 @@
 Olmayan maddenin numarasını yaz, yeter. Telefonda ayrıca bir şey denemen gerekmez.
 
 **Başla**
-- [ ] 1. "Jarvis, deneme kaydını başlat" ("başladı" demeli), sonra "panoyu aç".
+- [ ] 1. Küreye tıkla, pano açılsın (sürekli dinleme ayarın kapalı, pano açıkken dinler). Sonra "Jarvis, deneme kaydını başlat" → "başladı" demeli.
 
 **Güzellik**
 - [ ] 2. "Jarvis, kara delik nasıl oluşur?" → sen konuşurken sözlerin ekrana düşmeli; cevap okunurken sözcükler sesle birlikte parlamalı, takılma ya da tekrar olmamalı.
