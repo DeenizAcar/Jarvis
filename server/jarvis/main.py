@@ -96,6 +96,8 @@ def main() -> int:
         print(f"HATA: {h}:{args.port} dinlenemiyor: {e}", file=sys.stderr)
         return 3
     print("Jarvis dinliyor: " + ", ".join(f"http://{h}:{args.port}/" for h in hosts), flush=True)
+    # HUD durumu saniyede birkaç kez sorar: başarılı olanlar logu doldurmasın
+    logging.getLogger("uvicorn.access").addFilter(lambda r: not ("GET /api/kulak?" in r.getMessage() and r.getMessage().rstrip().endswith("200")))
     server = _Server(uvicorn.Config("jarvis.api.app:app", log_level="info"))
     if host is None:
         server.late = (want, args.port)

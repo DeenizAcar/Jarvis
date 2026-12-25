@@ -49,7 +49,7 @@ function env(o = {}) {
       if (wait) await new Promise((res, rej) => { const t = setTimeout(res, wait);
         if (q.signal) q.signal.addEventListener("abort", () => { clearTimeout(t); log.aborted++; rej(Object.assign(new Error("a"), { name: "AbortError" })); }); });
       return { ok: true, status: 200, blob: async () => ({}), json: async () => p === "/api/briefing" ? { id: 5, speak: "özet", intent: "x" }
-        : p.startsWith("/api/voice/listen") ? (o.listenReply || { addressed: false }) : { id: 7, speak: "cevap", intent: "saat" } };
+        : p.startsWith("/api/kulak?") ? (o.kulak ? o.kulak() : {}) : p.startsWith("/api/voice/listen") ? (o.listenReply || { addressed: false }) : { id: 7, speak: "cevap", intent: "saat" } };
     } };
   g.globalThis = g; vm.createContext(g); vm.runInContext(code, g);
   return { g, log, T: g.T, key: c => (log.win.keydown || []).forEach(f => f({ code: c, preventDefault() {} })), close() { log.timers.forEach(t => { clearTimeout(t); clearInterval(t); }); } };
@@ -63,6 +63,21 @@ let bad = 0;
 const check = (name, ok, info = "") => { bad += !ok; console.log(ok ? "OK  " : "FAIL", name, info); };
 
 (async () => {
+  // Tek kulak: servis dinliyorsa HUD mikrofon açmaz, durumunu gösterir; konuşmayı ve bas-konuşu ona bırakır
+  let kd = { canli: true, acik: true, durum: "speaking", sen: "Jarvis, saat kaç?", ben: "Saat 5.", seviye: 0.5 };
+  let u = env({ kulak: () => kd }); await flush(30);
+  check("kulak varken HUD mikrofon açmaz", u.log.gum === 0 && u.log.nodes === 0, `gum=${u.log.gum}`);
+  check("kulağın durumu HUD'da", u.T.get().state === "speaking", u.T.get().state);
+  u.key("Space"); u.T.stopRec(); await flush(20);
+  check("BOŞLUK kulağın bas-konuşu", ["bas", "birak"].every(x => u.log.sent.some(s => s.startsWith("/api/kulak/" + x))) && u.log.gum === 0);
+  await u.T.ask("saat kaç", u.T.chat("saat kaç")); await flush();
+  check("cevabı kulak okur, HUD ses çalmaz", u.log.sent.some(s => s.startsWith("/api/kulak/soyle?id=7")) && !u.log.plays);
+  u.key("KeyM"); await flush();
+  check("M kulağı kapatır", u.log.sent.some(s => s.startsWith("/api/kulak/kapat")));
+  u.key("KeyM"); await flush();
+  kd = { canli: false, acik: true, durum: "idle", sen: "", ben: "", seviye: 0 }; u.log.extra += 20000; await flush(120);
+  check("kulak ölürse HUD kendisi dinler", u.log.gum === 1, `gum=${u.log.gum}`);
+  u.close();
   let e = env(); e.key("KeyA"); e.key("KeyB"); await flush();
   check("açılış + tuşlar: tek mikrofon, tek dinleyici", e.log.gum === 1 && e.log.nodes === 1, `gum=${e.log.gum} node=${e.log.nodes}`);
   // sessiz oda, sonra 10 dakika sürekli gürültü

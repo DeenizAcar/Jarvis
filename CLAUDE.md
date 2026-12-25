@@ -289,7 +289,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   Cümle fiillerden cümleciklere bölünür ("Claude'u yan monitöre taşı, ön monitörüme de Chrome aç"); "X'i önüme getir"
   = ana monitör + öne; "X'in monitörünü değiştir". Whisper "Claude" → "Cloud" (apps.ALIASES). HUD penceresi ("Jarvis") asla taşınmaz
   (ajan bu işte HUD'u taşımıştı).
-- **Claude yedeği:** şemada `run` (isteği Jarvis komutuna çevirir, yönlendirici yapar; log "Claude → komut") ve
+- **Claude yedeği:** şemada `isler` (listeden iş seçer, bkz. "Temel turu") ve
   `computer_task` (bilgisayar ajanına görev). Talimat (SYSTEM_PROMPT) değişince saklı oturum sürdürülmez
   (KV `brain_prompt_id`); sürdürülen eski oturum yeni talimatı yok sayıyordu.
 
@@ -466,6 +466,20 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Cümle cümle ses:** `tts.parcala`; HUD `/api/tts/{id}?parca=n`, `kulak.ses.soyle` sıradakini önceden hazırlar. İlk cümle ~0,5 sn (tamamı 1,2).
 - **Müziğe laf** `modules/muzik_yorum.py`: şarkı adı pencere başlığından, ritim `voice/dongu.py` (WASAPI loopback, yalnız sayılar), sözler lrclib.net (yalnız şarkı adı gider), Claude'a `tek` ile.
   Ultron iğneler, Jarvis nazik. Kendiliğinden günde en çok 12, arada 12/20 dk; görüşmede, tam ekranda, gece susar. Sözden 4 kelimeden uzun alıntı yok.
+
+## Temel turu (25 Ara akşam, APK 0.8.4; test `test_liste.py`, `test_kulak.py`, `test_hud.py`)
+- **Yeni komut = `router/liste.py` `K`'ya bir satır**, yeni regex değil. Kalıba uymayan cümlede Claude listeden iş adı seçer (`isler`), `liste.yap` her işi kesin cümlesiyle
+  `intents.tek_komut`tan geçirir. `run` alanı kalktı. Aynı cümle ikinci kez Claude'suz yapılır (KV `komut_ezber`; "yanlış oldu" deyince unutulur).
+- **Geri al** `modules/geri.py`: işi yapan kod tersini cümle olarak `geri.kaydet` eder (15 dk). Yeni ters çevrilebilir işte bunu da yaz; geri alınamayan niyet `OLMAZ`a.
+- **Kısayollar** `modules/kisayol.py` (sekme, sayfa, kaydırma, Esc, pencere) ve `adres_ac`: ajan yerine bunlar. Adres yalnız https, IP ve port olmaz.
+- **Tek kulak:** PC'de mikrofon, hitap kararı ve ses `voice/kulak.py`'de. HUD `GET /api/kulak?dinle=1` ile dinlemesini ister, durumunu gösterir, `POST /api/kulak/<iş>` ile bas-konuş/kes
+  yollar. Kulak ölüyse HUD kendi mikrofonuna döner. Müzikli özeti HUD okur (`dinle=2` → kulak susar). Kulak cümle biterken yazıya çevirmeye başlar (`ERKEN`).
+  Deniz'in "sürekli dinleme" ayarı kapalı olabilir: HUD açıkken HUD'un isteğiyle dinler, HUD kapanınca susar.
+- **Ölçüm** `scripts/olcum/yaris/`: `sor.py claude` + `puanla.py` (102 kör cümle, 76'sı komut). Listeyi ya da talimatı değiştirince yeniden ölç. Gemini'ye cümle gönderilmez.
+
+- **Pano = varsayılan HUD** (Deniz, 25 Ara): `kisayol.pano` açar ve ekranı kaplatır (pano 1040 pikselden dar pencerede çıkmaz; eskiden 900 açılıyordu). "panoyu aç", küreye tık, `jarvis-servis.ps1 hud`.
+- **Işık:** SmartThings uygulaması takılıyor (tıklamayı bazen hiç almıyor); betikle daha fazla uğraşma. Betik fare kullanımdaysa ya da üstte başka pencere varsa tıklamaz (`ERR mesgul`),
+  elektriği kesikse `ERR cevrimdisi`. API ücretli. Kalıcı çözüm lambayla ev ağından doğrudan konuşmak: markası/modeli Deniz'den bekleniyor. Deniz bilgisayar başındayken ışık betiğini deneme.
 
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,

@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes as w
 from pathlib import Path
 
@@ -24,7 +25,8 @@ from jarvis.testguard import real_effect, testing
 
 log = logging.getLogger("jarvis.kulak")
 SR, KARE = 16000, 1024  # 64 ms
-MIN_RMS, BITIS, ON_KAYIT, TAKIP, YENI = 0.0022, 0.75, 0.6, 30.0, 8.0  # YENI: takip süresinin her cümleyi kabul eden başı (wake.takip)
+DOLGU = 1.8  # listedeki işler ~1,2 sn sürer, onlarda çalmasın
+MIN_RMS, BITIS, ERKEN, ON_KAYIT, TAKIP, YENI = 0.0022, 0.75, 0.38, 0.6, 30.0, 8.0  # YENI: takip süresinin her cümleyi kabul eden başı (wake.takip)
 AYAR = "kulak"  # KV: "0" = sürekli dinleme kapalı (Tab yine çalışır)
 
 
@@ -221,8 +223,35 @@ class Kulak:
         self.wispr = wispr or _Bos()             # Tab'da Wispr Flow da dinler (voice/wispr.py)
         self.is_: queue.Queue = queue.Queue(maxsize=3)
         self.isci = None
+        self.istek_son = -1e9                    # HUD en son ne zaman "sen dinle" dedi
+        self.istekli: dict = {}                  # /api/kulak'ı bilen HUD sayfaları
+        self.isteyen: dict = {}                  # ... ve dinlememi isteyenler
+        self.canli = -1e9                        # mikrofondan son ses ne zaman geldi
+        self.erken = None                        # bitmek üzere olan cümle için önden başlayan yazıya çevirme
+        self.havuz = ThreadPoolExecutor(1, "kulak-erken")
 
     # HUD ve Tab
+    def hud(self, dinle: int, kim: str) -> None:
+        """HUD'un bildirimi. 2 = HUD'un kendi hoparlörü çalıyor (müzikli özet): sus. 1 = kendi mikrofonuyla dinliyor: kulağı bilen yeni HUD
+        ise susma, mikrofonum açılınca HUD bana geçer; yalnız eski HUD'a yer ver."""
+        t = time.monotonic()
+        if dinle == 2 or dinle == 1 and t - self.istekli.get(kim, -1e9) > 12:
+            self.hud_son = t
+
+    def istek(self, dinle: bool, kim: str) -> None:
+        t = time.monotonic()
+        self.istekli = {k: v for k, v in self.istekli.items() if t - v < 12 and k != kim} | {kim: t}
+        self.isteyen = {k: v for k, v in self.isteyen.items() if t - v < 6 and k != kim} | ({kim: t} if dinle else {})
+        self.istek_son = max(self.isteyen.values(), default=-1e9)  # biri kapattıysa öbür açık HUD için dinlemeyi sürdür
+
+    def dinlemeli(self) -> bool:
+        """Deniz'in sürekli dinleme ayarı açık ya da HUD açık ve dinlememi istiyor."""
+        return acik() or time.monotonic() - self.istek_son < 6
+
+    def saglikli(self) -> bool:
+        """Kulak gerçekten duyuyor: HUD kendi mikrofonunu açmaz, bunun durumunu gösterir."""
+        return self.dinlemeli() and time.monotonic() - self.canli < 3
+
     def hud_dinliyor(self) -> bool:
         return time.monotonic() - self.hud_son < 9
 
@@ -258,7 +287,9 @@ class Kulak:
     # Ses akışı
     def besle(self, f) -> None:
         """Bir mikrofon karesi (float32, 16 kHz)."""
-        sn = len(f) / SR
+        import numpy as np
+
+        sn, self.canli = len(f) / SR, time.monotonic()
         rms = math.sqrt(float((f * f).mean())) if len(f) else 0.0
         self.gecmis = (self.gecmis + [rms])[-64:]
         if len(self.gecmis) >= 12:
@@ -271,8 +302,8 @@ class Kulak:
             kure.seviye([min(1.0, rms / max(self.taban * 12, 0.03))])
             return
         konusuyor = bool(ses.metin)
-        if self.mesgul or self.hud_dinliyor() or not acik():
-            self.on, self.parca = (self.on + [f])[-10:], None
+        if self.mesgul or self.hud_dinliyor() or not self.dinlemeli():
+            self.on, self.parca, self.erken = (self.on + [f])[-10:], None, None
             return
         esik = max(self.taban * 3, MIN_RMS)
         if konusuyor:  # kendi sesinden sızan düzeyin belirgin üstü
@@ -288,17 +319,23 @@ class Kulak:
         self.parca.append(f)
         self.tepe = max(self.tepe, rms)
         self.sessiz = 0.0 if rms > esik * 0.7 else self.sessiz + sn
+        if not self.sessiz:
+            self.erken = None  # konuşma sürüyor: önden çevrilen eksik kaldı
         uzun = sum(map(len, self.parca)) / SR
+        belirgin = uzun > 0.5 and self.tepe >= max(MIN_RMS * 2, self.taban * 4)
+        if belirgin and not konusuyor and self.erken is None and ERKEN <= self.sessiz < BITIS:
+            self.erken = self.havuz.submit(self.yaz, _wav(np.concatenate(self.parca)))  # sessizliğin kalanını boşa bekleme
         if self.sessiz >= (0.35 if konusuyor else BITIS) or uzun > (2.8 if konusuyor else 15):
             p, self.parca, self.sesli = self.parca, None, 0.0
-            if uzun > 0.5 and self.tepe >= max(MIN_RMS * 2, self.taban * 4):
-                self._gonder(p, "kes" if konusuyor else self.takipte or "ad", ses.metin)
+            hazir, self.erken = self.erken, None
+            if belirgin:
+                self._gonder(p, "kes" if konusuyor else self.takipte or "ad", ses.metin, hazir)
 
-    def _gonder(self, parca, tur: str, okunan: str = "") -> None:
+    def _gonder(self, parca, tur: str, okunan: str = "", hazir=None) -> None:
         import numpy as np
 
         try:
-            self.is_.put_nowait((np.concatenate(parca), tur, okunan))
+            self.is_.put_nowait((np.concatenate(parca), tur, okunan, hazir))
         except queue.Full:
             return
         if self.isci is None or not self.isci.is_alive():
@@ -318,12 +355,12 @@ class Kulak:
             finally:
                 self.is_.task_done()
 
-    def isle(self, pcm, tur: str, okunan: str = "") -> str | None:
+    def isle(self, pcm, tur: str, okunan: str = "", hazir=None) -> str | None:
         """Parçayı yazıya çevirir, Jarvis'e söylendiyse yapar. Dönen: çalıştırılan komut (test için)."""
         from jarvis.modules import kure
         from jarvis.voice import uydurma, wake
 
-        metin, emin = self.yaz(_wav(pcm))
+        metin, emin = hazir.result() if hazir else self.yaz(_wav(pcm))
         if tur == "tab":
             w = uydurma.temizle(self.wispr.al() or "")[0]
             if w:  # Wispr daha iyi duyuyor; Whisper'ın farkı düzeltme sözlüğüne aday olur
@@ -360,12 +397,17 @@ class Kulak:
         self.mesgul = True
         kure.durum("thinking")
         kure.kart(sen=metin, ben="", sure=90)
+        dolgu = threading.Timer(DOLGU, self._dolgu)  # uzun düşünürse sessiz kalma
+        dolgu.daemon = True
+        if tur not in ("takip", "takip2"):  # adsız cümle belki bana değildi
+            dolgu.start()
         try:
             soyle, goster = self.cevapla(komut)
         except Exception:  # noqa: BLE001
             log.exception("Kulak komutu")
             soyle = goster = "Bir şey ters gitti, yapamadım."
         finally:
+            dolgu.cancel()
             self.mesgul = False
         if not soyle and not goster:  # Claude: "bu bana söylenmedi"
             kure.durum("idle")
@@ -376,13 +418,26 @@ class Kulak:
         self.takip_son = time.monotonic() + TAKIP
         return komut
 
+    def _dolgu(self) -> None:
+        import random
+
+        from jarvis.api.app import FILLERS, FILLERS_ULTRON
+        from jarvis.modules import ultron
+
+        if self.mesgul and not ses.metin:
+            ses.soyle(random.choice(FILLERS_ULTRON if ultron.aktif() else FILLERS))
+            if self.mesgul:
+                from jarvis.modules import kure
+
+                kure.durum("thinking")
+
     # Sürekli çalışan döngü
     def calis(self) -> None:
         mik = None
         sec = Secici(lambda: ctypes.WinDLL("winmm").waveInGetNumDevs())
         while True:
             try:
-                istenen = self.tab is not None or (acik() and not self.hud_dinliyor())
+                istenen = self.tab is not None or (self.dinlemeli() and not self.hud_dinliyor())
                 if not istenen:
                     if mik:
                         mik.kapat()

@@ -24,7 +24,7 @@ class P:  # subprocess.run sonucu
     returncode, stderr = 0, b""
     def __init__(s, d): s.stdout = (json.dumps({"type": "system"}) + "\n" + json.dumps(d) + "\n").encode()
 giden = {}
-cevap = {"speak": "s", "display": "d", "run": "bilgisayarı kapat", "computer_task": "sil"}
+cevap = {"speak": "s", "display": "d", "isler": [{"ad": "pc_kapat"}], "computer_task": "sil"}
 def sahte_run(args, input, **k):
     giden.update(args=args, msg=json.loads(input), env=k["env"])
     if k["env"].get("CLAUDE_CODE_OAUTH_TOKEN") == "bir":
@@ -39,7 +39,7 @@ a = giden["args"]
 bak("tek: limitte öbür hesap", r.ok and giden["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "iki", r)
 bak("tek: resim ve soru gidiyor", [x["type"] for x in giden["msg"]["message"]["content"]] == ["image", "text"])
 bak("tek: araç kapalı", a[a.index("--tools") + 1] == "" and "--allowedTools" not in a and "--resume" not in a)
-bak("tek: cevap komut veremez", r.run is None and r.computer_task is None and "run" not in json.loads(a[a.index("--json-schema") + 1])["properties"])
+bak("tek: cevap komut veremez", r.isler is None and r.computer_task is None and "isler" not in json.loads(a[a.index("--json-schema") + 1])["properties"])
 b.tek("sis", "soru", araclar="WebSearch"); a = giden["args"]
 bak("web: yalnız WebSearch", a[a.index("--tools") + 1] == "WebSearch" == a[a.index("--allowedTools") + 1])
 cb.subprocess.run = gercek

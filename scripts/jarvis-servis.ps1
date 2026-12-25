@@ -127,7 +127,7 @@ switch ($Komut) {
         $url = 'http://127.0.0.1:8765/hud'
         if ($Komut -eq 'acilis') { $url += '#greet' }
         Start-Process 'msedge.exe' -ArgumentList "--app=$url", "--user-data-dir=`"$hudProfile`"", `
-            '--window-size=900,820', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check'
+            '--window-size=1360,860', '--start-maximized', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check'
     }
     'log' {
         Get-Content $LogFile -Tail 30 -Wait -Encoding UTF8

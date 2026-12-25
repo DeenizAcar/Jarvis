@@ -144,6 +144,9 @@ def sil(ids: list[int]) -> str:
         log.warning("Takvim silme isteği gitmedi: %s", e)
         return "Telefona ulaşamadım, silemedim."
     adlar = " ve ".join(ad(e) for e in v[:3]) + (f" ve {len(v) - 3} tane daha" if len(v) > 3 else "")
+    from jarvis.modules import geri as geri_al
+
+    geri_al.kaydet("takvim", "takvimi geri al")
     if _bekle(snap["synced_at"], lambda y: not {e.id for e in y} & set(ids)):
         return f"Takvimden sildim: {adlar}. Yanlışsa \"takvimi geri al\" de."
     kalan = {e.id for e in cal._events(cal.snapshot() or snap)} & set(ids)

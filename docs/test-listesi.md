@@ -1,21 +1,16 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
-## 25 ARA GECE: en yeni
-- [ ] 1. "Ultron, spotify sesini kıs" → Spotify'ın kendi çubuğu inmeli, Windows sesi aynı kalmalı.
-- [ ] 2. "Ultron, takvimden denemeyi sil" → "takvimi geri al".
-- [ ] 3. "Ultron, takvimden 27 Aralık'taki İngilizceleri sil" → finaller durmalı.
-- [ ] 4. "Ultron, masaüstündeki maskot güncelle kısayolunu sil" → "sildiğini geri getir".
-- [ ] 5. Bir şarkı aç: "Ultron, bu şarkı nasıl" → "Jarvis, bu şarkı nasıl" → "şarkı için kapışın" → birkaç şarkı sonra "müzik zevkimi puanla".
-- [ ] 6. Müzik dinlemeye devam et: arada kendiliğinden laf atmalı. Sıkarsa "şarkılara laf atma".
-
-## 25 ARA AKŞAMI: önce bunlar
-- [ ] 1. Telefonda **0.8.3**'ü kur ve Jarvis'i bir kez aç (takvimden silmek için şart).
-- [ ] 2. "Ultron, GitHub Desktop'ı aç" → 10-15 sn bekle → adını söylemeden "kapatır mısın" → kapanmalı. Bir de o konuşurken dene.
-- [ ] 3. Discord'da sesli konuşurken arkadaşınla konuş → karışmamalı. "Ultron, sesi kıs" → yapmalı.
-- [ ] 4. "Esc ne işe yarar", "IEU Learn'de ödevim var mı" → okunuşa bak. Yanlışsa: "… kelimesini … diye oku".
-- [ ] 5. Takvime "deneme" diye bir etkinlik koy, Jarvis'i telefonda aç. "Ultron, takvimden denemeyi sil" → sormadan silmeli → "takvimi geri al" → geri gelmeli.
-- [ ] 6. "Ultron, spotify sesini yüzde 20 azalt" → yalnız Spotify kısılmalı.
-- [ ] 7. Ultron'a silme/taşıma işi ver → onay istememeli.
+## SON TEST (25 Ara, 19:30): yalnız bunlar, ~10 dakika
+Olmayanı "5. madde: şunu dedim, şunu yaptı" diye yaz, yeter.
+- [ ] 1. "Jarvis, panoyu aç" → renk düğmeli, işlemcili geniş ekran gelmeli. O açıkken "Jarvis, saat kaç" → bir kez cevap vermeli.
+- [ ] 2. İçinden geldiği gibi, kalıpsız konuş: "Jarvis, yarın mont giysem mi", "teslim etmem gereken bir şey kaldı mı".
+- [ ] 3. "Ultron, spotify sesini kıs" → "geri al" → eski sesine dönmeli, Windows sesi hiç oynamamalı.
+- [ ] 4. "Ultron, GitHub Desktop'ı aç" → 10 sn sonra adını söylemeden "kapatır mısın" → kapanmalı.
+- [ ] 5. Chrome öndeyken: "yeni sekme aç", "aşağı kaydır", "sekmeyi kapat", "kapanan sekmeyi aç".
+- [ ] 6. Jarvis uzun bir şey anlatırken "dur" de → susmalı.
+- [ ] 7. Discord'da arkadaşınla konuş → karışmamalı.
+- [ ] 8. Telefonda **0.8.4**'ü kur, Jarvis'i bir kez aç. "Ultron, takvimden denemeyi sil" → "takvimi geri al".
+- [ ] 9. Bir şarkı aç: "Ultron, bu şarkı nasıl", sonra "Jarvis, bu şarkı nasıl".
 
 ## EVDE İLK DENEME (24 Ara): buradan başla, sırayla
 Takılırsan o adımı atla, "3. adım olmadı, şunu dedi" diye yaz. Aşağıdaki numaralı bölümler ayrıntı içindir.

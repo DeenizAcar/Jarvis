@@ -304,9 +304,57 @@ def api_mod(dinle: int = 0, kim: str = "", on: int = 1, device: Device = Depends
     if dinle and device.id is None:  # HUD dinliyor: kulak aynı cümleyi ikinci kez işlemesin
         from jarvis.voice.kulak import kulak
 
-        kulak.hud_son = time.monotonic()
+        kulak.hud(dinle, kim[:40])
         _hud_sec(kim[:40], bool(on))
     return ultron.durum()
+
+
+# ── HUD, kulağın ekranı (25 Ara): PC'de tek dinleme ve konuşma yolu `voice/kulak.py` ──
+def _yalniz_pc(device: Device) -> None:
+    if device.id is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Yalnız bu bilgisayarda.")
+
+
+@app.get("/api/kulak")
+def api_kulak(dinle: int = 0, kim: str = "", device: Device = Depends(require_device)) -> dict:
+    """dinle=1: HUD açık, sürekli dinleme ayarı kapalı olsa da o açıkken kulak dinlesin."""
+    from jarvis.modules import kure
+    from jarvis.voice import kulak
+
+    _yalniz_pc(device)
+    kulak.kulak.istek(bool(dinle), kim[:40])
+    return {"canli": kulak.kulak.saglikli(), "acik": kulak.acik(), **kure.anlik()}
+
+
+@app.post("/api/kulak/{is_}")
+def api_kulak_is(is_: str, id: int = 0, device: Device = Depends(require_device)) -> dict:
+    """bas/birak: bas-konuş (Tab gibi). vazgec, kes, ac, kapat. soyle: mesajı PC hoparlöründen oku."""
+    from jarvis.voice import kulak
+
+    _yalniz_pc(device)
+    k = kulak.kulak
+    if is_ == "bas":
+        k.tab_bas()
+    elif is_ in ("birak", "vazgec"):
+        k.tab_birak(iptal=is_ == "vazgec")
+    elif is_ == "kes":
+        kulak.ses.kes()
+    elif is_ in ("ac", "kapat"):
+        kulak.acik(is_ == "ac")
+    elif is_ == "soyle":
+        with session() as s:
+            m = s.get(Message, id)
+        if m is None or m.role != "jarvis":
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Mesaj bulunamadı.")
+
+        def oku() -> None:
+            kulak.ses.soyle(m.speak or m.text)
+            k.takip_son = time.monotonic() + kulak.TAKIP
+
+        threading.Thread(target=oku, daemon=True, name="hud-soyle").start()
+    else:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Böyle bir iş yok.")
+    return {"ok": True}
 
 
 @app.get("/api/status")
@@ -376,6 +424,8 @@ ADSIZ = ("\n\n[Mikrofon bu cümleyi adın söylenmeden, sen az önce konuştukta
 
 async def _answer(text: str, device: Device) -> ChatOut:
     """Yazılı ve sesli komutların ortak yolu: yönlendirici, eşleşmezse Claude."""
+    from jarvis.modules import geri
+    from jarvis.router import liste
     from jarvis.voice import wake
 
     adsiz = device.id is None and wake.adsiz(text)
@@ -383,10 +433,14 @@ async def _answer(text: str, device: Device) -> ChatOut:
 
     phone = device.id is not None
     t0 = time.perf_counter()
+    geri.yeni()
     r = await asyncio.to_thread(route, text, phone)  # okul komutları ağa çıkabilir
+    if r is None and not adsiz and (v := liste.hatirla(text)):  # Claude bunu daha önce çevirmişti: bekleme
+        r = await asyncio.to_thread(liste.yap, v, phone)
     if r is not None:
         _ogren(text, r.intent not in ("anlamadim", "bos"))
         _timing.info("yönlendirici %s: %d ms", r.intent, (time.perf_counter() - t0) * 1000)
+        geri.bitti(r.intent)
         if r.action == "reset_session":
             kv_set(BRAIN_SESSION_KEY, None)
         if r.urls and device.id is None and load_config().school.open_homework_on_pc:
@@ -433,20 +487,17 @@ async def _answer(text: str, device: Device) -> ChatOut:
                 s.commit()
         log.info("Adsız cümle Jarvis'e söylenmemiş, sustum")
         return ChatOut(id=0, ok=True, speak="", display="", source="claude", intent="bana_degil", created_at=soru.created_at)
-    if reply.ok and reply.run:
-        # Claude isteği Jarvis'in kendi komutuna çevirdi: yönlendirici yapar (log'dan yeni kalıp adayı çıkar)
-        # from_model: güç ve ekran görevi Deniz'in ağzından çıkmadı → PC'de önce sorulur
-        r2 = await asyncio.to_thread(route, reply.run, phone, True)
-        log.info("Claude → komut %r: %s", reply.run, r2.intent if r2 else "eşleşmedi")
-        if r2 is not None and r2.action is None:
-            _ogren(text, None, reply.run)
-            msg = _save(Message(device_id=device.id, role="jarvis", text=r2.display, speak=r2.speak,
-                                source="claude", intent=r2.intent))
-            return ChatOut(id=msg.id, ok=True, speak=r2.speak, display=r2.display, source="claude",
-                           intent=r2.intent, created_at=msg.created_at)
-        if not reply.computer_task and r2 is None:
-            # Eskiden "Tamam" deyip hiçbir şey yapmıyordu
-            said = f"Bunu yapacak bir komutum yok: {reply.run}."
+    if reply.ok and reply.isler:
+        # Claude listeden iş seçti. Güç gibi ağır işler Deniz'in ağzından çıkmadı → Jarvis önce sorar
+        r2 = await asyncio.to_thread(liste.yap, reply.isler, phone)
+        log.info("Claude → işler %s: %s", reply.isler, r2.intent if r2 else "olmadı")
+        if r2 is not None:
+            _ogren(text, None, " ve ".join(liste.cumle(i) for i in reply.isler) if len(reply.isler) == 1 else "")
+            if not adsiz and "Şunu yapamadım" not in r2.speak:
+                liste.ezberle(text, reply.isler)
+            return _is_cevabi(r2, device, "claude")
+        if not reply.computer_task:  # "Tamam" deyip hiçbir şey yapmamış olma
+            said = f"Bunu yapamadım: {', '.join(map(liste.cumle, reply.isler))}."
             msg = _save(Message(device_id=device.id, role="jarvis", text=said, speak=said, source="claude"))
             return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", created_at=msg.created_at)
     if reply.ok and reply.note:
@@ -492,6 +543,14 @@ async def _answer(text: str, device: Device) -> ChatOut:
                         source=source))
     return ChatOut(id=msg.id, ok=reply.ok, speak=reply.speak, display=reply.display, source=source,
                    error=reply.error, created_at=msg.created_at)
+
+
+def _is_cevabi(r, device: Device, kaynak: str) -> ChatOut:
+    from jarvis.modules import geri
+
+    geri.bitti(r.intent)
+    msg = _save(Message(device_id=device.id, role="jarvis", text=r.display, speak=r.speak, source=kaynak, intent=r.intent))
+    return ChatOut(id=msg.id, ok=True, speak=r.speak, display=r.display, source=kaynak, intent=r.intent, created_at=msg.created_at)
 
 
 def _ogren(metin: str, anlasildi: bool | None, dogru: str = "") -> None:
@@ -655,8 +714,8 @@ async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0,
     from jarvis.voice import kulak, wake
     from jarvis.voice.kulak import _hitapli
 
-    if device.id is None and kulak.kulak.tabda():
-        return {"addressed": False}  # Tab basılı: aynı cümleyi kulak işliyor
+    if device.id is None and (kulak.kulak.tabda() or kulak.kulak.saglikli() and not kulak.kulak.hud_dinliyor()):
+        return {"addressed": False}  # Tab basılı ya da kulak dinliyor: aynı cümleyi o işliyor
     if device.id is None and not _hud_sec(kim[:40], bool(on)):
         return {"addressed": False}  # başka bir HUD penceresi dinliyor
     try:

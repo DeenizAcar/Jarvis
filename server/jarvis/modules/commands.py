@@ -7,6 +7,7 @@ zamanlayıcı/hatırlatma, hava durumu. Yönlendirici (`router/intents.py`) bura
 from __future__ import annotations
 
 from jarvis.testguard import real_effect
+from jarvis.modules import geri
 import json
 import logging
 import os
@@ -331,7 +332,20 @@ def add_timer(seconds: int, text: str, from_phone: bool = False) -> datetime:
     with _timer_lock:
         _arm(item)
         _persist()
+    geri.kaydet("zamanlayıcı", f"#zaman:{item['at'].isoformat()}")
     return item["at"]
+
+
+def timer_kaldir(at: str) -> bool:
+    """Yalnız o an kurulmuş olanı kaldırır ("geri al")."""
+    with _timer_lock:
+        v = [i for i in _timers if i["at"].isoformat() == at]
+        for i in v:
+            i["timer"].cancel()
+            _timers.remove(i)
+        if v:
+            _persist()
+    return bool(v)
 
 
 def add_command(at: datetime, komut: str, from_phone: bool = False, onayli: bool = False) -> None:
@@ -339,6 +353,7 @@ def add_command(at: datetime, komut: str, from_phone: bool = False, onayli: bool
     with _timer_lock:
         _arm({"at": at, "text": komut, "komut": komut, "from_phone": from_phone, "onayli": onayli})
         _persist()
+    geri.kaydet("zamanlayıcı", f"#zaman:{at.isoformat()}")
 
 
 def cancel_commands(uyar) -> list[str]:
@@ -532,6 +547,7 @@ def place(spoken: str, monitor: str) -> tuple[str, str] | None:
     from jarvis.modules import pc
 
     w = find_window(spoken)
+    onceki = _monitor_of(w[1]) if w else None
     if monitor == "diğer":
         monitor = "yan" if not w or _monitor_of(w[1]) == "ana" else "ana"
     mon = pc.pick_monitor(monitor)
@@ -554,5 +570,9 @@ def place(spoken: str, monitor: str) -> tuple[str, str] | None:
         time.sleep(0.5)  # pencere kendi boyutunu ayarlasın
     if mon:
         pc.move_to_monitor(w[1], mon)
+    if onceki is None:
+        geri.kaydet("pencere", f"{spoken} kapat")
+    elif onceki != monitor:
+        geri.kaydet("pencere", f"{spoken} {'ana' if onceki == 'ana' else 'yan'} monitöre taşı")
     winio.bring_to_front(w[1])
     return w[0], monitor

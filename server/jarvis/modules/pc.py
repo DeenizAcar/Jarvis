@@ -10,6 +10,7 @@ Güç işlemleri cevap seslendirilebilsin diye birkaç saniye gecikmeyle yapıl�
 from __future__ import annotations
 
 from jarvis.testguard import real_effect
+from jarvis.modules import geri
 import ctypes
 import json
 import logging
@@ -250,6 +251,7 @@ def set_mute(on: bool) -> bool:
     try:
         vol, call = _endpoint_volume()
         call(vol, 14, int(on), None, types=(ctypes.c_int, ctypes.c_void_p))  # SetMute
+        geri.kaydet("ses", "sessizden çıkar" if on else "sessize al")
         return True
     except OSError as e:
         log.warning("Sessize alınamadı: %s", e)

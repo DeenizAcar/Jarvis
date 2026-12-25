@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **25 Ara 19:30, temel turu bitti** (CLAUDE.md "Temel turu"), APK 0.8.4 (27): komut listesi, ezber, geri al, kısayollar, tek kulak, pano varsayılan HUD. 102 kör cümlede 102 doğru; kulak
+  gerçek Whisper + sentez sesle denendi (söz bitince ~0,75 sn). **Denenmedi:** gerçek mikrofonla HUD + kulak, telefonda 0.8.4. **Açık:** ışık artırma (SmartThings uygulaması takılıyor);
+  Deniz'den lambanın markası/modeli bekleniyor, ona göre ev ağından doğrudan kontrol. Sıradaki: `docs/test-listesi.md` "SON TEST".
+
 - **25 Ara 18:35, ikinci deneme turu** (CLAUDE.md "25 Ara gece turu"; yalnız PC, APK 0.8.3 aynı): Spotify'ın kendi sesi, dosyayı adıyla silme, takvimde taze liste, cümle cümle ses, müziğe laf
   atma. Canlı denendi: ses, dosya sil/geri getir, Claude'un şarkı yorumları (sessiz). Takvim silme emülatörde. **Denenmedi:** gerçek telefonda silme, müzik çalarken kendiliğinden yorum ve
   kapışma sesi. Ajanın genel hızı aynı (adım başı 1,5-5 sn, Gemini). Sıradaki: Deniz'in geri bildirimi.

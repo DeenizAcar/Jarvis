@@ -20,6 +20,7 @@ import urllib.parse
 from dataclasses import dataclass
 
 from jarvis.config import SERVER_DIR, load_config
+from jarvis.modules import geri
 
 log = logging.getLogger("jarvis.spotify")
 SCRIPT = SERVER_DIR.parent / "scripts" / "spotify-ui.ps1"
@@ -147,6 +148,7 @@ def _safe(fn):
 def play(query: str, where: str | None = None, playlist_only: bool = False) -> Result:
     if where == "telefon":
         return Result(False, "Telefonda çalamıyorum, sadece PC'de. PC'de çalmamı istersen söyle.")
+    geri.kaydet("müzik", "müziği durdur")
     name = find_playlist(query)
     if name:
         _run("cal", name)
@@ -182,18 +184,23 @@ def play(query: str, where: str | None = None, playlist_only: bool = False) -> R
 @_safe
 def resume(where: str | None = None) -> Result:
     out = _run("tus", "cal")
+    if out[-1:] != ["ALREADY"]:
+        geri.kaydet("müzik", "müziği durdur")
     return Result(True, "Zaten çalıyor." if out[-1:] == ["ALREADY"] else "Devam ediyor.")
 
 
 @_safe
 def pause() -> Result:
     out = _run("tus", "duraklat")
+    if out[-1:] != ["ALREADY"]:
+        geri.kaydet("müzik", "müziği devam ettir")
     return Result(True, "Zaten durmuş." if out[-1:] == ["ALREADY"] else "Durdurdum.")
 
 
 @_safe
 def skip(previous: bool = False) -> Result:
     _run("tus", "onceki" if previous else "sonraki")
+    geri.kaydet("şarkı", "sonraki şarkı" if previous else "önceki şarkı")
     return Result(True, "Önceki şarkı." if previous else "Geçtim.")
 
 
@@ -201,7 +208,10 @@ def skip(previous: bool = False) -> Result:
 def volume(percent: int | None = None, delta: int = 0) -> Result:
     """Spotify'ın KENDİ ses çubuğu. Windows sesine asla dokunma: Deniz orayı hep en yüksekte tutar (25 Ara)."""
     out = _run("ses", str(max(0, min(100, percent))) if percent is not None else f"{'a' if delta >= 0 else 'e'}{abs(delta)}")
-    v = out[-1].split()[-1] if out and out[-1].startswith("SES ") else None
+    p = out[-1].split() if out and out[-1].startswith("SES ") else []
+    v = p[1] if len(p) > 1 else None
+    if len(p) > 2 and p[2] != v:
+        geri.kaydet("ses", f"sesi yüzde {p[2]} yap")
     if v is None:
         return Result(testing(), "Spotify'ın sesi ayarlandı." if testing() else "Spotify'ın sesini ayarlayamadım.")
     return Result(True, f"Spotify'ın sesi yüzde {v}.")

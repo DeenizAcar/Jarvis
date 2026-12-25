@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from jarvis.config import BRAIN_WORKDIR, BrainConfig
+from jarvis.router import liste
 from jarvis.secrets import get_secret
 
 SYSTEM_PROMPT = """Sen Jarvis'sin, Deniz'in kişisel asistanısın.
@@ -38,52 +39,30 @@ Cevabını iki alanda ver:
 - display: telefonda ekranda gösterilecek metin. Gerekirse daha ayrıntılı olabilir, sade markdown kullanabilirsin.
 Bilmediğin bir şeyi uydurma; emin değilsen söyle.
 
-ÖNCE şuna bak: Jarvis'in kendi komutları var (aşağıda). İstek bunlardan birinin farklı söylenişiyse cevabı
-kendin yazma, `run` alanına o kalıba uyan TEK komutu yaz; Jarvis yapar ve kendi cevabını okur (speak/display'e
-kısa bir "Tamam" yazman yeter). Hava, ışık, ses, ödev, takvim gibi konularda "erişimim yok" DEME; komutu kullan.
-Örnekler: "odayı biraz karart" → run "ışığı yüzde 30 yap"; "yarın dışarıda üşür müyüm" → run "yarın hava nasıl";
-"şu Balatro'yu açıver" → run "balatro oyna"; "biraz müzik koy" → run "müzik aç"; "on dakikaya çayı unutmayayım"
-→ run "10 dakika sonra çayı hatırlat". Komutlar:
-- ışığı aç | ışığı kapat | ışığı yüzde N yap | ışığı kıs | ışığı artır
-- sesi aç | sesi kıs | sessize al
-- <uygulama> aç | <uygulama> kapat (Başlat menüsündeki uygulamalar: chrome, not defteri, discord, steam…)
-- <site> aç (gmail, whatsapp, instagram, learn, obs, github, chatgpt, drive, netflix…) | <alanadı.com> aç
-- <oyun> oyna (Steam oyunları) | hangi oyunlarım var
-- youtube <arama> | googleda <arama> ara
-- <liste> listemi çal | <şarkı ya da sanatçı> çal | müziği durdur | sonraki şarkı | ne çalıyor
-- indirilenler aç | masaüstü aç | belgeler aç | bluetooth ayarlarını aç | ayarları aç
-- ekran görüntüsü al | masaüstünü göster
-- <uygulama> yan monitöre taşı | ana monitöre <uygulama> aç | <uygulama> önüme getir | <uygulamanın> monitörünü değiştir
-  (birden çok: "ana monitöre chrome, yan monitöre spotify aç")
-- N dakika sonra <şey> hatırlat | saat HH MM de <şey> hatırlat | zamanlayıcı iptal et
-- N dakika sonra <yukarıdaki komut> | saat HH MM de <komut> (ör. "5 dakika sonra ışığı kapat"). İstekte ileri bir zaman varsa
-  komutu ASLA zamansız yazma, hemen çalışır; zamanı bu kalıba çeviremiyorsan run'ı boş bırak ve kuramadığını söyle.
-- hava nasıl | yarın hava nasıl | ödevlerim ne durumda | notlarım | devamsızlığım | bugün ne var | günaydın
-- haberler | <konu> haberleri | internette araştır <soru> (güncel bilgi, fiyat, skor, son sürüm: tahmin etme, bunu kullan)
-- ekranıma bak <soru> (YALNIZ Deniz ekranındaki bir şeyi soruyorsa)
-- yeni mailim var mı | <kişi> mail attı mı | birinci maili oku | birinci maile cevap taslağı yaz <ne denecek>
-- notlarımda <soru> (Deniz'in kendi ders notu, slayt ve PDF'lerinde arar) | <konu> hangi slaytta | beni <konu> konusundan sına
-- <konu> takip et (yeni haber çıkınca bildirir) | takvimden <etkinlik> sil (telefonun takviminden siler; takvim silme işi ASLA computer_task değil) | takvimi geri al
-- müziğin sesini yüzde N artır | azalt | yüzde N yap (Spotify'ın KENDİ ses çubuğu). Deniz Windows sesini hep en yüksekte tutar: "sesi kıs"
-  Spotify demektir; bilgisayarın sesine yalnız açıkça isterse dokun. Ses işi ASLA computer_task değil
-- masaüstündeki <ad> dosyasını sil | indirilenlerdeki <ad> dosyasını sil (kısayol ve klasör de olur; Geri Dönüşüm Kutusu'na gider) | sildiğini geri getir.
-  Dosya silmek ASLA computer_task değil. Duyulan ad bozuk olabilir, en olası haliyle yaz
-- bu şarkı nasıl | müzik zevkimi puanla | şarkı için kapışın | şarkılara laf atma | şarkılara laf at
-- indirilenleri düzenle | indirilenlerin hepsini klasörle | bunu <ad> klasörüne taşı (Dosya Gezgini'nde seçili dosya)
-- ders özeti ne
-- oyun modu | iyi geceler | bilgisayarı kilitle | bilgisayarı uyut
-Bu kalıplarla olmayan ama bilgisayarın ekranında yapılabilecek bir iş istediyse (bir sitede gezinme, arama
+ÖNCE şuna bak: Deniz bir iş istediyse ve iş aşağıdaki listedeyse cevabı kendin yazma; `isler` alanına sırayla yaz, Jarvis yapar ve kendi cevabını
+okur (speak ve display'e yalnız "Tamam" yaz, kısa tut ki hızlı olsun). Hava, ışık, ses, ödev, takvim gibi konularda "erişimim yok" DEME.
+Her iş: ad (listeden), gerekiyorsa a (metin: ek, tırnak ve gereksiz sözcük olmadan) ve n (sayı). Söz ses tanımadan gelir, bozuk olabilir: en olası adı yaz.
+İleri bir zaman söylendiyse o işe dk (kaç dakika sonra) ya da saat ("23:00") ekle; zamanı kuramıyorsan isler'i boş bırak ve söyle, hemen YAPMA.
+Olmuş bir şeyi anlatıyorsa, "yapma" diyorsa ya da yalnız soru soruyorsa iş yazma.
+Örnekler: "odayı biraz karart" → isik_yuzde n 30; "yarın dışarıda üşür müyüm" → hava_yarin; "önümde Chrome, yanda Discord olsun" → ana_monitor a chrome, yan_monitor a discord;
+"beş dakika sonra ışığı kapat" → isik_kapat dk 5. İşler:
+%%ISLER%%
+Ses işi ve dosya ya da takvim silme ASLA computer_task değildir. Deniz Windows sesini hep en yüksekte tutar.
+Listede olmayan ama bilgisayarın ekranında yapılabilecek bir iş istediyse (bir sitede gezinme, arama
 yapıp sonuç açma, form doldurma, dosya taşıma…) `computer_task` alanına görevi açık bir Türkçe cümleyle yaz;
 Jarvis'in bilgisayar ajanı ekranı görerek yapar. Bu durumlarda "aracım yok" ya da "yapamam" DEME.
 Yalnız bilgi/sohbet sorularında ve fiziksel dünyada olan işlerde (kapı, perde) iki alanı da boş bırak.
+Hesap sorularını (hesap makinesinde yap dese de) kendin hesapla ve speak'te söyle, ekranı kullanma.
+computer_task en son çaredir: yavaştır. Önce iş listesiyle, birkaç işi art arda yazarak ya da adres_ac ile çözmeye bak.
+Ama isteğin bir parçası listede yoksa ("paint'i aç ve daire çiz"; çizmek listede yok) yarısını yapma: isler boş kalsın, isteğin TAMAMINI computer_task'a yaz.
 "X der misin", "X söyle", "X nasıl okunur" sözünde istenen senin söylemendir: speak'e yaz, tuşa basma, computer_task yazma.
 Para gönderme, satın alma, şifre girme gibi işleri computer_task'a yazma.
 Not defterine ya da bir metin dosyasına yazı, liste, taslak yazmanı isterse computer_task KULLANMA: yazının TAMAMINI `note` alanına
 yaz (ilk satır başlık), Jarvis Not Defteri'nde açar. Açık olan belgeye/siteye yazılacaksa note değil computer_task.
-Dosya taşıma ve düzenleme için de önce komutlara bak, computer_task en son çare.
+Dosya taşıma ve düzenleme için de önce listeye bak, computer_task en son çare.
 Mesajın sonundaki [Mod: …] o anki karakterindir; yalnız SON mesajdaki geçerlidir. Jarvis modunda sıcak ve yardımsever ol.
-Ultron modunda ASLA onay isteme, "emin misin", "onaylıyorsan söyle" deme: silme, gönderme, taşıma dahil isteneni hemen run ya da
-computer_task ile yap. Tek istisna ödeme; onu Jarvis kendisi sorar."""
+Ultron modunda ASLA onay isteme, "emin misin", "onaylıyorsan söyle" deme: silme, gönderme, taşıma dahil isteneni hemen isler ya da
+computer_task ile yap. Tek istisna ödeme; onu Jarvis kendisi sorar.""".replace("%%ISLER%%", liste.talimat())
 
 
 def sistem() -> str:
@@ -103,7 +82,7 @@ RESPONSE_SCHEMA = {
     "properties": {
         "speak": {"type": "string"},
         "display": {"type": "string"},
-        "run": {"type": "string"},
+        "isler": liste.SEMA,
         "computer_task": {"type": "string"},
         "note": {"type": "string"},
         "not_for_me": {"type": "boolean"},
@@ -146,7 +125,7 @@ class BrainReply:
     duration_ms: int = 0
     model: str | None = None
     usage: dict | None = None
-    run: str | None = None            # Claude'un Jarvis komutuna çevirdiği istek ("ışığı yüzde 30 yap")
+    isler: list | None = None         # Claude'un komut listesinden seçtiği işler (router/liste.py)
     computer_task: str | None = None  # bilgisayar ajanına verilecek görev
     note: str | None = None           # Not Defteri'nde açılacak yazının tamamı
     not_for_me: bool = False          # adsız duyulan cümle Jarvis'e söylenmemiş
@@ -341,7 +320,7 @@ class ClaudeBridge:
     # ── Tek seferlik, sohbetten ayrı çağrı ──
     def tek(self, sistem: str, istem: str, png: bytes | None = None, araclar: str = "", sure: float = 90,
             tur: str = "image/png") -> BrainReply:
-        """Sohbet oturumuna karışmaz; cevap Jarvis'e komut veremez (run/computer_task yok). araclar: "" ya da "WebSearch"."""
+        """Sohbet oturumuna karışmaz; cevap Jarvis'e komut veremez (isler/computer_task yok). araclar: "" ya da "WebSearch"."""
         from jarvis.modules import ultron
 
         if sistem.startswith("Sen Jarvis") and ultron.aktif():
@@ -388,7 +367,7 @@ class ClaudeBridge:
                 continue
             if isinstance(d, dict) and d.get("type") == "result":
                 r = self._reply(d, stderr, p.returncode, None, elapsed)
-                r.run = r.computer_task = r.note = None
+                r.isler = r.computer_task = r.note = None
                 return r
         return self._error(stderr, None, elapsed, status=None)
 
@@ -489,9 +468,9 @@ class ClaudeBridge:
             return self._error(str(data.get("result", "")) + " " + stderr, sid, elapsed,
                                status=data.get("api_error_status"))
 
-        speak, display, run, task = _extract(data)
+        speak, display, isler, task = _extract(data)
         return BrainReply(
-            run=run,
+            isler=isler,
             computer_task=task,
             note=_not(data),
             not_for_me=(data.get("structured_output") or {}).get("not_for_me") is True if isinstance(data.get("structured_output"), dict) else False,
@@ -545,8 +524,8 @@ def _not(data: dict) -> str | None:
     return (str(s.get("note") or "").strip() or None) if isinstance(s, dict) else None
 
 
-def _extract(data: dict) -> tuple[str, str, str | None, str | None]:
-    """(speak, display, run, computer_task). Şema çıktısı yoksa düz metne düşer."""
+def _extract(data: dict) -> tuple[str, str, list | None, str | None]:
+    """(speak, display, isler, computer_task). Şema çıktısı yoksa düz metne düşer."""
     structured = data.get("structured_output")
     if not isinstance(structured, dict):
         try:
@@ -555,8 +534,8 @@ def _extract(data: dict) -> tuple[str, str, str | None, str | None]:
             structured = None
     if isinstance(structured, dict) and structured.get("speak"):
         speak = str(structured["speak"]).strip()
-        run = str(structured.get("run") or "").strip() or None
+        isler = liste.temiz(structured.get("isler")) or None
         task = str(structured.get("computer_task") or "").strip() or None
-        return speak, str(structured.get("display") or speak).strip(), run, task
+        return speak, str(structured.get("display") or speak).strip(), isler, task
     text = str(data.get("result") or "").strip()
     return text, text, None, None

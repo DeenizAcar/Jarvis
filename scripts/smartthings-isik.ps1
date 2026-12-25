@@ -2,9 +2,8 @@
 #   smartthings-isik.ps1 durum   -> "LEVEL <yuzde>"
 #   smartthings-isik.ps1 <0-100> -> "OK <okunan yuzde>"
 # Hata: "ERR <neden>", cikis kodu 1.
-# Uygulamadaki "Isiklar" ozet penceresinin parlaklik cubugu (DimmerSlider) UIA'da deger kabul etmiyor;
-# artirmada once tutamac suruklenir, sonra cubukta orana gore tiklanir, okunan yuzdeye gore en fazla
-# 4 kez duzeltilir. Fare ~1-2 sn kullanilir.
+# Uygulamadaki "Isiklar" ozet penceresinin parlaklik cubugu (DimmerSlider) UIA'da deger kabul etmiyor:
+# fareyle ayarlanir (~1 sn), okunan yuzdeye gore en fazla 4 kez duzeltilir.
 # Konumdaki TUM isiklari etkiler (Deniz'de tek isik var: "Deniz Oda"). Oturum kilitliyken calismaz.
 # Dosya bilerek ASCII.
 param([Parameter(Mandatory = $true)][string]$Hedef)
@@ -21,6 +20,8 @@ public static class StInput {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
   public struct POINT { public int X; public int Y; }
 }
 '@
@@ -68,14 +69,23 @@ if (-not $slider) { Fail 'parlaklik cubugu bulunamadi' }
 
 function Read-Level { $t = ById $slider 'SelectedColorHSVValue'; if ($t) { [int]$t.Current.Name } else { -1 } }
 
+# Deger oturana kadar bekler, en cok ~1,2 sn (sabit bekleme her isigi yavaslatiyordu)
+function Wait-Level { for ($k = 0; $k -lt 9; $k++) { $l = Read-Level; if ([Math]::Abs($l - $target) -le 2) { break }; Start-Sleep -Milliseconds 100 }; $l }
+
+# Lambanin elektrigi ya da baglantisi kesikse ugrasma (25 Ara: 'kapali' deyip 9 sn deniyordu). Uygulama yeni acildiysa bir an boyle gorunebilir.
+function Is-Offline { $s = ById $w 'Status'; $s -and ($s.Current.Name -eq ([char]0x00C7 + 'evrimd' + [char]0x0131 + [char]0x015F + [char]0x0131) -or $s.Current.Name -eq 'Offline') }
+for ($k = 0; $k -lt 6 -and (Is-Offline); $k++) { Start-Sleep -Milliseconds 400 }
+if (Is-Offline) { [void][StInput]::ShowWindow($hwnd, 6); Fail 'cevrimdisi' }
+
 if ($target -eq $null) { Write-Output "LEVEL $(Read-Level)"; [void][StInput]::ShowWindow($hwnd, 6); exit 0 }
 
 # Isik kapaliyken cubuk calismaz: once ac/kapat dugmesi (Invoke, fare yok). Hedef 0 = kapat.
 function Is-Off { $s = ById $w 'Status'; $s -and ($s.Current.Name -eq 'Kapal' + [char]0x0131 -or $s.Current.Name -eq 'Off') }
 function Toggle-Power { $b = ById $w 'ActionButton'; if (-not $b) { Fail 'ac/kapat dugmesi yok' }; $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 2500 }
+$once = if (Is-Off) { 0 } else { Read-Level }
 if ($target -eq 0) {
-  if (-not (Is-Off)) { Toggle-Power }
-  Write-Output "OK 0"
+  if ($once -ne 0) { Toggle-Power }
+  Write-Output "OK 0 $once"
   [void][StInput]::ShowWindow($hwnd, 6)
   exit 0
 }
@@ -83,40 +93,45 @@ if (Is-Off) { Toggle-Power; $slider = ById $w 'DimmerSlider' }
 
 $old = New-Object StInput+POINT
 [void][StInput]::GetCursorPos([ref]$old)
-try {
-  $r = $slider.Current.BoundingRectangle
-  $frac = [Math]::Min(0.99, [Math]::Max(0.01, $target / 100.0))
-  $level = -1
-  # Artirmada cubuga tiklama her zaman tutmuyor (16 Ara: 10 -> 50 dort tiklamada kalmadi). Once tutamaci
-  # (mevcut seviyenin konumu) basili tutup hedefe adim adim surukle; sonra asagidaki tiklama dongusu duzeltir.
-  $cur = Read-Level
-  if ($cur -ge 0 -and $target -gt $cur + 4) {
-    $y = [int]($r.Y + $r.Height / 2)
-    $x0 = [int]($r.X + $r.Width * [Math]::Min(0.99, [Math]::Max(0.01, $cur / 100.0)))
-    $x1 = [int]($r.X + $r.Width * $frac)
-    [void][StInput]::SetCursorPos($x0, $y); Start-Sleep -Milliseconds 120
-    [StInput]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 120
-    for ($s = 1; $s -le 12; $s++) {
-      [void][StInput]::SetCursorPos([int]($x0 + ($x1 - $x0) * $s / 12), $y); Start-Sleep -Milliseconds 25
-    }
-    Start-Sleep -Milliseconds 80
-    [StInput]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
-    Start-Sleep -Milliseconds 1200
-    $level = Read-Level
-  }
-  for ($try = 0; $try -lt 4; $try++) {
-    if ($level -ge 0 -and [Math]::Abs($level - $target) -le 4) { break }
-    $x = [int]($r.X + $r.Width * $frac); $y = [int]($r.Y + $r.Height / 2)
-    [void][StInput]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 120
-    [StInput]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60
-    [StInput]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
-    Start-Sleep -Milliseconds 1200
-    $level = Read-Level
-    if ($level -lt 0 -or [Math]::Abs($level - $target) -le 4) { break }
-    $frac = [Math]::Min(0.995, [Math]::Max(0.005, $frac + ($target - $level) / 100.0))
-  }
-  Write-Output "OK $level"
+# Cubugun huyu (25 Ara, denenerek): dolu kismin SAGINA tiklama kabul edilmez, tutamac en sagdayken surukleme de tutmaz.
+# Azaltma = tiklama. Artirma = tutamaci saga surukleme; tutamac 82'den yukaridaysa once 80'e tiklanir.
+$r = $slider.Current.BoundingRectangle
+$y = [int]($r.Y + $r.Height / 2)
+function Move-To($x) { [void][StInput]::SetCursorPos([int]$x, $y); [StInput]::mouse_event(0x0001, 1, 0, 0, [UIntPtr]::Zero) }
+# Deniz fareyi kullaniyorsa ya da ustte baska pencere varsa TIKLANMAZ (25 Ara: tiklama yandaki pencereye gidebiliyordu)
+function Press($x) {
+  [void][StInput]::SetCursorPos([int]$x, $y); Start-Sleep -Milliseconds 120
+  $p = New-Object StInput+POINT; [void][StInput]::GetCursorPos([ref]$p)
+  if ([Math]::Abs($p.X - [int]$x) -gt 3 -or [Math]::Abs($p.Y - $y) -gt 3 -or [StInput]::GetAncestor([StInput]::WindowFromPoint($p), 2) -ne $hwnd) { throw 'mesgul' }
+  [StInput]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 70
 }
+function Release { [StInput]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero) }
+try {
+  $level = Read-Level
+  $frac = [Math]::Max(0.01, $target / 100.0)
+  for ($try = 0; $try -lt 4 -and [Math]::Abs($level - $target) -gt 2; $try++) {
+    if ($target -lt $level) {
+      Press ($r.X + $r.Width * $frac); Release
+    } else {
+      if ($level -gt 82) {
+        Press ($r.X + $r.Width * 0.80); Release
+        for ($k = 0; $k -lt 8 -and $level -gt 82; $k++) { Start-Sleep -Milliseconds 80; $level = Read-Level }
+      }
+      $x0 = $r.X + $r.Width * [Math]::Max(0.01, $level / 100.0)
+      $x1 = $r.X + $r.Width * $(if ($target -ge 98) { 1.08 } else { $frac })
+      Press $x0
+      for ($s = 1; $s -le 14; $s++) { Move-To ($x0 + ($x1 - $x0) * $s / 14); Start-Sleep -Milliseconds 25 }
+      Start-Sleep -Milliseconds 80
+      Release
+    }
+    Start-Sleep -Milliseconds 200
+    $level = Wait-Level
+    if ($level -lt 0) { break }
+    if ([Math]::Abs($level - $target) -gt 2) { $frac = [Math]::Min(1.05, [Math]::Max(0.005, $frac + ($target - $level) / 100.0)) }
+  }
+  Write-Output "OK $level $once"
+}
+catch { if ("$_" -like '*mesgul*') { Write-Output 'ERR mesgul' } else { Write-Output "ERR $_" } }
 finally {
   [void][StInput]::SetCursorPos($old.X, $old.Y)
   [void][StInput]::ShowWindow($hwnd, 6)  # simge durumuna kucult

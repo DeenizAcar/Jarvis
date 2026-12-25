@@ -194,7 +194,15 @@ def _muzik(ad: str):
 
 _SARKI = r"(?:bu |çalan |şu an çalan |şu )?(?:şarkı|müzik|parça|beat)"
 
+def _geri_al(_: str):
+    from jarvis.modules import geri
+
+    return _say("geri_al", geri.al())
+
+
 INTENTS = [
+    ("geri_al", re.compile(r"^(?:(?:hayır|yok|öyle değil|yanlış|yanlış oldu|yanlış yaptın|olmadı) )?(?:(?:bunu|onu|şunu|hepsini|yaptığını|son yaptığını|az önce(?:ki)?(?:ni| yaptığını| işi)?|son işi) )?"
+                           r"(?:geri al|eski haline (?:getir|döndür)|eskisi gibi yap)$|^(?:öyle değil|yanlış yaptın|yanlış oldu)$"), _geri_al),
     ("muzik_yorum", re.compile(rf"^(?:{_SARKI}(?:yı|yi|ı|i)? (?:nasıl|nasıl buldun|sevdin mi|beğendin mi|hakkında ne düşünüyorsun|yorumla|güzel mi)"
                                rf"|{_SARKI}(?:ya|ye|a|e) (?:laf at|yorum yap|ne diyorsun))$"), _muzik("simdi")),
     ("muzik_yorum", re.compile(r"^(?:benim )?müzik zevkim(?:i|e)? (?:puanla|puan ver|nasıl|yorumla|kaç puan)$"), _muzik("puan")),

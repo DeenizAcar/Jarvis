@@ -61,11 +61,12 @@ if ($Komut -eq 'ses') {
     foreach ($s in $win.FindAll('Descendants', $sc)) {
       try { $rv = $s.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern) } catch { continue }
       if ($rv.Current.Maximum -ne 1 -or $rv.Current.Minimum -ne 0) { continue }
+      $once = [math]::Round($rv.Current.Value * 100)
       $v = [int]($Deger -replace '^[ae]', '')
       if ($Deger[0] -eq 'e') { $v = -$v }
       if ($Deger -match '^[ae]') {
         # Cubuk 10'ar ilerler: ara deger yuvarlanip yerinde kalmasin, en az bir adim oynasin
-        $eski = [math]::Round($rv.Current.Value * 100)
+        $eski = $once
         $y = [math]::Round(($eski + $v) / 10) * 10
         if ($y -eq $eski) { $y = $eski + 10 * [math]::Sign($v) }
         $v = $y
@@ -73,7 +74,7 @@ if ($Komut -eq 'ses') {
       $v = [math]::Max(0, [math]::Min(100, $v))
       $rv.SetValue($v / 100)
       for ($k = 0; $k -lt 8; $k++) { Start-Sleep -Milliseconds 40; $o = [math]::Round($rv.Current.Value * 100); if ([math]::Abs($o - $v) -le 5) { break } }
-      Write-Output "SES $o"; exit 0
+      Write-Output "SES $o $once"; exit 0
     }
     Start-Sleep -Milliseconds 300
   }

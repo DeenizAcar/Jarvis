@@ -1,0 +1,103 @@
+# beklenen (niyet + çağrılar üzerinde düzenli ifade; "-" = komut değil) | cümle.  25 Ara'da kalıplara bakılmadan yazıldı; kalıp eklerken buraya göre ayarlama.
+'light', 100|odam karanlık, bir ışık yaksana
+'light', 0|ışıkları söndürür müsün
+'light', 25|lambayı çeyreğe indir
+'light', 70|ışık yetmişe gelsin
+'light', ([0-4]?\d)\)|ışık gözümü aldı, azıcık düşür
+'light', 100|ışığı en parlak hale getir
+'light', 0|ultron ışığı kapatıver gitsin
+^isik .*\[\]|ışık yanıyor mu şu an
+'light', 15|ışığı on beşe düşürür müsün
+'play', '[^']*duman|bana duman'dan bir şeyler çal
+'play', '[^']*tarkan|tarkan açsana spotify'dan
+'pause'|şarkıyı bi durdur
+'pause'|müzik sussun
+'skip', False|bunu geç, başka şarkı gelsin
+'skip', False|bu şarkıyı beğenmedim değiştir
+'skip', True|az önceki şarkıya dön
+'now'|bu çalan şarkının adı ne
+'resume'|kaldığı yerden devam etsin müzik
+'vol', None, -\d+|müzik çok yüksek, kıssana
+'vol', None, 20|spotify ses seviyesini yüzde yirmi arttırır mısın
+'vol', None, -30|müziğin sesini otuz azalt
+'vol', None, \d+|sesi duyamıyorum biraz yükselt
+'vol', 50|sesi yarıya getir
+'vol', 60|spotify'ın sesi altmış olsun
+'vol', None, 10|sesini yüzde on yükselt spotify'ın
+('app', '[^']*discord|^uygulama)|discord'u bi açıversene
+('app', '[^']*(not|note)|^uygulama)|not defterini çalıştır
+'app', '[^']*(hesap|calc)|hesap makinesi lazım bana
+('app', '[^']*spotify|^uygulama|'place', 'spotify')|spotify gelsin ekrana
+'close', '[^']*discord|discord'u kapatıver
+'close', '[^']*not|not defteriyle işim bitti kapat onu
+'place', '[^']*spotify', 'yan'|spotify'ı öbür ekrana atsana yandakine
+'place', '[^']*discord', 'yan'|discord yan monitörde dursun
+'place', '[^']*chrome[^']*', 'ana'|chrome'u karşıma getirir misin
+'place', '[^']*chrome', 'ana'.*'place', '[^']*discord', 'yan'|chrome önümde olsun discord yanda
+'place', '[^']*spotify', 'ana'.*'place', '[^']*discord', 'yan'|önüme spotify yanıma discord koy
+'yt', '[^']*kedi|youtube'dan kedi videoları bul
+'yt', '[^']*lofi|youtube aç lofi yaz
+'url', 'https://(www\.)?youtube|bana youtube'u aç da bir şeyler bakayım
+'url', 'https://mail|maillerime bakacağım gmail'i getir
+'url', 'https://(www\.)?google[^']*(izmir|kebap)|google'a izmir'deki en iyi kebapçıyı yaz
+'shell'|indirdiklerim nerede, klasörü aç
+'game', '2379780'|balatro oynayalım
+'game', '1030300'|silksong'u başlat
+'weather', 0|dışarısı nasıl, mont giyeyim mi
+'weather', 1|yarın yağmur var mı
+'weather', 0|bugün kaç derece
+^saat|saatin kaç olduğunu söyler misin
+^tarih|bugün ayın kaçı
+^takvim\b|bugün dersim var mıydı
+^takvim\b|yarınki programım ne
+^odev\b|teslim etmem gereken bir şey kaldı mı
+^odev\b|learn'e bak ödev gelmiş mi
+^notlar|sınav notum açıklanmış mı
+^devamsizlik|kaç gün daha okula gitmeyebilirim
+'timer', 600, '[^']*[Ff]ırın|on dakika sonra fırına bakmamı söyle
+'timer', 1200|yirmi dakikaya alarm kur
+'timer', 300|beş dakika sonra beni dürt
+'cancel_timers'|kurduğun zamanlayıcıyı boşver, kaldır
+pc_guc_onay|bilgisayarı komple kapat artık
+'power', 'uyut'|^pc_guc_onay|bilgisayar uykuya geçsin
+'power', 'kilitle'|^pc_guc_onay|ekranı kilitle ben kalkıyorum
+pc_guc_onay|pc'ye bir restart at
+'monitor_off'|monitörleri karart
+'shot'|ekranın fotoğrafını çek
+'desktop'|bütün pencereleri küçült
+'mode', 'oyun|oyun oynayacağım, moda geç
+^duzen|indirilenler çok dağılmış, toparla
+^duzen|indirilenlerin hepsini türüne göre klasörlere ayır
+^dosya_sil|masaüstünde rapor diye bir dosya var, onu sil
+^takvim_sil|takvimimden dişçi randevusunu kaldır
+^muzik_yorum|çalan parçayı nasıl buldun
+^kontrol|kendine bir bak bakalım her şey çalışıyor mu
+'light', 0.*'pause'|ışığı söndür müziği de kapat
+'light', 100.*'url', 'https://(www\.)?youtube|ışığı fulle sonra youtube'u aç
+'agent', |bilgisayarda paint'i aç ve bir daire çiz
+-|ışığı kapatma sakın
+-|dün ışığı açık unutmuşum
+-|işığın hızı saniyede kaç kilometre
+-|discord'da biri bana yazmış
+-|bu oyunu oynarken bilgisayarım kapandı
+-|spotify premium almaya değer mi
+-|ay neden hep aynı yüzünü gösterir
+-|bana mercimek çorbası tarifi ver
+-|kahve mi çay mı daha sağlıklı
+-|bugün keyfin nasıl
+-|ondan sonracığıma
+-|izlediğiniz için teşekkür ederim
+-|müzik dinlemek ders çalışırken işe yarar mı
+-|hocaya devamsızlık için kibar bir mail metni düşün
+-|annem saat kaçta geleceğimi sordu
+-|ödev yapmaktan nefret ediyorum
+-|youtube algoritması nasıl çalışıyor
+-|bilgisayarı kapatmasam ne olur
+-|bana kısa bir fıkra anlat
+-|o şarkıyı dün gece çok çaldılar
+-|yarın sınavım var çok heyecanlıyım
+-|hava atmayı seviyor bu çocuk
+-|chrome mu firefox mu daha iyi
+-|masaüstü bilgisayar mı laptop mı alayım
+-|dosyayı yanlışlıkla silmişler
+-|sesin çok güzel çıkıyor bugün

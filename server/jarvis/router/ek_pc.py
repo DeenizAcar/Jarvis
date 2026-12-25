@@ -230,7 +230,30 @@ def _sil_evet(_: dict):
     return _say("sure", "Süre kayıtlarını sildim.")
 
 
+_KISA = re.compile(r"^(?:bu |şu |öndeki |açık )?(?:(?P<a>sekmeyi kapat|kapanan sekmeyi (?:geri )?aç|yeni sekme aç|sonraki sekme|önceki sekme|sayfayı yenile|önceki sayfa|sonraki sayfa|"
+                   r"aşağı kaydır|yukarı kaydır|esc bas|pencereyi (?:büyüt|küçült|eski boyutuna getir))|(?P<e>sonraki sekmeye geç|önceki sekmeye geç|sayfayı aşağı kaydır|"
+                   r"sayfayı yukarı kaydır|tam ekran yap|esc ?(?:ye|e) bas|sekmeyi geri aç))$")
+_ES = {"sonraki sekmeye geç": "sonraki sekme", "önceki sekmeye geç": "önceki sekme", "sayfayı aşağı kaydır": "aşağı kaydır", "sayfayı yukarı kaydır": "yukarı kaydır",
+       "tam ekran yap": "pencereyi büyüt", "sekmeyi geri aç": "kapanan sekmeyi aç"}
+
+
+def _kisayol(t: str):
+    from jarvis.modules import kisayol
+
+    m = _KISA.match(t)
+    ad = (m.group("a") or "").replace("sekmeyi geri aç", "sekmeyi aç") or _ES.get(m.group("e"), "esc bas")
+    return _say("kisayol", kisayol.yap(ad))
+
+
+def _pano(_: str):
+    from jarvis.modules import kisayol
+
+    return _say("pano", kisayol.pano())
+
+
 INTENTS: list = [
+    ("pano", re.compile(r"^(?:jarvis'?i?n? |ultron'?u?n? |senin )?(?:hud|hud'?u|panoyu|pano|panonu|panelini)(?: ekranını)? (?:aç|göster|getir)$"), _pano),
+    ("kisayol", _KISA, _kisayol),
     ("kamera", re.compile(r"^(?!.*\b(?:deme|demedim|dedi|dediğimde|bakma)\b)(?:(?:şu )?elimdeki(?: şey)? (?:ne|nedir)(?: bu)?"
                           r"|elimde (?:ne var|tuttuğum (?:şey )?(?:ne|nedir))"
                           r"|(?:kameraya|kameradan) (?:bir |bi )?bak(?: .+)?)$"), _kamera),

@@ -38,6 +38,12 @@ bak("cevap okunur, kart gösterilir", okunan == ["cevap"] and any(g.get("kart", 
 metin[0] = "peki yarın nasıl"
 ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
 bak("cevaptan sonra 8 sn adsız da dinler", komut[-1] == "peki yarın nasıl", komut)
+k = yeni(); metin[0] = "Jarvis, saat kaç?"; cagri = []; eski_yaz = k.yaz
+k.yaz = lambda w: cagri.append(len(w)) or eski_yaz(w)
+ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 0.5, 0.0008); time.sleep(0.1)
+bak("cümle biterken yazıya çevirme başlar, komut daha çalışmaz", len(cagri) == 1 and not komut, (cagri, komut))
+ver(k, 0.6, 0.03); ver(k, 1, 0.0008); bekle(k)
+bak("konuşma sürerse eksik çeviri atılır, tamamı kullanılır", len(cagri) == 2 and cagri[1] > cagri[0] and len(komut) == 1, (cagri, komut))
 k = yeni(); metin[0] = "Ultron ışığı aç"
 ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
 bak("Ultron adı komutta kalır", komut == ["Ultron, ışığı aç"], komut)
@@ -108,5 +114,15 @@ kure.baslat = lambda: True
 bak("küreyi üste al", R("küreyi üst ortaya al").speak == "Üst ortadayım." and kure.ayar()["yer"] == "ust")
 bak("dinlemeyi kapat", R("sürekli dinlemeyi kapat").intent == "dinleme" and not K.acik())
 R("hep dinle"); bak("hep dinle", K.acik())
+K.acik(False); k = yeni(); metin[0] = "Jarvis, saat kaç?"
+k.istek(True, "yeni"); k.hud(1, "yeni")
+ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
+bak("ayar kapalıyken HUD isterse dinler", len(komut) == 1 and k.saglikli(), komut)
+k.hud(1, "eski"); bak("eski HUD dinliyorsa ona yer verir", k.hud_dinliyor()); k.hud_son = -1e9
+k.istek(True, "ikinci"); k.istek(False, "yeni"); bak("biri kapatsa da öbür HUD için dinler", k.dinlemeli())
+k.istek(False, "ikinci")
+ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
+bak("HUD kapanınca susar", len(komut) == 1 and not k.saglikli(), komut)
+K.acik(True)
 print("HATALI:", bad)
 sys.stdout.flush(); os._exit(bool(bad))

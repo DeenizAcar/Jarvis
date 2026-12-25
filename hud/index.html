@@ -658,7 +658,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   const kimlik = () => "&kim=" + KIM + "&on=" + (document.visibilityState === "hidden" ? 0 : 1);
 
   async function tema() {
-    try { hud.setTheme(await (await api("/api/mod?dinle=" + (listenOn && lsNode ? 1 : 0) + kimlik(), {}, 5000)).json()); } catch (_) {}
+    try { hud.setTheme(await (await api("/api/mod?dinle=" + (playing || music ? 2 : listenOn && lsNode ? 1 : 0) + kimlik(), {}, 5000)).json()); } catch (_) {}
   }
 
   function stopAudio() {
@@ -669,6 +669,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   // Esc: ne sürüyorsa bırak (ses, düşünen istek, kayıt)
   function cancelAll() {
     if (rec) { recDiscard = true; stopRec(); }
+    if (uzak) { kulakIs(uzakBas ? "vazgec" : "kes"); uzakBas = false; }
     if (current) current.abort();
     stopAudio();
   }
@@ -714,6 +715,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   }
 
   async function startRec() {
+    if (uzak) { if (!uzakBas) { uzakBas = true; stopAudio(); kulakIs("bas"); } return; }
     if (busy || rec || pressed) return;
     pressed = true; stopAudio(); clearTimeout(releaseTimer);
     try { await ensureAudio(); await openMic(); }
@@ -729,6 +731,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   }
 
   function stopRec() {
+    if (uzakBas) { uzakBas = false; kulakIs("birak"); }
     pressed = false;
     if (rec && rec.state !== "inactive") rec.stop();
   }
@@ -748,7 +751,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   async function ask(heard, send, withMusic = false) {
     busy = true; hud.setState("thinking");
     if (heard != null) hud.setCaption(heard, "");
-    const ctl = current = new AbortController(), fill = adsiz ? async () => {} : filler();  // adsız cümle belki bana değil: "bir bakayım" deme
+    const ctl = current = new AbortController(), fill = adsiz || uzak ? async () => {} : filler();  // adsız cümle belki bana değil: "bir bakayım" deme
     try {
       const r = await (await send(ctl.signal)).json();
       await fill(r.intent === "bana_degil");
@@ -790,7 +793,31 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     return true;
   }
 
+  // ── Tek kulak: PC'de dinleyen ve konuşan `voice/kulak.py`; HUD onun durumunu gösterir, kendi mikrofonunu açmaz.
+  // Kulak çalışmıyorsa (mikrofon açılamadı, eski servis) HUD eskisi gibi kendisi dinler.
+  let uzak = false, uzakBas = false, uzakSon = 0, uzakAcik = false, ayarKapattim = false;
+  const kulakIs = (is, ek = "") => api("/api/kulak/" + is + ek, { method: "POST" }, 5000).catch(e => { $("hint").textContent = e.message; });
+  async function kulakBak() {
+    let d = null;
+    try { d = await (await api("/api/kulak?dinle=" + (listenOn ? 1 : 0) + kimlik(), {}, 3000)).json(); } catch (_) {}
+    const simdi = performance.now();
+    if (d) uzakAcik = !!d.acik;
+    if (d && d.canli) {
+      uzakSon = simdi;
+      if (!uzak && listenOn) { uzak = true; stopListen(); closeMic(); listenHint(); }
+    } else if (uzak && (!listenOn || playing || music)) uzakSon = simdi;
+    else if (uzak && simdi - uzakSon > 15000) { uzak = false; startListen(); }
+    if (!uzak || !d || !("durum" in d)) return d;
+    if (busy || playing || rec) return d;
+    if (d.durum !== state) hud.setState(d.durum);
+    if (d.durum !== "idle" || d.ben) hud.setCaption(d.sen || "", d.ben || "");
+    targetLevel = d.durum === "speaking" || d.durum === "listening" ? Math.min(1, d.seviye || 0) : 0;
+    return d;
+  }
+
   async function speak(id, withMusic = false, signal = undefined) {
+    if (uzak && !withMusic) { await kulakIs("soyle", "?id=" + id); hud.setState("speaking"); return; }
+    if (withMusic) setTimeout(tema, 50);   // müzikli özeti HUD okur: kulak sussun
     await ensureAudio();  // açılış özetinde henüz tuşa basılmamış olabilir
     // Uzun cevap cümle cümle gelir: ilki çalarken sıradaki hazırlanır
     const parca = async n => {
@@ -880,7 +907,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   }
 
   function startListen() {
-    if (lsNode || !listenOn) return Promise.resolve();
+    if (lsNode || !listenOn || uzak) return Promise.resolve();
     return lsStarting = lsStarting || buildListen().finally(() => { lsStarting = null; });
   }
   async function buildListen() {
@@ -1066,6 +1093,12 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   }
 
   function toggleListen() {
+    if (uzak) {   // kapatınca HUD'suz dinleme de susar; açınca eski ayarına döner
+      listenOn = !listenOn; localStorage.setItem(LISTEN_KEY, listenOn ? "1" : "0");
+      if (!listenOn && uzakAcik) { ayarKapattim = true; kulakIs("kapat"); }
+      else if (listenOn && ayarKapattim) { ayarKapattim = false; kulakIs("ac"); }
+      kulakBak(); listenHint(); return;
+    }
     listenOn = !listenOn; localStorage.setItem(LISTEN_KEY, listenOn ? "1" : "0");
     if (listenOn) startListen();
     else { stopListen(); closeMic(); }   // kapalıysa mikrofon gerçekten kapansın (Windows'taki mikrofon simgesi de söner)
@@ -1087,8 +1120,12 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
       if (e.code === "KeyM" && !e.repeat) toggleListen();
       else if (listenOn && !lsNode) startListen();   // ses motoru tuşla açılabildiyse
     });
-    window.addEventListener("pointerdown", () => { if (listenOn && !lsNode) startListen(); });
-    if (listenOn) startListen(); else listenHint();
+    window.addEventListener("pointerdown", () => { if (!uzak && listenOn && !lsNode) startListen(); });
+    // Önce kulağa sor: o dinliyorsa HUD mikrofonu hiç açmaz
+    (async () => {   // mikrofonu açması ~1 sn sürer; o arada HUD kendi mikrofonunu açmasın
+      for (let i = 0; i < 8; i++) { const d = await kulakBak(); if (uzak || !listenOn || !d || !("canli" in d)) return; await sleep(400); }
+    })().then(() => { if (listenOn) startListen(); if (uzak || !listenOn) listenHint(); });
+    (function dongu() { setTimeout(async () => { await kulakBak(); dongu(); }, !uzak ? 5000 : document.visibilityState === "hidden" ? 1500 : 200); })();
     window.addEventListener("keyup", e => { if (e.code === "Space" && !yaziyor(e)) { e.preventDefault(); stopRec(); } });
     cv.addEventListener("pointerdown", e => { if (resayNow()) return; cv.setPointerCapture(e.pointerId); startRec(); });
     cv.addEventListener("pointerup", stopRec);

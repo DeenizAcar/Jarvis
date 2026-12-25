@@ -227,12 +227,12 @@ def say(text, **kw):
     return cl.post("/api/chat", headers=H, json={"text": text}).json()
 
 
-r = say("yatıyorum ben artık gerisi sende olsun", run="bilgisayarı uyut")
+r = say("yatıyorum ben artık gerisi sende olsun", isler=[{"ad": "pc_uyut"}])
 check("Claude'un çevirdiği güç komutu önce sorulur", not done and "uyutayım mı" in r["speak"], r["speak"])
 r = cl.post("/api/chat", headers=H, json={"text": "evet"}).json()
 check("evet deyince yapılır", done == ["uyut"], str(done))
-r = say("kahve makinesini çalıştırıver bakalım orada", run="kahve makinesini ısıt")
-check("yapamadığı komuta 'Tamam' demez", "komutum yok" in r["speak"], r["speak"])
+r = say("kahve makinesini çalıştırıver bakalım orada", isler=[{"ad": "uygulama_ac", "a": "kahve makinesi"}])
+check("yapamadığı komuta 'Tamam' demez", "yapamadım" in r["speak"], r["speak"])
 fb.reply = FileNotFoundError("claude.exe")
 r = cl.post("/api/chat", headers=H, json={"text": "evrenin yaşı kaçtır söyler misin bana"})
 check("claude yoksa 500 değil, anlaşılır cevap", r.status_code == 200 and "ulaşamıyorum" in r.json()["speak"], str(r.status_code))

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from jarvis.modules import dosya
 from jarvis.testguard import real_effect
+from jarvis.modules import geri as geri_al
 
 log = logging.getLogger("jarvis.duzen")
 KV = "duzen_son"
@@ -110,6 +111,7 @@ def tasi(k: Path, v: list[tuple[Path, str]]) -> int:
             log.info("Taşınamadı: %s", type(e).__name__)
     if yapilan:
         kv_set(KV, json.dumps(yapilan, ensure_ascii=False))
+        geri_al.kaydet("dosya taşıma", "taşımayı geri al")
     return len(yapilan)
 
 

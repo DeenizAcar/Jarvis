@@ -182,7 +182,7 @@ def open_hud(greet: bool = False) -> bool:
     if not edge:
         return False
     url = "http://127.0.0.1:8765/hud" + ("#greet" if greet else "")
-    args = [edge, f"--app={url}", f"--user-data-dir={HUD_PROFILE}", "--window-size=900,820",
+    args = [edge, f"--app={url}", f"--user-data-dir={HUD_PROFILE}", "--window-size=1360,860", "--start-maximized",
             "--autoplay-policy=no-user-gesture-required", "--no-first-run", "--no-default-browser-check"]
     # Gözetmenin Job'undan ayrıl: servis durunca/yeniden başlayınca pencere kapanmasın.
     breakaway = 0x01000000  # CREATE_BREAKAWAY_FROM_JOB

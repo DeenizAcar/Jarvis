@@ -6,6 +6,7 @@ Kapama: adı başlığında ya da exe'sinde geçen pencerelere WM_CLOSE (nazik; 
 
 from __future__ import annotations
 
+from jarvis.modules import geri
 from jarvis.testguard import real_effect
 import json
 import logging
@@ -126,12 +127,15 @@ def open_app(spoken: str, focus: bool = True) -> str | None:
         return None
     name, app_id = hit
     before = {h for h, _t, _e in _windows()} if focus else set()
+    kapaliydi = focus and not _close_targets(spoken)[1]  # açık penceresi varsa "geri al" onları da kapatmasın
     try:
         os.startfile(f"shell:AppsFolder\\{app_id}")  # noqa: S606
     except OSError as e:
         log.warning("%s açılamadı: %s", name, e)
         return None
     log.info("Uygulama açıldı: %s", name)
+    if focus:
+        geri.kaydet("Açık olan başka pencereleri de kapatmamak için bunu" if not kapaliydi else "uygulama", f"{spoken} kapat" if kapaliydi else None)
     if focus:
         focus_app(name, before)
     return display(name)
@@ -220,4 +224,5 @@ def close_app(spoken: str) -> tuple[str, int] | None:
     for hwnd in wins:
         ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
     log.info("Kapatılan pencere: %d (%s)", len(wins), shown)
+    geri.kaydet("uygulama", f"{spoken} aç")
     return shown, len(wins)

@@ -470,7 +470,7 @@ isik|ışığı kapat ve iyi geceler|('light', 0)
 -|uçak modu aç
 -|karanlık modu aç
 -|sessiz modu kapat
--|yeni sekme aç
+kisayol|yeni sekme aç
 -|10 dakika yürüdüm
 -|5 dakikaya geliyorum
 -|saat 3te yattım

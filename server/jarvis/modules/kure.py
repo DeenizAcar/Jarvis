@@ -13,6 +13,7 @@ import logging
 import subprocess
 import sys
 import threading
+import time
 
 from jarvis.testguard import real_effect
 
@@ -44,6 +45,16 @@ def _kaydet(**k) -> dict:
         d = {**ayar(), **k}
         kv_set(KV, json.dumps(d))
         return d
+
+
+son: dict = {"durum": "idle", "sen": "", "ben": "", "seviye": [], "t": 0.0}  # HUD da aynı durumu gösterir (GET /api/kulak)
+
+
+def anlik() -> dict:
+    """HUD için: durum, son cümleler, o anki ses yüksekliği."""
+    v = son["seviye"]
+    i = int((time.monotonic() - son["t"]) * 30)
+    return {"durum": son["durum"], "sen": son["sen"], "ben": son["ben"], "seviye": v[i] if len(v) > 1 and i < len(v) else v[0] if len(v) == 1 else 0}
 
 
 def _yolla(**k) -> None:
@@ -80,9 +91,9 @@ def _oku(p: subprocess.Popen) -> None:
 
             kulak.acik(bool(d["ac"]))
         elif olay == "hud":
-            from jarvis import service
+            from jarvis.modules import kisayol
 
-            threading.Thread(target=service.open_hud, daemon=True).start()
+            threading.Thread(target=kisayol.pano, daemon=True).start()
 
 
 @real_effect(True)
@@ -127,12 +138,16 @@ def renk_yolla() -> None:
 
 def kart(sen: str | None = None, ben: str | None = None, baslik: str = "", sure: float = 8) -> None:
     """Kürenin yanındaki kart. sure=0 kapatır; None olan satır boş kalır."""
+    if sure:
+        son.update(sen=(sen or "")[:300], ben=(ben or "")[:900])
     _yolla(kart={"sen": (sen or "")[:220], "ben": (ben or "")[:600], "baslik": baslik, "sure": sure})
 
 
 def seviye(v: list[float]) -> None:
     """Ses yüksekliği: tek değer = mikrofon (anlık), uzun liste = okunan sesin 30 fps zarfı, boş = bitti."""
-    _yolla(seviye=[round(float(x), 2) for x in v[:9000]])
+    v = [round(float(x), 2) for x in v[:9000]]
+    son.update(seviye=v, t=time.monotonic())
+    _yolla(seviye=v)
 
 
 def yer(ad: str) -> bool:
@@ -167,6 +182,7 @@ def durum(d: str) -> None:
     if d == "idle" and core.running():
         d = "working"  # HUD sustu ama bilgisayar ajanı iş başında
     if d in DURUMLAR:
+        son["durum"] = d
         _yolla(durum=d)
 
 

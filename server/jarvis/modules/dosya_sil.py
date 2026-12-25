@@ -16,6 +16,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 from jarvis.modules import dosya
+from jarvis.modules import geri as geri_al
 from jarvis.testguard import real_effect
 
 log = logging.getLogger("jarvis.dosya_sil")
@@ -91,6 +92,7 @@ def sil(yol: str) -> str:
         return f"{p.name} silinemedi; açık olabilir ya da yönetici izni istiyordur."
     kv_set(KV, json.dumps({"yol": str(p), "t": time.time()}))
     log.info("Geri Dönüşüm Kutusu'na: %s", p.name)
+    geri_al.kaydet("dosya", "sildiğini geri getir")
     return f"Sildim: {p.stem if p.suffix.lower() in ('.lnk', '.url') else p.name}. Geri Dönüşüm Kutusu'nda, \"sildiğini geri getir\" dersen döner."
 
 

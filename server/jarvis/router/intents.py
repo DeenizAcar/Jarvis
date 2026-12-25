@@ -969,7 +969,7 @@ def _isik(t: str) -> RouterReply:
     if m.group("q"):
         lv = smartthings.level()
         if lv is None:
-            return _say("isik", "Işığın durumunu okuyamadım.")
+            return _say("isik", smartthings.YOK if smartthings.cevrimdisi else "Işığın durumunu okuyamadım.")
         return _say("isik", "Işık kapalı." if lv == 0 else f"Işık yüzde {lv}.")
     op = m.group("op") or ""
     if m.group("n"):
@@ -983,6 +983,10 @@ def _isik(t: str) -> RouterReply:
     else:
         up = op in ("artır", "yükselt", "biraz aç", "aç biraz")
         ok, lv, real = commands.light(delta=25 if up else -25)
+    if not ok and smartthings.mesgul:
+        return _say("isik", "Sen fareyi kullanırken ışığa dokunamadım. Bir daha söyle.")
+    if not ok and smartthings.cevrimdisi:
+        return _say("isik", smartthings.YOK)
     if not ok and real is not None and lv is not None:  # betik çalıştı ama seviye tutmadı: gerçeği söyle
         now = "kapalı" if real == 0 else f"yüzde {real}"
         return _say("isik", f"Işığı yüzde {lv} yapamadım, şu an {now}. Bir daha söylersen tekrar denerim.")
@@ -1221,11 +1225,20 @@ def _zaman(t: str) -> RouterReply | None:
     what = ham.removesuffix(" diye")  # "çöpü at diye hatırlat"
     unit_s = "dakika" if unit == "dk" else unit
     amount = ("yarım" if n == 0.5 else "çeyrek" if n == 0.25 else str(int(n)))
-    text = f"Hatırlatma: {what}." if what else f"{amount} {unit_s} doldu."
+    soz, oku = _hatirlat_sozu(ham)
+    text = oku or (f"Hatırlatma: {what}." if what else f"{amount} {unit_s} doldu.")
     at = commands.add_timer(sec, text, from_phone=_original["phone"])
     tail = "" if not ham else f" {ham}" if ham != what else f" {what} için"
-    return _say("zamanlayici", f"Tamam, {amount} {unit_s} sonra{tail} haber vereceğim.",
+    return _say("zamanlayici", f"Tamam, {amount} {unit_s} sonra{soz or tail + ' haber vereceğim'}.",
                 f"⏱ {at:%H:%M:%S}: {text}")
+
+
+def _hatirlat_sozu(what: str) -> tuple[str, str]:
+    """("cevaptaki söz", "vakti gelince okunan"). "çayı kapatmamı söyle" → "çayı kapatmanı hatırlatacağım"."""
+    if m := re.search(r"^(.*m[ae])m([ıi])$", what):
+        sen = f"{m.group(1)}n{m.group(2)}"
+        return f" {sen} hatırlatacağım", f"{sen[0].upper().replace('I', 'İ') if sen[0] == 'i' else sen[0].upper()}{sen[1:]} hatırlatmamı istemiştin."
+    return "", ""
 
 
 def _saat_hatirlat(t: str) -> RouterReply | None:
@@ -1250,10 +1263,11 @@ def _saat_hatirlat(t: str) -> RouterReply | None:
         at += timedelta(days=1)
     ham = (m.group("what") or "").strip()
     what = ham.removesuffix(" diye")
-    commands.add_timer(int((at - now).total_seconds()), f"Hatırlatma: {what}." if what else f"Saat {h:02d}:{mi:02d} oldu.",
+    soz, oku = _hatirlat_sozu(ham)
+    commands.add_timer(int((at - now).total_seconds()), oku or f"Hatırlatma: {what}." if what else f"Saat {h:02d}:{mi:02d} oldu.",
                        from_phone=_original["phone"])
     when = "yarın " if at.date() > now.date() else ""
-    return _say("zamanlayici", f"Tamam, {when}saat {h:02d}:{mi:02d} civarı{'' if not ham else ' ' + ham if ham != what else ' ' + what + ' için'} haber vereceğim.")
+    return _say("zamanlayici", f"Tamam, {when}saat {h:02d}:{mi:02d} civarı{soz or ('' if not ham else ' ' + ham if ham != what else ' ' + what + ' için') + ' haber vereceğim'}.")
 
 
 def _zaman_durum(_: str) -> RouterReply:
@@ -2002,6 +2016,20 @@ def _route(text: str, phone: bool = False, from_model: bool = False) -> RouterRe
         return RouterReply(replies[0].intent, " ".join(r.speak for r in replies), "\n".join(r.display for r in replies),
                            next((r.action for r in replies if r.action), None), urls)
     return _route_one(text, phone, from_model)
+
+
+def tek_komut(text: str, phone: bool = False) -> RouterReply | None:
+    """Komut listesinden seçilmiş iş (router/liste.py): bölünmez, ajana not olarak eklenmez."""
+    from jarvis.modules import ultron
+
+    _ctx.set({"phone": phone, "model": True, "text": text})
+    t = _clean(text)
+    r = _match(t)
+    for v in _variants(t) if r is None else []:
+        r = r or _match(v)
+    if r is not None and ultron.aktif():
+        r.speak = ultron.sade(r.speak)
+    return r
 
 
 def _route_one(text: str, phone: bool = False, from_model: bool = False) -> RouterReply | None:
