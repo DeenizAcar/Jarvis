@@ -538,6 +538,13 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Gösteri** `modules/gosteri.py` ("kendini göster"): hiçbir iş yapmaz, ayar ve gerçek mod değişmez (`kure.sahne` geçici renk), kişisel kartlar gizlenir. "Dur", Tab ya da yeni komut bitirir.
 - HUD'u canlı yapıya bağlı durumlarla görmek: `scripts/olcum/hud_gor.py <resim klasörü>` (gerçek Chrome, sahte kulak, ~25 sn); hızlı bakış `index.html?durum=speaking&ek=oku#demo` (`canli|gorev|oku|sahne`).
 
+## PC kurulum dosyası (26 Ara, `kurulum/`, test `tests/test_kurulum.py`)
+- `kurulum\derle.ps1` → `dist\Jarvis-Kurulum-<sürüm>.exe` (Inno Setup 6; sürüm Android `versionName`'den). Pakete yalnız commit'lenmiş dosyalar girer.
+  İçinde Jarvis + `uv.exe`; Python ve paketler kurarken iner (`kur.ps1`, `uv.lock` sürümleriyle). Hepsi içinde olamaz: açılınca 2,4 GB, GitHub sınırı 2 GB.
+  PyInstaller kullanma: küre, şerit, Wispr ve canlı kamera `sys.executable -m jarvis…` ile açılıyor.
+- Kısayol `jarvis-service.exe --hud` (servisi gerekirse başlatır, HUD'u açar). Durdurma olayı bütün kopyalarda ortak: bu PC'de geliştirme servisi açıkken kurulu kopya ikinci servis başlatmaz.
+- Koda yeni sabit yol (`C:\GitHub\…`) yazma: `SERVER_DIR`'den türet. `server/data` ve `config.toml` dışında kurulu klasöre veri yazan bir şey eklersen `[InstallDelete]`'e bak.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

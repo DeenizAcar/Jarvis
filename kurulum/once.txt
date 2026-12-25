@@ -1,0 +1,9 @@
+﻿Kurulumdan önce bilmen gerekenler
+
+• İnternet gerekir. Kurulum Python'u ve paketleri indirir: NVIDIA ekran kartlı bilgisayarda diskte yaklaşık 2,5 GB, kartsızda yaklaşık 0,6 GB. İlk açılışta ses tanıma modeli de iner (yaklaşık 1,6 GB).
+
+• Jarvis açıkken mikrofonu dinler. Konuşma bu bilgisayarda yazıya çevrilir; adıyla seslenilmeyen sözler saklanmaz. Kapatmak için "sürekli dinlemeyi kapat" de.
+
+• Yönetici izni gerekmez, yalnız senin Windows hesabına kurulur.
+
+• Var olan ayarların ve hafızan güncellemede korunur.

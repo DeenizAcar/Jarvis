@@ -1,5 +1,15 @@
 # Kurulum notları
 
+## Hızlı yol: kurulum dosyası (26 Ara 2026)
+GitHub'da release sayfasından `Jarvis-Kurulum-<sürüm>.exe` indir, çalıştır. Yönetici izni gerekmez, Jarvis
+`%LOCALAPPDATA%\Programs\Jarvis`'e kurulur. Python ve paketler kurarken iner (NVIDIA kartlı PC'de ~2,5 GB, kartsızda ~0,6 GB).
+- Dosya imzalı değil: Windows "Kişisel bilgisayarınızı korudu" derse **Ek bilgi → Yine de çalıştır**.
+- Claude anahtarı ve telefon eşleştirme kurulumdan sonra: Başlat menüsü → Jarvis → "Sonraki adımlar".
+- Ayar ve hafıza güncellemede korunur, kaldırırken ayrıca sorulur. `C:\GitHub\Jarvis` gibi kaynak kod klasörünün üstüne kurmaz.
+- Yeni sürüm üretmek: commit'le, `.\kurulum\derle.ps1` → `dist\Jarvis-Kurulum-<sürüm>.exe`.
+
+Aşağısı kaynak koddan kurulum (geliştirme bilgisayarı).
+
 ## Aşama 0 — PC servisi + Tailscale + claude -p
 
 ### 1. Tailscale (PC)

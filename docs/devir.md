@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **26 Ara gece, GitHub release 0.8.6 + PC kurulum dosyası** (Deniz istedi; CLAUDE.md "PC kurulum dosyası"). Release'te APK ve `Jarvis-Kurulum-0.8.6.exe`. Denendi (bu PC'de, sessiz kurulum, ayrı klasör):
+  sıfırdan indirerek kurma (208 sn), sunucu ve ekran kartlı ses tanıma, kart yokmuş gibi kurma ve işlemcide ses tanıma, çalışırken güncelleme (hafıza ve ayar kaldı), kaldırma. **Denenmedi:** başka bir bilgisayar,
+  sihirbazın pencereleri elle, kısayoldan servisi açıp konuşma (bu PC'de geliştirme servisi açık olduğu için ikinci servis başlamaz). Release'ler elle açılıyor.
+
 - **26 Ara, 3. tur GÜZELLİK yapıldı; üç tur da bitti** (CLAUDE.md "Güzellik turu"), APK 0.8.6 (29) derlendi. HUD gerçek Chrome'da sahte kulakla, küre kartı resimle denendi; 36 test dosyası geçti.
   **Denenmedi:** üç turun da gerçek mikrofon, hoparlör ve gerçek görevle hali; gösteri sesli hiç oynatılmadı. Sıradaki: Deniz'in tek listeyi denemesi (`docs/test-listesi.md` en baş, 11 madde), sonra kayıtlarla düzeltme.
 

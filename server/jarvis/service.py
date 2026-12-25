@@ -7,6 +7,7 @@ Kendisi sunucu değildir, gözetmendir:
 - `scripts\\jarvis-servis.ps1 durdur` adlandırılmış olayı (STOP_EVENT_NAME) tetikleyince
   sunucuyu alt süreçleriyle birlikte kapatır ve 0 koduyla çıkar.
 - Aynı olay tek kopya kilididir: ikinci bir kopya hemen çıkar.
+- `--hud` (kurulum dosyasının "Jarvis" kısayolu): servis kapalıysa başlatır, hazır olunca HUD'u açar; açıksa yalnız HUD'u açar.
 
 pythonw altında sys.stdout/sys.stderr None'dır; burada print kullanılmaz.
 """
@@ -193,8 +194,8 @@ def open_hud(greet: bool = False) -> bool:
     return True
 
 
-def _hud_when_ready(log: logging.Logger, stop: "_StopEvent") -> None:
-    """Oturum açılışında: sunucu cevap verince HUD'u aç (açılış özeti onu seslendirir)."""
+def _hud_when_ready(log: logging.Logger, stop: "_StopEvent", greet: bool = True) -> None:
+    """Sunucu cevap verince HUD'u aç. greet: oturum açılışı (açılış özeti seslendirilir)."""
     import urllib.request
 
     deadline = time.monotonic() + 300  # Tailscale + Whisper ısınması uzun sürebilir
@@ -202,7 +203,7 @@ def _hud_when_ready(log: logging.Logger, stop: "_StopEvent") -> None:
         try:
             with urllib.request.urlopen("http://127.0.0.1:8765/health", timeout=3) as r:
                 if r.status == 200:
-                    log.info("HUD açılıyor (açılış özeti)." if open_hud(greet=True) else "Edge bulunamadı, HUD açılamadı.")
+                    log.info("HUD açılıyor%s." % (" (açılış özeti)" if greet else "") if open_hud(greet) else "Edge bulunamadı, HUD açılamadı.")
                     return
         except OSError:
             pass
@@ -214,7 +215,10 @@ def _hud_when_ready(log: logging.Logger, stop: "_StopEvent") -> None:
 def main() -> int:
     log = _setup_logging()
     stop = _StopEvent()
+    hud = "--hud" in sys.argv[1:]
     if stop.already_running:
+        if hud:
+            _hud_when_ready(log, stop, greet=False)
         log.info("Jarvis servisi zaten çalışıyor; bu kopya çıkıyor.")
         return 0
 
@@ -228,7 +232,9 @@ def main() -> int:
         log.warning("Job nesnesi kurulamadı: gözetmen zorla öldürülürse sunucu yetim kalabilir.")
     # Görev Zamanlayıcı "--login" ile çalıştırır: sadece oturum açılışında HUD + açılış özeti
     # (elle "baslat"ta ve çökme sonrası yeniden başlatmada açılmaz).
-    if "--login" in sys.argv[1:]:
+    if hud:
+        threading.Thread(target=_hud_when_ready, args=(log, stop, False), daemon=True, name="hud").start()
+    elif "--login" in sys.argv[1:]:
         from jarvis.config import load_config
 
         try:

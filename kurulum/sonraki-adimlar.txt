@@ -1,0 +1,19 @@
+﻿Jarvis kuruldu. Basit komutlar hemen çalışır. Gerisi için:
+
+1. SORULARA CEVAP (Claude)
+   Bilgisayarda Claude Code kurulu olmalı (claude.com/claude-code).
+   Windows Terminal'de:  claude setup-token
+   Çıkan anahtarı kopyala, hiçbir yere yapıştırma.
+   Sonra Başlat menüsünden "Claude anahtarını kaydet"i aç: anahtarı panodan alır, panoyu temizler.
+   Bitince "Jarvis'i durdur", sonra "Jarvis".
+
+2. TELEFON
+   Bilgisayara ve telefona Tailscale kur, ikisinde de aynı hesapla gir.
+   Telefona Jarvis APK'sını kur (GitHub'da release sayfasında).
+   Başlat menüsünden "Telefonu eşleştir"i aç, çıkan 6 haneli kodu telefona yaz.
+   Telefon bağlanamazsa Windows güvenlik duvarı izni gerekir: docs/kurulum.md, "Güvenlik duvarı".
+
+3. AYARLAR
+   Başlat menüsünden "Jarvis ayarları". Değişiklikten sonra Jarvis'i durdurup yeniden aç.
+
+HUD Microsoft Edge ile açılır; ilk açılışta mikrofon iznini ver.
