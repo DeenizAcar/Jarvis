@@ -8,7 +8,9 @@ os.environ["JARVIS_DATA_DIR"], os.environ["JARVIS_NO_SCHEDULER"] = tempfile.mkdt
 sys.stdout.reconfigure(encoding="utf-8")
 from jarvis.agent import apps  # noqa: E402
 
-RESOLVE = apps.resolve
+from jarvis.modules import pc as _pc  # noqa: E402
+
+RESOLVE, AC = apps.resolve, getattr(_pc.open_url, "__wrapped__", _pc.open_url)
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "olcum"))
 import harness as H  # noqa: E402
 from jarvis.agent import core, winio  # noqa: E402
@@ -141,5 +143,17 @@ for c in ("Sürekli aşağı kaydırma devam et.", "Ultron, iki kat hızlanarak 
 K._kay["acik"] = False; r = I.route("aşağı kaydırma"); ok("'aşağı kaydırma' kaydırmaz", not K._kay["acik"], r)
 geri.yeni(); I.route("sekmeyi kapat"); geri.yeni(); geri.bitti("ajan", "Durdum."); geri.yeni(); geri.bitti("ajan", "Başlıyorum."); bas.clear(); r = I.route("geri aç")
 ok("araya görev ve dur girse de geri aç sekmeyi açar", bas == ["ctrl+shift+t"], bas, r)
+# ── 20:08 denemesi ──
+from jarvis.voice import deneme  # noqa: E402
+for c in ("Jarvis, deneme kaydını başlattı.", "Ultron, deneme kaydını başlatır mısın?", "deneme kaydına başla"):
+    deneme.bitir(); r = I.route(c); ok(f"kayıt başlar: {c}", deneme.acik() and r.intent == "deneme", r)
+deneme.bitir(); I.route("deneme kaydını başlatma"); ok("'başlatma' başlatmaz", not deneme.acik())
+K._kay["acik"] = False; r = I.route("Yavaş yavaş sürekli aşağı kaydırmaya başla."); ok("kaydırmaya başla yerel", r and r.intent == "kaydir" and K._kay["acik"], r)
+r = I.route("Ultron, kaydırmayı iki kat daha hızlandır diyorum sana."); ok("hızlandır diyorum sana", r and r.speak == "Hızlandırdım.", r)
+K._kay["acik"] = False; bas.clear(); on[:] = [1, "Bir Video - YouTube - Google Chrome", "chrome.exe"]; r = I.route("Videoyu durdur.")
+ok("videoyu durdur ajansız", bas == ["k"] and r.intent == "video", bas, r)
+bas.clear(); on[1] = "Ödev - Google Dokümanlar - Google Chrome"; I.route("Videoyu durdur."); ok("YouTube değilse tuşa basılmaz", bas == [], bas)
+on[1] = "YouTube - Google Chrome"; geri.yeni(); AC("https://www.youtube.com")
+bas.clear(); geri.yeni(); r = I.route("geri al"); ok("aynı sekmede açılan sayfa geri alınır", bas == ["alt+left"], bas, r)
 print("\nHATALI:", bad)
 sys.exit(bool(bad))

@@ -147,6 +147,17 @@ def kaydir_hiz(fark: int) -> str | None:
     return "Hızlandırdım." if fark > 0 else "Yavaşlattım."
 
 
+def video(t: str) -> str | None:
+    """Önde YouTube videosu varsa k tuşu (oynat/duraklat). Başka sayfada tuşun ne yapacağı belli değil: None."""
+    h, baslik, exe = _on()
+    if h and _benim(baslik):
+        h, baslik, exe = _arkadaki(True) or (h, baslik, exe)
+    if exe not in TARAYICI or not re.search(r".+ - YouTube\b", baslik):
+        return None
+    _bas("k")
+    return "Durdurdum." if re.search(r"durdur|duraklat", t) else "Devam ettirdim."
+
+
 def kaydir_dur() -> bool:
     vardi, _kay["acik"] = _kay["acik"], False
     return vardi

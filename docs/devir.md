@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **25 Ara 20:15:** Deniz'in ilk "deneme kaydını başlat"ı "başlattı" duyulduğu için BAŞLAMAMIŞTI; düzeldi, canlıda doğrulandı. "videoyu durdur" (YouTube'da k tuşu), "… diyorum sana", aynı sekmede
+  açılan sayfayı geri alma eklendi. **Bekleyen:** Deniz'in deneme kaydı (`server/data/deneme`).
+
 - **25 Ara 20:15: yanlış "dur" düzeltildi, deneme kaydı eklendi.** Önceki "dur" dinleyicisi Jarvis'in kendi sesini "dur" sanıyordu. **Sıradaki:** Deniz "deneme kaydını başlat" deyip dener;
   sonra `server/data/deneme/kayit.jsonl` + wav'larla duyma hatalarını (ör. "genelci" = "geri aç") gerçek sesle ölç, ipucu/mikrofon/bulut seçeneklerini orada karşılaştır.
 

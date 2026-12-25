@@ -1910,9 +1910,11 @@ def _variants(t: str) -> list[str]:
     harfli = " ".join(_HARF_MAP.get(w.translate(_ASCII), w) for w in t.split())
     if harfli != t:
         out += [harfli, *_simplify(harfli)]
-    if m := re.match(r"^(?!.*\b(?:bilgisayar|pc|laptop|sistem|makine))(.{3,40}(?:[ıiuü])) kapattı$", t):
+    if m := re.match(r"^(?!.*\b(?:bilgisayar|pc|laptop|sistem|makine))(.{3,40}(?:[ıiuü])) (kapat|başlat|azalt)tı$", t):
         # Whisper "kapat"ı böyle yazıyor: "geri bildirim merkezini kapattı". Güç hariç: "bilgisayarı kapattı" bir anlatı olabilir, Ultron onay sormaz
-        out.append(f"{m.group(1)} kapat")
+        out.append(f"{m.group(1)} {m.group(2)}")
+    if m := re.match(r"^(.{4,}?) (?:diyorum|dedim)(?: sana)?$", t):  # "iki kat daha hızlandır diyorum sana"
+        out += [m.group(1), *_simplify(m.group(1))]
     return [v for v in dict.fromkeys(x.strip() for x in out) if v and v != t]
 
 

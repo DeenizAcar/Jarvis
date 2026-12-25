@@ -467,6 +467,9 @@ def open_url(url: str, monitor: str | None = None) -> bool:
     from jarvis.modules import kisayol
 
     if not monitor and kisayol.ayni_sekme(url):
+        from jarvis.modules import geri
+
+        geri.kaydet("sayfa", "önceki sayfa")
         return True
     browser = _default_browser() if monitor else None
     try:
