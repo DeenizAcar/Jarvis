@@ -14,12 +14,18 @@ from jarvis.modules import belge, canli, ders, dosya, duzen, sinav, takip
 from jarvis.router.ek_pc import _ctx, _say
 
 
+def _ultron() -> bool:
+    from jarvis.modules import ultron
+
+    return ultron.aktif()
+
+
 def _onayla(intent: str, soru: str | tuple[str, str], is_: str, **data):
-    """Jarvis modunda (ve cümleyi Claude yazdıysa) önce sorar; Ultron'da doğrudan yapar."""
+    """Jarvis modunda önce sorar; Ultron'da doğrudan yapar (cümleyi Claude çevirdiyse de: 25 Ara, Deniz "ödeme dışında onay istemesin")."""
     from jarvis.modules import ultron
     from jarvis.router import pending
 
-    if ultron.aktif() and not _ctx()["model"]:
+    if ultron.aktif():
         return EVET[is_](data)
     pending.ask(is_, **data)
     return _say(intent, *((soru,) if isinstance(soru, str) else soru))
@@ -42,7 +48,7 @@ def _kaydet(t: str):
         return _say("ders", "Telefondan ders kaydı için Jarvis uygulamasını güncellemen gerekiyor.")
     ad = (_KAYDET.match(t).group("ad") or "").strip()
     ad = ad[:1].replace("i", "İ").upper() + ad[1:]
-    if c["model"]:
+    if c["model"] and not _ultron():
         from jarvis.router import pending
 
         pending.ask("ders_kaydet", ad=ad)
@@ -242,11 +248,14 @@ def _tikla(t: str):
     if _ctx()["phone"] and "ekranda" not in t:
         return None
     ne = _asil(_TIKLA.replace("tıkla)$", r"tıkla)[\s.!]*$")) or re.match(_TIKLA, t).group(1)
-    if _ctx()["model"]:
+    if _ctx()["model"] and not _ultron():
         return _onayla("tikla", f"Ekranda \"{ne}\" yazısına tıklayayım mı?", "tikla", ne=ne)
     s, risk = ocr.tikla(ne)
-    if risk:
-        return _onayla("tikla", f"Bu şunu yapacak: {risk}. Tıklayayım mı?", "tikla", ne=ne)
+    if risk:  # Ultron'da buraya yalnız ödeme düşer: o her zaman sorulur
+        from jarvis.router import pending
+
+        pending.ask("tikla", ne=ne)
+        return _say("tikla", f"Bu şunu yapacak: {risk}. Tıklayayım mı?")
     return _say("tikla", s) if s else None  # bulunamadı: bilgisayar ajanı ya da Claude denesin
 
 
@@ -261,7 +270,7 @@ def _kamera_ac(_: str):
     c = _ctx()
     if c["phone"]:
         return None
-    if c["model"]:
+    if c["model"] and not _ultron():
         from jarvis.router import pending
 
         pending.ask("canli_kamera")

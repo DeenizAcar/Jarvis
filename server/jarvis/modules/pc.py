@@ -200,8 +200,8 @@ def media_key(name: str, times: int = 1) -> None:
 
 
 # ── Sistem sesi: Core Audio (IAudioEndpointVolume, ctypes COM; ek paket yok) ─────────────────────────────
-def _endpoint_volume():
-    """Varsayılan çıkış aygıtının IAudioEndpointVolume işaretçisi ve vtable'ı (yoksa None)."""
+def _aygit():
+    """Varsayılan çıkış aygıtı (IMMDevice) ve COM çağırıcı."""
     import uuid
 
     ole32 = ctypes.OleDLL("ole32")
@@ -218,10 +218,55 @@ def _endpoint_volume():
 
     dev = ctypes.c_void_p()
     call(enum, 4, 0, 1, ctypes.byref(dev), types=(ctypes.c_int, ctypes.c_int, ctypes.c_void_p))  # eRender, eMultimedia
+    return dev, call
+
+
+def _endpoint_volume():
+    """Varsayılan çıkış aygıtının IAudioEndpointVolume işaretçisi ve çağırıcı."""
+    import uuid
+
+    dev, call = _aygit()
+    guid = lambda s: (ctypes.c_byte * 16).from_buffer_copy(uuid.UUID(s).bytes_le)  # noqa: E731
     vol = ctypes.c_void_p()
     call(dev, 3, guid("5CDF2C82-841E-4546-9722-0CF74078229A"), 23, None, ctypes.byref(vol),
          types=(ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p))
     return vol, call
+
+
+@real_effect(None)
+def uygulama_sesi(exe: str, yuzde: int | None = None, fark: int = 0) -> int | None:
+    """Tek programın Windows ses karıştırıcısındaki düzeyi (ör. spotify.exe). Yeni yüzde; program ses çıkarmıyorsa None."""
+    import uuid
+
+    from jarvis.voice.gorusme import surecler
+
+    pidler = {p for p, ad in surecler() if ad == exe}
+    if not pidler:
+        return None
+    guid = lambda s: (ctypes.c_byte * 16).from_buffer_copy(uuid.UUID(s).bytes_le)  # noqa: E731
+    P, sonuc = ctypes.c_void_p, None
+    try:
+        dev, call = _aygit()
+        man, enum, n = P(), P(), ctypes.c_int()
+        call(dev, 3, guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), 23, None, ctypes.byref(man), types=(P, ctypes.c_uint, P, P))
+        call(man, 5, ctypes.byref(enum), types=(P,))        # IAudioSessionManager2.GetSessionEnumerator
+        call(enum, 3, ctypes.byref(n), types=(P,))
+        for i in range(n.value):
+            s, s2, vol, pid, v = P(), P(), P(), wintypes.DWORD(), ctypes.c_float()
+            call(enum, 4, i, ctypes.byref(s), types=(ctypes.c_int, P))
+            call(s, 0, guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), ctypes.byref(s2), types=(P, P))
+            call(s2, 14, ctypes.byref(pid), types=(P,))     # IAudioSessionControl2.GetProcessId
+            if pid.value not in pidler:
+                continue
+            call(s, 0, guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), ctypes.byref(vol), types=(P, P))
+            call(vol, 4, ctypes.byref(v), types=(P,))       # ISimpleAudioVolume.GetMasterVolume
+            yeni = max(0, min(100, round(v.value * 100) + fark if yuzde is None else yuzde))
+            if yuzde is not None or fark:
+                call(vol, 3, yeni / 100, None, types=(ctypes.c_float, P))
+            sonuc = yeni
+    except OSError as e:
+        log.warning("Uygulama sesi ayarlanamadı: %s", e)
+    return sonuc
 
 
 @real_effect(None)

@@ -3,6 +3,7 @@ package com.deniz.jarvis.push
 import com.deniz.jarvis.JarvisApp
 import com.deniz.jarvis.Notifications
 import com.deniz.jarvis.data.CalendarSync
+import com.deniz.jarvis.data.TakvimSil
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -20,8 +21,14 @@ class JarvisMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         // Görünmez istek: PC takvimi istiyor (ör. sabah özetinden önce). Bu metot zaten arka plan
         // iş parçacığında çalışır; FCM ~20 sn tanır.
-        if (message.notification == null && message.data["action"] == "calendar_sync") {
+        val is_ = message.data["action"]
+        if (message.notification == null && is_ in setOf("calendar_sync", "calendar_delete", "calendar_undo")) {
             val app = application as JarvisApp
+            // Takvimi yalnız eşleşmiş telefonda değiştir; PC sonucu yeniden gönderilen takvimden anlar
+            if (app.settings.token != null) runCatching {
+                if (is_ == "calendar_delete") TakvimSil.sil(this, message.data["ids"].orEmpty().split(",").mapNotNull { it.toLongOrNull() })
+                if (is_ == "calendar_undo") TakvimSil.geri(this)
+            }.onFailure { android.util.Log.w("Jarvis", "Takvim değiştirilemedi", it) }
             runBlocking {
                 withTimeoutOrNull(15_000) {
                     runCatching { CalendarSync.sync(this@JarvisMessagingService, app.settings, app.api, force = true) }

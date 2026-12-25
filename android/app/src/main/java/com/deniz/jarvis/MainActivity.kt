@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import com.deniz.jarvis.data.CalendarSync
+import com.deniz.jarvis.data.TakvimSil
 import com.deniz.jarvis.ui.JarvisRoot
 import com.deniz.jarvis.ui.JarvisTheme
 import com.deniz.jarvis.ui.MainViewModel
@@ -31,6 +32,8 @@ class MainActivity : ComponentActivity() {
                 add(Manifest.permission.POST_NOTIFICATIONS)
             }
             if (!CalendarSync.hasPermission(this@MainActivity)) add(Manifest.permission.READ_CALENDAR)
+            // Silme ("takvimden … sil"). Okuma izni verilmişse Android bunu sormadan verir (aynı izin grubu)
+            if (!TakvimSil.izinli(this@MainActivity)) add(Manifest.permission.WRITE_CALENDAR)
         }
         if (missing.isNotEmpty()) askPermissions.launch(missing.toTypedArray())
         if (savedInstanceState == null) handleAction(intent)

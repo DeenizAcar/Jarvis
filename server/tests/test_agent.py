@@ -48,7 +48,8 @@ class FakeUia:
 
 uia.Uia = FakeUia
 PLAN: list = []
-gemini.generate = lambda models, system, text, img, schema, timeout=45: (PLAN.pop(0), "sahte")
+gemini.generate = lambda models, system, text, img, schema, timeout=45: (
+    {"ne": "doğru öğe", "istenen": True} if "istenen" in schema["properties"] else PLAN.pop(0), "sahte")  # ilki silme denetimi
 
 
 class FakeOverlay:

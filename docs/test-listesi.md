@@ -1,5 +1,14 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
+## 25 ARA AKŞAMI: önce bunlar
+- [ ] 1. Telefonda **0.8.3**'ü kur ve Jarvis'i bir kez aç (takvimden silmek için şart).
+- [ ] 2. "Ultron, GitHub Desktop'ı aç" → 10-15 sn bekle → adını söylemeden "kapatır mısın" → kapanmalı. Bir de o konuşurken dene.
+- [ ] 3. Discord'da sesli konuşurken arkadaşınla konuş → karışmamalı. "Ultron, sesi kıs" → yapmalı.
+- [ ] 4. "Esc ne işe yarar", "IEU Learn'de ödevim var mı" → okunuşa bak. Yanlışsa: "… kelimesini … diye oku".
+- [ ] 5. Takvime "deneme" diye bir etkinlik koy, Jarvis'i telefonda aç. "Ultron, takvimden denemeyi sil" → sormadan silmeli → "takvimi geri al" → geri gelmeli.
+- [ ] 6. "Ultron, spotify sesini yüzde 20 azalt" → yalnız Spotify kısılmalı.
+- [ ] 7. Ultron'a silme/taşıma işi ver → onay istememeli.
+
 ## EVDE İLK DENEME (24 Ara): buradan başla, sırayla
 Takılırsan o adımı atla, "3. adım olmadı, şunu dedi" diye yaz. Aşağıdaki numaralı bölümler ayrıntı içindir.
 

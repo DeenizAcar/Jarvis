@@ -19,6 +19,8 @@ data class CalendarEventDto(
     @SerialName("all_day") val allDay: Boolean,
     val location: String?,
     val calendar: String?,
+    val id: Long = 0,
+    val repeats: Boolean = false,
 )
 
 @Serializable
@@ -56,6 +58,9 @@ object CalendarSync {
             CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
             CalendarContract.Instances.STATUS,
             CalendarContract.Instances.SELF_ATTENDEE_STATUS,
+            CalendarContract.Instances.EVENT_ID,
+            CalendarContract.Instances.RRULE,
+            CalendarContract.Instances.RDATE,
         )
         val events = mutableListOf<CalendarEventDto>()
         val cursor = runCatching {
@@ -72,6 +77,8 @@ object CalendarSync {
                     allDay = c.getInt(3) == 1,
                     location = c.getString(4)?.takeIf { it.isNotBlank() },
                     calendar = c.getString(5),
+                    id = c.getLong(8),
+                    repeats = !c.getString(9).isNullOrBlank() || !c.getString(10).isNullOrBlank(),
                 )
             }
         }

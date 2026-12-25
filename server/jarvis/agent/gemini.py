@@ -56,7 +56,7 @@ def _post(model: str, body: dict, key: str, timeout: float) -> dict:
 
 
 def generate(models: list[str], system: str, text: str, image: bytes | None, schema: dict,
-             timeout: float = 45) -> tuple[dict, str]:
+             timeout: float = 15) -> tuple[dict, str]:
     """JSON cevap (schema'ya uygun) + kullanılan model. Model yoğunsa ya da gecikirse sıradakine de sorulur.
     Hepsi kota hatası verirse QuotaError."""
     key = api_key()
@@ -74,15 +74,9 @@ def generate(models: list[str], system: str, text: str, image: bytes | None, sch
     }
     quota: set[str] = set()
     hatalar: list[str] = []
-    for tur in range(2):  # 2. tur: hepsi yoğunsa (503) kısa bir ara verip yeniden
-        if tur:
-            time.sleep(2)
-        kalan = [m for m in models if m not in quota]
-        cevap, yeniden = _yaris(kalan, body, key, timeout, quota, hatalar)
-        if cevap:
-            return cevap
-        if not yeniden:
-            break
+    cevap = _yaris(models, body, key, timeout, quota, hatalar)
+    if cevap:
+        return cevap
     if models and len(quota) == len(models):
         raise QuotaError("Gemini ücretsiz kotası doldu.")
     raise GeminiError(hatalar[-1] if hatalar else "Gemini cevap vermedi")
@@ -91,9 +85,9 @@ def generate(models: list[str], system: str, text: str, image: bytes | None, sch
 YEDEK_SN = 3.0  # olağan cevap 1-2,5 sn; bu sürede gelmezse beklemeden öbür modele de sorulur (25 Ara: 13 ve 35 sn'lik takılmalar)
 
 
-def _yaris(models: list[str], body: dict, key: str, timeout: float, quota: set, hatalar: list) -> tuple[tuple[dict, str] | None, bool]:
-    """Modelleri sırayla başlatır, ilk geçerli cevabı alır. Sıradaki model, önceki hata verince hemen, susarsa YEDEK_SN sonra
-    başlar. Dönen: (cevap | None, yeniden denemeye değer mi)."""
+def _yaris(models: list[str], body: dict, key: str, timeout: float, quota: set, hatalar: list) -> tuple[dict, str] | None:
+    """Modelleri sırayla başlatır, ilk geçerli cevabı alır. Sıradaki deneme, önceki hata verince hemen, susarsa YEDEK_SN sonra
+    başlar; her model en çok iki kez denenir (25 Ara: biri 503 verip öbürü susunca 50 sn beklenmişti)."""
     sonuc: queue.Queue = queue.Queue()
 
     def sor(m: str) -> None:
@@ -102,9 +96,15 @@ def _yaris(models: list[str], body: dict, key: str, timeout: float, quota: set, 
         except Exception as e:  # noqa: BLE001
             sonuc.put((m, None, e))
 
-    sira, acik, yeniden = list(models), 0, False
-    while sira or acik:
+    sira, acik, kalici = [*models, *models], 0, set()
+    while True:
+        while sira and (sira[0] in quota or sira[0] in kalici):
+            sira.pop(0)
+        if not sira and not acik:
+            return None
         if sira:
+            if len(sira) <= len(models) and hatalar and not acik:
+                time.sleep(1.5)  # hepsi az önce "yoğunum" dedi: hemen aynı kapıyı çalma
             threading.Thread(target=sor, args=(sira.pop(0),), daemon=True, name="gemini").start()
             acik += 1
         try:
@@ -113,16 +113,16 @@ def _yaris(models: list[str], body: dict, key: str, timeout: float, quota: set, 
             if sira:
                 continue
             hatalar.append("zaman aşımı")
-            return None, False
+            return None
         acik -= 1
         if d is not None:
-            return (d, m), False
+            return d, m
         if isinstance(e, QuotaError):
             quota.add(m)
-        yeniden |= isinstance(e, _Yogun)
+        elif not isinstance(e, _Yogun):
+            kalici.add(m)
         hatalar.append(f"{m}: {e}")
-        log.warning("Gemini %s", hatalar[-1])
-    return None, yeniden
+        log.warning("Gemini %s", " ".join(hatalar[-1].split())[:160])
 
 
 class _Yogun(GeminiError):

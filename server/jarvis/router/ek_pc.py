@@ -27,12 +27,18 @@ def _ctx() -> dict:
     return intents._ctx.get()
 
 
+def _ultron() -> bool:
+    from jarvis.modules import ultron
+
+    return ultron.aktif()
+
+
 def _onayla(intent: str, soru: str, is_: str, **data):
-    """Jarvis modunda (ve cümleyi Claude yazdıysa) önce sorar; Ultron'da doğrudan yapar."""
+    """Jarvis modunda önce sorar; Ultron'da doğrudan yapar (cümleyi Claude çevirdiyse de: 25 Ara, Deniz "ödeme dışında onay istemesin")."""
     from jarvis.modules import ultron
     from jarvis.router import pending
 
-    if ultron.aktif() and not _ctx()["model"]:
+    if ultron.aktif():
         return EVET[is_](data)
     pending.ask(is_, **data)
     return _say(intent, soru)
@@ -49,7 +55,7 @@ def _kamera(t: str):
 
     if r := canli.sor(soru):  # kamera zaten açık: ikinci kez açılamaz
         return _say("kamera", *r[1:])
-    if c["model"]:  # kamerayı yalnız Deniz'in sözü açar
+    if c["model"] and not _ultron():  # kamerayı yalnız Deniz'in sözü açar
         from jarvis.router import pending
 
         pending.ask("kamera", soru=soru)

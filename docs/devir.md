@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **25 Ara 18:00, Deniz'in denemesinden çıkanlar düzeltildi** (CLAUDE.md "25 Ara akşam turu"), APK 0.8.3 (26): adsız devam cümlesi, görüşme algısı, okunuş, Ultron'da onay yok, takvimden
+  silme telefonla, ajanın yanlış tıklaması. Sentez sesle canlı denendi: 6 cümlenin 6'sında kime söylendiği doğru. **Denenmedi:** gerçek mikrofon, gerçek Discord görüşmesi, telefonda gerçek
+  silme, takvimdeki "Kapat" penceresi (deneme sırasında Deniz Chrome'u kullanıyordu, sonuç belirsiz). Sıradaki: `docs/test-listesi.md` en baş; sonraki hız adımı cevabı cümle cümle okumak.
+
 - **25 Ara akşam, test raporu ve düzeltmeleri** (Deniz: "yavaşlığı, anlamaması, yapamaması"): `docs/test-raporu-2026-12-25.md`, 13 madde düzeltildi (CLAUDE.md "25 Ara rapor turu"),
   APK 0.8.2 (25). Testler ve canlı servis denemesi geçti. **Denenmedi:** gerçek mikrofon (tek HUD dinlemesi, görev sürerken oda konuşması), gerçek İndirilenler'de "hepsini klasörle".
   Sıradaki: Deniz'in geri bildirimi; sonraki hız adımı cevabı cümle cümle okumak.

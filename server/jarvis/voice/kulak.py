@@ -24,7 +24,7 @@ from jarvis.testguard import real_effect, testing
 
 log = logging.getLogger("jarvis.kulak")
 SR, KARE = 16000, 1024  # 64 ms
-MIN_RMS, BITIS, ON_KAYIT, TAKIP = 0.0022, 0.75, 0.6, 8.0
+MIN_RMS, BITIS, ON_KAYIT, TAKIP, YENI = 0.0022, 0.75, 0.6, 30.0, 8.0  # YENI: takip süresinin her cümleyi kabul eden başı (wake.takip)
 AYAR = "kulak"  # KV: "0" = sürekli dinleme kapalı (Tab yine çalışır)
 
 
@@ -274,7 +274,8 @@ class Kulak:
             self.sesli = self.sesli + sn if rms > esik else 0.0
             if self.sesli >= 0.12:
                 self.parca, self.on, self.sessiz, self.tepe = self.on, [], 0.0, rms
-                self.takipte = time.monotonic() - self.sesli < self.takip_son
+                bas = time.monotonic() - self.sesli
+                self.takipte = "" if bas >= self.takip_son else "takip" if bas < self.takip_son - TAKIP + YENI else "takip2"
             return
         self.parca.append(f)
         self.tepe = max(self.tepe, rms)
@@ -283,7 +284,7 @@ class Kulak:
         if self.sessiz >= (0.35 if konusuyor else BITIS) or uzun > (2.8 if konusuyor else 15):
             p, self.parca, self.sesli = self.parca, None, 0.0
             if uzun > 0.5 and self.tepe >= max(MIN_RMS * 2, self.taban * 4):
-                self._gonder(p, "kes" if konusuyor else "takip" if self.takipte else "ad", ses.metin)
+                self._gonder(p, "kes" if konusuyor else self.takipte or "ad", ses.metin)
 
     def _gonder(self, parca, tur: str, okunan: str = "") -> None:
         import numpy as np
@@ -329,7 +330,7 @@ class Kulak:
                 return None
             komut = metin
         elif tur == "kes":
-            tamam, komut = wake.kes(metin, okunan)
+            tamam, komut = wake.kes(metin, okunan, emin)
             if not tamam:
                 return None
             ses.kes()
@@ -342,7 +343,9 @@ class Kulak:
             else:
                 komut = _hitapli(metin, komut)
         else:
-            tamam, komut = wake.addressed(metin, tur == "takip" and emin) if metin else (False, "")
+            if not metin:
+                return None
+            tamam, komut = wake.takip(metin, tur == "takip") if emin and tur in ("takip", "takip2") else wake.addressed(metin)
             if not tamam or self.hud_dinliyor():
                 return None
             komut = _hitapli(metin, komut)
@@ -356,6 +359,10 @@ class Kulak:
             soyle = goster = "Bir şey ters gitti, yapamadım."
         finally:
             self.mesgul = False
+        if not soyle and not goster:  # Claude: "bu bana söylenmedi"
+            kure.durum("idle")
+            kure.kart(sen="", ben="", sure=1)
+            return None
         kure.kart(sen=metin, ben=_kisa(goster, soyle), sure=max(6, len(soyle) / 12))
         ses.soyle(soyle)
         self.takip_son = time.monotonic() + TAKIP

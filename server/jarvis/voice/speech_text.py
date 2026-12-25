@@ -211,8 +211,40 @@ def _symbols(t: str) -> str:
     return re.sub(r"[*_#`|~<>^\\{}]+", " ", _EMOJI.sub(" ", t))
 
 
+# ── Okunuş ── ElevenLabs Türkçe okurken bazı yabancı sözleri bozuyor. Buradakiler seslendirilip dinlenerek seçildi (25 Ara):
+# "Learn" → "lurn", "Esc" → "esk", "IEU" → "ieau". GitHub, WhatsApp, Discord, Chrome, YouTube, PDF, USB zaten doğru: ekleme.
+_OKUNUS = {
+    "ieulearn": "İ E Ü lörn", "ieülearn": "İ E Ü lörn", "learn": "lörn", "ieu": "İ E Ü", "ieü": "İ E Ü", "esc": "eskeyp", "escape": "eskeyp",
+    "ing": "İngilizce", "speaking": "spikin", "listening": "lisınin", "reading": "ridin", "writing": "raytin", "vocabulary": "vokebıleri",
+    "unit": "yunit", "worksheet": "vörkşit", "deadline": "dedlayn", "ctrl": "kontrol", "alt+f4": "alt ef dört", "tab": "teb",
+}
+_HARF = dict(zip("ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZQWX", "a be ce çe de e fe ge yumuşakge he ı i je ke le me ne o ö pe re se şe te u ü ve ye ze kü dablyu iks".split()))
+KV_OKUNUS = "okunus"  # Deniz'in öğrettikleri: "learn kelimesini lörn diye oku"
+
+
+def ogretilen() -> dict[str, str]:
+    try:
+        d = json.loads(kv_get(KV_OKUNUS) or "{}")
+        return d if isinstance(d, dict) else {}
+    except ValueError:
+        return {}
+
+
+def okunus(text: str) -> str:
+    d = {**_OKUNUS, **ogretilen()}
+    alt = "|".join(re.escape(k) for k in sorted(d, key=len, reverse=True))
+
+    def bir(m: re.Match) -> str:
+        w = m.group(0)
+        # "tab"/"ing"/"alt" gibi kısa sözler Türkçe cümlede başka anlama gelmesin: ING yalnız büyük harfle
+        return w if w.lower() == "ing" and w != "ING" else d[w.lower().replace("i̇", "i")]
+    text = re.sub(rf"(?<!\w)(?:{alt})(?!\w)", bir, text, flags=re.I)
+    # Ünlüsüz kısaltma (MBP, BTK): harf harf, yoksa yutuluyor
+    return re.sub(r"(?<!\w)(?!(?:PDF|USB|RTX|GTX|TV|SMS|GB|MB|TL)\b)[BCÇDFGHJKLMNPRSŞTVYZQWX]{2,5}(?!\w)", lambda m: " ".join(_HARF[c] for c in m.group(0)), text)
+
+
 def for_speech(text: str) -> str:
-    text = course_nicknames(text)
+    text = okunus(course_nicknames(text))
     text = re.sub(r"(?<!\w)([\w+#]+(?: [\w+#]+)?) \(\1\)", r"\1", text)  # "Java (MBP 205)" → "Java (Java)" → "Java"
     text = _symbols(text)
     text = re.sub(r"\s+([.,;:!?…])", r"\1", re.sub(r"\s+", " ", text)).strip()

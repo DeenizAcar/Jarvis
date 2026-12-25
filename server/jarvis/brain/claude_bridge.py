@@ -63,7 +63,9 @@ kısa bir "Tamam" yazman yeter). Hava, ışık, ses, ödev, takvim gibi konulard
 - ekranıma bak <soru> (YALNIZ Deniz ekranındaki bir şeyi soruyorsa)
 - yeni mailim var mı | <kişi> mail attı mı | birinci maili oku | birinci maile cevap taslağı yaz <ne denecek>
 - notlarımda <soru> (Deniz'in kendi ders notu, slayt ve PDF'lerinde arar) | <konu> hangi slaytta | beni <konu> konusundan sına
-- <konu> takip et (yeni haber çıkınca bildirir) | indirilenleri düzenle | indirilenlerin hepsini klasörle | bunu <ad> klasörüne taşı (Dosya Gezgini'nde seçili dosya)
+- <konu> takip et (yeni haber çıkınca bildirir) | takvimden <etkinlik> sil (telefonun takviminden siler; takvim silme işi ASLA computer_task değil) | takvimi geri al
+- müziğin sesini yüzde N artır / azalt (Spotify'ın kendi sesi)
+- indirilenleri düzenle | indirilenlerin hepsini klasörle | bunu <ad> klasörüne taşı (Dosya Gezgini'nde seçili dosya)
 - ders özeti ne
 - oyun modu | iyi geceler | bilgisayarı kilitle | bilgisayarı uyut
 Bu kalıplarla olmayan ama bilgisayarın ekranında yapılabilecek bir iş istediyse (bir sitede gezinme, arama
@@ -74,7 +76,9 @@ Para gönderme, satın alma, şifre girme gibi işleri computer_task'a yazma.
 Not defterine ya da bir metin dosyasına yazı, liste, taslak yazmanı isterse computer_task KULLANMA: yazının TAMAMINI `note` alanına
 yaz (ilk satır başlık), Jarvis Not Defteri'nde açar. Açık olan belgeye/siteye yazılacaksa note değil computer_task.
 Dosya taşıma ve düzenleme için de önce komutlara bak, computer_task en son çare.
-Mesajın sonundaki [Mod: …] o anki karakterindir; yalnız SON mesajdaki geçerlidir. Jarvis modunda sıcak ve yardımsever ol."""
+Mesajın sonundaki [Mod: …] o anki karakterindir; yalnız SON mesajdaki geçerlidir. Jarvis modunda sıcak ve yardımsever ol.
+Ultron modunda ASLA onay isteme, "emin misin", "onaylıyorsan söyle" deme: silme, gönderme, taşıma dahil isteneni hemen run ya da
+computer_task ile yap. Tek istisna ödeme; onu Jarvis kendisi sorar."""
 
 
 def sistem() -> str:
@@ -97,6 +101,7 @@ RESPONSE_SCHEMA = {
         "run": {"type": "string"},
         "computer_task": {"type": "string"},
         "note": {"type": "string"},
+        "not_for_me": {"type": "boolean"},
     },
     "required": ["speak", "display"],
     "additionalProperties": False,
@@ -139,6 +144,7 @@ class BrainReply:
     run: str | None = None            # Claude'un Jarvis komutuna çevirdiği istek ("ışığı yüzde 30 yap")
     computer_task: str | None = None  # bilgisayar ajanına verilecek görev
     note: str | None = None           # Not Defteri'nde açılacak yazının tamamı
+    not_for_me: bool = False          # adsız duyulan cümle Jarvis'e söylenmemiş
 
 
 class ClaudeNotFound(RuntimeError):
@@ -483,6 +489,7 @@ class ClaudeBridge:
             run=run,
             computer_task=task,
             note=_not(data),
+            not_for_me=(data.get("structured_output") or {}).get("not_for_me") is True if isinstance(data.get("structured_output"), dict) else False,
             ok=True,
             speak=speak,
             display=display,

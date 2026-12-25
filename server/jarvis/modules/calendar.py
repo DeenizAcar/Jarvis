@@ -31,6 +31,8 @@ class Event:
     all_day: bool
     location: str = ""
     calendar: str = ""
+    id: int = 0            # telefondaki etkinlik kimliği (APK 0.8.3+; eskide 0)
+    repeats: bool = False
 
     def on(self, day: date) -> bool:
         a, b = datetime.combine(day, time()), datetime.combine(day + timedelta(days=1), time())
@@ -39,7 +41,7 @@ class Event:
     def to_dict(self) -> dict:
         return {"title": self.title, "start": self.start.isoformat(timespec="minutes"),
                 "end": self.end.isoformat(timespec="minutes"), "all_day": self.all_day,
-                "location": self.location, "calendar": self.calendar}
+                "location": self.location, "calendar": self.calendar, "id": self.id, "repeats": self.repeats}
 
 
 def _from_phone(e: dict) -> Event | None:
@@ -55,7 +57,7 @@ def _from_phone(e: dict) -> Event | None:
             t = datetime.fromtimestamp(end / 1000)
         title = (str(e.get("title") or "").strip() or "(başlıksız)")[:200]
         return Event(title, s, max(t, s), all_day, str(e.get("location") or "")[:200],
-                     str(e.get("calendar") or "")[:100])
+                     str(e.get("calendar") or "")[:100], int(e.get("id") or 0), bool(e.get("repeats")))
     except (KeyError, TypeError, ValueError, OSError):
         return None
 
@@ -64,7 +66,7 @@ def store(events: list[dict], range_start: int | None = None, range_end: int | N
     parsed = [ev for ev in (_from_phone(e) for e in events[:MAX_EVENTS]) if ev]
     parsed.sort(key=lambda ev: (ev.start, not ev.all_day))
     snap = {
-        "synced_at": datetime.now().isoformat(timespec="seconds"),
+        "synced_at": datetime.now().isoformat(timespec="milliseconds"),
         "range_start": datetime.fromtimestamp(range_start / 1000).isoformat(timespec="minutes") if range_start else None,
         "range_end": datetime.fromtimestamp(range_end / 1000).isoformat(timespec="minutes") if range_end else None,
         "events": [ev.to_dict() for ev in parsed],
@@ -81,7 +83,7 @@ def snapshot() -> dict | None:
 
 def _events(snap: dict) -> list[Event]:
     return [Event(e["title"], datetime.fromisoformat(e["start"]), datetime.fromisoformat(e["end"]),
-                  e["all_day"], e.get("location", ""), e.get("calendar", "")) for e in snap["events"]]
+                  e["all_day"], e.get("location", ""), e.get("calendar", ""), e.get("id", 0), e.get("repeats", False)) for e in snap["events"]]
 
 
 def events_on(day: date, snap: dict | None = None) -> list[Event]:

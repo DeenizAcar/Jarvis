@@ -447,6 +447,16 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Dosya ve yazı işi ajana gitmez:** "hepsini klasörle", "bunu X klasörüne at" (Gezgin'de seçili) → `duzen.py`; Not Defteri yazısı → Claude şemasında `note` → `modules/yazi.py`
   (`Belgeler\Jarvis Yazıları`). Görev "X'i aç" diye başlıyorsa ilk adım modelsiz (`core._ilk_uygulama`).
 
+## 25 Ara akşam turu (APK 0.8.3, test `tests/test_rapor25b.py`)
+- **Bana mı söylendi:** Jarvis sustuktan sonra 8 sn her cümle, 30 sn'ye kadar yalnız isteğe benzeyen cümle (`wake.takip`, `istek_gibi`) adsız kabul edilir; Jarvis konuşurken de.
+  Adsız cümle Claude'a giderse `not_for_me` ile susabilir (`app.ADSIZ`); o cümle saklanmaz, intent `bana_degil`, HUD ve kulak boş cevabı okumaz.
+- **Görüşme** `voice/gorusme.py`: Discord/Zoom/oyun mikrofonu kullanıyorsa (kayıt defteri, yalnız program adı) sadece adla BAŞLAYAN cümle geçer. Tarayıcıdaki görüşme (Meet) ayırt edilemez.
+- **Okunuş** `speech_text._OKUNUS`: ekleme yapmadan önce seslendirip dinlet; doğru okunan sözü ekleme. Deniz "X kelimesini Y diye oku" ile öğretir (KV `okunus`).
+- **Ultron yalnız ödemede sorar**, cümleyi Claude çevirmiş olsa da. Yeni onaylı işte `_onayla` kullan; ödeme riski ise doğrudan `pending.ask`.
+- **Takvimden silme** `modules/takvim_sil.py` + telefonda `TakvimSil.kt`: ajanla ASLA. Sınav, adı söylenmeden silinmez; tekrarlayana dokunulmaz; "takvimi geri al".
+- **Ajan:** öğe sınırı 420 (açılan pencere listenin SONUNDA olur), silmeden önce `_silme_denetimi` (modele ikinci bakış, Deniz'e sormaz), `_liste_gec_doldu`; Gemini 15 sn'de bırakılır.
+- "kapat/kapatır mısın" = son 5 dakikada açılan (`router/ek_gunluk.py`). "Spotify'ın sesi" yalnız Spotify'ı değiştirir (`pc.uygulama_sesi`).
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

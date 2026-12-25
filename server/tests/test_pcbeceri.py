@@ -15,7 +15,7 @@ import av  # noqa: E402
 import numpy as np  # noqa: E402
 from jarvis.brain import claude_bridge as cb  # noqa: E402
 from jarvis.modules import bakim, kamera, sure, ultron  # noqa: E402
-from jarvis.router import intents, pending  # noqa: E402
+from jarvis.router import ek_pc, intents, pending  # noqa: E402
 bad = 0
 def bak(ad, ok, ek=""):
     global bad
@@ -25,7 +25,7 @@ def R(t, **k):
     r = intents.route(t, **k)
     return r
 def niyet(t):
-    for ad, p, _ in intents.ekler()[1].INTENTS:
+    for ad, p, _ in ek_pc.INTENTS:
         if p.search(intents._clean(t)):
             return ad
 
@@ -102,7 +102,7 @@ R("geçici dosyaları temizle"); r = R("evet"); bak("evet: silinir", silindi == 
 silindi.clear(); r = R("Ultron, geçici dosyaları temizle")
 bak("Ultron doğrudan yapar", silindi == ["temp"] and not pending.peek(), r)
 silindi.clear(); R("geçici dosyaları temizle", from_model=True)
-bak("Claude'un cümlesi Ultron'da da sorulur", not silindi and pending.peek()["kind"] == "temp_temizle")
+bak("Claude'un cümlesi de Ultron'da sorulmaz (25 Ara)", silindi == ["temp"] and not pending.peek()); silindi.clear()
 pending.clear(); ultron.gec(False)
 bakim.cop_durumu = lambda: (3, 2048)
 bakim.cop_bosalt = lambda: silindi.append("cop") or True

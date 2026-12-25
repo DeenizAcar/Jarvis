@@ -34,7 +34,7 @@ CASES = {
     "%45 doldu": "yüzde 45 doldu", "%100'e": "yüzde 100'e", "1.234,56 TL": "1234 virgül 56 lira", "₺150": "150 lira",
     "-5 derece": "eksi 5 derece", "5-10 dakika": "5 ila 10 dakika", "25°C": "25 derece", "~5 sn": "yaklaşık 5 saniye",
     # adresler ve kısaltmalar
-    "https://learn.ieu.edu.tr/course?id=3#top": "learn nokta ieu nokta edu nokta tr", "ali@okul.edu": "ali et okul nokta edu",
+    "https://learn.ieu.edu.tr/course?id=3#top": "lörn nokta İ E Ü nokta edu nokta tr", "ali@okul.edu": "ali et okul nokta edu",
     "Dr. Ayşe vb.": "Doktor Ayşe ve benzeri", "Ahmet & Mehmet": "Ahmet ve Mehmet",
     # dokunulmaması gerekenler
     "RTX 5060": "RTX 5060", "COVID-19": "COVID-19", "Maç 3:1 bitti": "Maç 3:1 bitti", "Merhaba Deniz, 3 ödevin var.": "Merhaba Deniz, 3 ödevin var.",

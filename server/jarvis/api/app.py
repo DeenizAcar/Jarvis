@@ -369,9 +369,17 @@ async def api_chat(body: ChatIn, device: Device = Depends(require_device)) -> Ch
     return await _answer(body.text.strip(), device)
 
 
+ADSIZ = ("\n\n[Mikrofon bu cümleyi adın söylenmeden, sen az önce konuştuktan sonra duydu. Soru, bilgi isteği, iş ya da önceki konuya cevapsa sana "
+         "söylenmiştir: normal cevapla (şüphedeysen de cevapla). YALNIZ açıkça başka bir insana söyleniyorsa (\"kanka\", \"abi\", \"sen dün neredeydin\", "
+         "birine anlatılan anı, telefon/oyun sohbeti) not_for_me: true yaz, diğer alanları boş metin bırak.]")
+
+
 async def _answer(text: str, device: Device) -> ChatOut:
     """Yazılı ve sesli komutların ortak yolu: yönlendirici, eşleşmezse Claude."""
-    _save(Message(device_id=device.id, role="user", text=text))
+    from jarvis.voice import wake
+
+    adsiz = device.id is None and wake.adsiz(text)
+    soru = _save(Message(device_id=device.id, role="user", text=text))
 
     phone = device.id is not None
     t0 = time.perf_counter()
@@ -408,7 +416,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
         sid = _brain_session()
         t1 = time.perf_counter()
         try:
-            reply = await bridge().ask(istem + await asyncio.to_thread(tarz.istem) + await asyncio.to_thread(mod_istemi), sid)
+            reply = await bridge().ask(istem + await asyncio.to_thread(tarz.istem) + await asyncio.to_thread(mod_istemi) + (ADSIZ if adsiz else ""), sid)
         except Exception as e:  # noqa: BLE001 - claude.exe yok/bozuk: 500 yerine anlaşılır cevap
             logging.getLogger("jarvis.chat").exception("Claude köprüsü hatası")
             reply = BrainReply(ok=False, speak="Claude'a şu an ulaşamıyorum. Basit komutlar çalışıyor.",
@@ -418,6 +426,13 @@ async def _answer(text: str, device: Device) -> ChatOut:
         if reply.ok and reply.session_id:
             _brain_session_used(reply.session_id, sid)
     log = logging.getLogger("jarvis.chat")
+    if adsiz and reply.ok and reply.not_for_me:  # odadaki biriyle konuşuyor: sus, cümleyi de saklama
+        with session() as s:
+            if (m := s.get(Message, soru.id)) is not None:
+                s.delete(m)
+                s.commit()
+        log.info("Adsız cümle Jarvis'e söylenmemiş, sustum")
+        return ChatOut(id=0, ok=True, speak="", display="", source="claude", intent="bana_degil", created_at=soru.created_at)
     if reply.ok and reply.run:
         # Claude isteği Jarvis'in kendi komutuna çevirdi: yönlendirici yapar (log'dan yeni kalıp adayı çıkar)
         # from_model: güç ve ekran görevi Deniz'in ağzından çıkmadı → PC'de önce sorulur
@@ -633,7 +648,7 @@ async def api_pilot_stop(device: Device = Depends(require_device)) -> dict:
 
 
 @app.post("/api/voice/listen")
-async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0, kim: str = "", on: int = 1,
+async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0, kim: str = "", on: int = 1, gecen: int = 0,
                            device: Device = Depends(require_device)) -> dict:
     """HUD sürekli dinleme: bir konuşma parçası → Jarvis'e mi söylendi? Komutu ÇALIŞTIRMAZ (HUD /api/chat'e yollar).
     Jarvis'e söylenmeyen konuşmanın metni döndürülmez, loglanmaz, saklanmaz."""
@@ -655,7 +670,7 @@ async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0,
     if kes:  # Jarvis o an bu mesajı okuyor: susturma sözü mü, kendi yankısı mı?
         with session() as s:
             msg = s.get(Message, kes)
-        ok, command = wake.kes(heard.text, (msg.speak or msg.text) if msg else "")
+        ok, command = wake.kes(heard.text, (msg.speak or msg.text) if msg else "", not heard.unsure)
         if ok and not command:
             from jarvis.agent import core as agent
 
@@ -664,10 +679,12 @@ async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0,
                 "command": _hitapli(heard.text, command) if command and command != "dur" else command}
     # Emin olunmayan duyuş sadece açık hitapla kabul (kısa komutlarda güven düşük çıkabiliyor; uydurma
     # duyuşlarda başta "Jarvis" olmaz). Takip penceresi emin olunmayanı kabul etmez.
-    ok, command = wake.addressed(heard.text, follow and not heard.unsure)
+    # gecen: Jarvis susalı kaç ms oldu (yeni HUD). Eski HUD yalnız follow yollar (ilk 8 sn).
+    ok, command = (wake.takip(heard.text, gecen < 8000 if gecen else True) if follow and not heard.unsure
+                   else wake.addressed(heard.text))
     if not ok:
         return {"addressed": False}
-    return {"addressed": True, "heard": heard.text, "command": _hitapli(heard.text, command)}
+    return {"addressed": True, "heard": heard.text, "command": _hitapli(heard.text, command), "adsiz": wake.adsiz(command)}
 
 
 @app.get("/api/tts/{message_id}")
@@ -860,6 +877,8 @@ class CalendarEventIn(BaseModel):
     all_day: bool = False
     location: str | None = Field(default=None, max_length=500)
     calendar: str | None = Field(default=None, max_length=200)
+    id: int = 0
+    repeats: bool = False
 
 
 class CalendarSyncIn(BaseModel):

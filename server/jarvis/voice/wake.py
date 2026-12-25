@@ -4,7 +4,9 @@ Kural (yerel, model yok; odadaki konuşmalar hiçbir yere gitmez, kaydedilmez):
 - Cümlenin BAŞINDA ("Jarvis, saat kaç", "Hey Jarvis …") ya da SONUNDA ("saat kaç Jarvis") çıplak "Jarvis" hitabı varsa evet.
 - Ortada ya da ekli geçerse ("dün Jarvis'e sordum", "Jarvis'in sesi") Jarvis'ten BAHSEDİLİYOR: hayır.
 - Takip penceresi (Jarvis konuştuktan hemen sonra, follow=True): isim söylemeden en az 2 kelimelik cümle ya da
-  "evet/hayır/dur" gibi kısa cevap da sayılır.
+  "evet/hayır/dur" gibi kısa cevap da sayılır. Sonraki 30 sn'de (`takip`) yalnız istek gibi duran cümle ("kapatır mısın", "sesi kıs").
+  Adsız cümle Claude'a kadar giderse Claude da bakar: Deniz'e/başkasına söylenmişse Jarvis susar (`adsiz`, şemada not_for_me).
+- Deniz başka programda sesli görüşmedeyse (`gorusme.py`) yalnız adla BAŞLAYAN cümle sayılır.
 Whisper adı farklı yazabiliyor (Carvis, Cervis, Jarvıs…): hepsi aynı sayılır.
 """
 
@@ -48,13 +50,65 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
         if greet:  # "Günaydın Jarvis" / "İyi geceler Jarvis": selam komutun kendisi
             return True, f"{greet.group(1)} {rest}".strip()
         return True, _strip_original(text, rest)
+    from jarvis.voice import gorusme
+
+    if gorusme.var():  # Discord'da arkadaşına anlatıyor olabilir: "bak bunu yapan Jarvis"
+        return False, ""
     m = _END.match(t)
     if m and not _ABOUT_END.search(m.group("rest")):
         return True, _strip_original(text, m.group("rest"))
     if follow and (time.monotonic() < _sus or _is_var() and t not in _SHORT):
         return False, ""  # iş sürerken odadaki konuşma göreve eklenmesin: adla seslenmek gerekir (25 Ara)
-    if follow and (len(t.split()) >= 2 or t in _SHORT or t in _SIK and _sinavda()):
-        return True, text.strip()
+    if follow and (len(t.split()) >= 2 or t in _SHORT or t in _SIK and _sinavda() or t in _TEK):
+        return _adsiz_kabul(text)
+    return False, ""
+
+
+# Tek başına da istek olan sözler
+_TEK = {"kapat", "durdur", "aç", "devam", "geç", "sonraki", "önceki", "tekrarla"}
+_RICA = re.compile(r"(?:^|\s)\w*[aeıiuüoö]?r m[ıiuü]s[ıiuü]n(?:[ıi]z)?(?: \w+)?$")
+# "gelir misin", "ister misin", "bilir misin": arkadaşa da söylenir, istek sayılmaz
+_SOHBET = re.compile(r"\b(?:gelir|gider|ister|sever|bilir|inanır|hatırlar|oynar|çıkar|içer|yer|girer|kalır) m[ıiuü]s[ıiuü]n")
+_adsiz: tuple[str, float] = ("", -1e9)
+
+
+def _adsiz_kabul(text: str) -> tuple[bool, str]:
+    global _adsiz
+    _adsiz = (normalize(text), time.monotonic())
+    return True, text.strip()
+
+
+def adsiz(text: str) -> bool:
+    """Bu cümle az önce ad söylenmeden mi kabul edildi?"""
+    return bool(_adsiz[0]) and normalize(text) == _adsiz[0] and time.monotonic() - _adsiz[1] < 60
+
+
+def istek_gibi(text: str) -> bool:
+    """Jarvis'e verilen bir iş gibi mi duruyor? (yerel, hiçbir şey çalıştırmaz)"""
+    from jarvis.router import intents
+
+    t = normalize(text)
+    if not t or len(t.split()) > 25:
+        return False
+    if t in _TEK or intents._planned(t):
+        return True
+    if _SOHBET.search(t):
+        return False
+    return bool(_RICA.search(t)) or len(t.split()) >= 2 and intents._imperative(t).rpartition(" ")[2] in intents._FIILLER
+
+
+def takip(text: str, yeni: bool) -> tuple[bool, str]:
+    """Jarvis konuştuktan sonraki 30 sn. yeni: ilk 8 sn."""
+    ok = addressed(text, yeni)
+    if ok[0] or yeni:
+        return ok
+    from jarvis.router import pending
+    from jarvis.voice import gorusme
+
+    if gorusme.var() or time.monotonic() < _sus or _is_var():
+        return False, ""
+    if istek_gibi(text) or normalize(text) in _SHORT and pending.peek():
+        return _adsiz_kabul(text)
     return False, ""
 
 
@@ -86,7 +140,7 @@ _KES = re.compile(rf"^(?:(?:{_NAME}|ultron|tamam|hey|ya|hop|artık|lütfen|bir d
                   rf"bekle|stop|anladım|tamamdır)(?: (?:{_NAME}|ultron|artık|lütfen|tamam|dur|sus|yeter|bir dakika|bi dakika))*$")
 
 
-def kes(text: str, okunan: str) -> tuple[bool, str]:
+def kes(text: str, okunan: str, emin: bool = False) -> tuple[bool, str]:
     """Jarvis konuşurken duyulan parça onu susturur mu? (evet mi, varsa yeni komut). `okunan`: o an okunan metin; parçanın bütün
     sözcükleri onun içindeyse kendi yankısıdır. Yalnız "dur/sus/yeter…" ya da açık "Jarvis, …" keser."""
     t = normalize(text)
@@ -99,7 +153,15 @@ def kes(text: str, okunan: str) -> tuple[bool, str]:
     if dur:
         return True, ""
     ok, komut = addressed(text)
-    return (True, komut) if ok and komut and len(normalize(komut).split()) <= 25 else (False, "")
+    if ok:
+        return (True, komut) if komut and len(normalize(komut).split()) <= 25 else (False, "")
+    # "GitHub Desktop'ı açtım" okunurken "kapatır mısın" (25 Ara: duyulup eleniyordu). Kendi sesinin parçası olmasın.
+    from jarvis.voice import gorusme
+
+    w = t.split()
+    if emin and not gorusme.var() and not _is_var() and sum(x in soz for x in w) * 2 < len(w) and istek_gibi(text):
+        return _adsiz_kabul(text)
+    return False, ""
 
 
 def _strip_original(original: str, rest_norm: str) -> str:

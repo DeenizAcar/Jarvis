@@ -744,13 +744,15 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   }
 
   // Bir komutun tüm yolu: istek → (gecikirse dolgu sesi) → yazı → ses. Ses alınamazsa cevabın yazısı ekranda kalır.
+  let adsiz = false;
   async function ask(heard, send, withMusic = false) {
     busy = true; hud.setState("thinking");
     if (heard != null) hud.setCaption(heard, "");
-    const ctl = current = new AbortController(), fill = filler();
+    const ctl = current = new AbortController(), fill = adsiz ? async () => {} : filler();  // adsız cümle belki bana değil: "bir bakayım" deme
     try {
       const r = await (await send(ctl.signal)).json();
-      await fill();
+      await fill(r.intent === "bana_degil");
+      if (r.intent === "bana_degil") { hud.setCaption("", ""); hud.setState("idle"); return; }
       hud.setCaption(heard != null ? heard : r.heard || "", r.speak || r.display || "");
       try { await speak(r.id, withMusic || MUSIC_INTENTS.includes(r.intent), ctl.signal); }
       catch (e) { hud.setState("idle"); if (!e.canceled) $("hint").textContent = "Ses alınamadı: " + e.message; }
@@ -850,7 +852,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   // ── Sürekli dinleme (HUD açıkken): konuşma parçaları yerelde Whisper'a gider; sunucu sadece "Jarvis"e
   // söylenenleri kabul eder (server/jarvis/voice/wake.py). Jarvis konuşurken/düşünürken dinlenmez (kendi sesi).
   // M tuşu aç/kapat (tercih hatırlanır).
-  const LISTEN_KEY = "jarvis_listen", FOLLOW_MS = 8000, MIN_RMS = 0.006;
+  const LISTEN_KEY = "jarvis_listen", FOLLOW_MS = 30000, MIN_RMS = 0.006;
   const END_MS = 800;      // bu kadar sessizlik = cümle bitti
   const EARLY_MS = 380;    // bu kadar sessizlikte Whisper'a ÖNDEN gönder; konuşma sürerse sonucu at (bekleme ~0,4 sn kısalır)
   let listenOn = localStorage.getItem(LISTEN_KEY) !== "0", lsNode = null, lsSrc = null, lsMute = null, lsStarting = null, lsModule = false;
@@ -917,7 +919,9 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     const sr = audioCtx.sampleRate, ms = f.length / sr * 1000;
     if (playing && !bgNode) onBarge(f);   // yankı önlemeli akış yoksa ana mikrofonla dene
     // Jarvis konuşurken, düşünürken, müzik çalarken ve bas-konuş sırasında dinleme (kendi sesini duymasın)
-    if (!listenOn || busy || rec || playing || music || performance.now() - spokeEnd < 600) { dropSeg(); return; }
+    // devral: Jarvis sözünü bitirirken başlamış cümle; ortasından kesilmesin (onBarge'dan gelir)
+    const devral = seg && seg.devral && performance.now() - spokeEnd < 900;
+    if (!listenOn || rec || playing || music || (!devral && (busy || performance.now() - spokeEnd < 600))) { dropSeg(); return; }
     let sum = 0;
     for (let i = 0; i < f.length; i++) sum += f[i] * f[i];
     const rms = Math.sqrt(sum / f.length);
@@ -930,7 +934,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
       if (voiced < 120) return;
       // Takip penceresi cümlenin BAŞINDA ölçülür: 7. saniyede başlayan uzun cümle de sayılsın
       seg = { parts: pre, n: preLen, peak: rms, silent: 0, early: null, tries: 0,
-              follow: performance.now() - spokeEnd - voiced < FOLLOW_MS };
+              follow: performance.now() - spokeEnd - voiced < FOLLOW_MS, gecen: Math.round(performance.now() - spokeEnd - voiced) };
       pre = []; preLen = 0; voiced = 0;
       return;
     }
@@ -970,7 +974,11 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   function stopBarge() { if (bgNode) bgNode.close(); bgNode = null; bg = null; bgPre = []; }
 
   function onBarge(f) {
-    if (!playing || !listenOn || !speakingId) { bg = null; bgPre = []; bgLeak = []; return; }
+    if (!playing || !listenOn || !speakingId) {
+      if (bg && !playing && listenOn && lsNode && !seg && bg.sesli >= 120 && performance.now() - spokeEnd < 500)
+        seg = { parts: bg.parts, n: bg.n, peak: bg.tepe, silent: bg.silent, early: null, tries: 0, follow: true, gecen: 1, devral: true };
+      bg = null; bgPre = []; bgLeak = []; return;
+    }
     const sr = audioCtx.sampleRate, ms = f.length / sr * 1000;
     let sum = 0; for (let i = 0; i < f.length; i++) sum += f[i] * f[i];
     const rms = Math.sqrt(sum / f.length);
@@ -981,9 +989,9 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     if (!bg) {
       bgPre.push(f); if (bgPre.length > 7) bgPre.shift();
       if (!loud) return;
-      bg = { parts: bgPre, n: bgPre.reduce((a, p) => a + p.length, 0), silent: 0, sesli: ms }; bgPre = []; return;
+      bg = { parts: bgPre, n: bgPre.reduce((a, p) => a + p.length, 0), silent: 0, sesli: ms, tepe: rms }; bgPre = []; return;
     }
-    bg.parts.push(f); bg.n += f.length;
+    bg.parts.push(f); bg.n += f.length; bg.tepe = Math.max(bg.tepe, rms);
     if (loud) { bg.silent = 0; bg.sesli += ms; } else bg.silent += ms;
     if (bg.silent < 320 && bg.n < sr * 2.6) return;
     const s = bg; bg = null;
@@ -1002,7 +1010,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   function hear(s) {
     const ctl = new AbortController();
     const body = wav16k(s.parts.slice(), s.n, audioCtx.sampleRate);
-    const result = api("/api/voice/listen?follow=" + (s.follow ? 1 : 0) + kimlik(),
+    const result = api("/api/voice/listen?follow=" + (s.follow ? 1 : 0) + "&gecen=" + Math.max(1, s.gecen || 1) + kimlik(),
                        { method: "POST", body, headers: { "Content-Type": "audio/wav" }, signal: ctl.signal }, 30000)
       .then(r => r.json());
     result.catch(() => {});   // atılan ön gönderimin hatası sayılmaz
@@ -1039,7 +1047,8 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     }
     if (listenFails) { listenFails = 0; listenHint(); }
     if (!r.addressed || busy || rec || playing) return;
-    await ask(r.heard || "", chat(r.command));
+    adsiz = !!r.adsiz;
+    try { await ask(r.heard || "", chat(r.command)); } finally { adsiz = false; }
   }
 
   function toggleListen() {

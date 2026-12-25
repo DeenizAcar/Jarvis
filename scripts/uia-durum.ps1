@@ -66,6 +66,7 @@ function Get-Page($win) {
     return $res
 }
 
+$Max = 420
 $Cond = $null
 function Get-Fast($win) {
     if ($script:Cond -eq $null) {
@@ -86,7 +87,12 @@ function Get-Fast($win) {
     $cr.Push()
     try { $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $script:Cond) } finally { $cr.Pop() }
     $res = New-Object System.Collections.ArrayList
+    # Acilan pencere/menu sayfa agacinin SONUNDA olur (25 Ara: takvimin "Kapat" dugmesi 120. ogeden sonraydi, ajan gormedi):
+    # cok oge varsa bastan 60, gerisi sondan alinir.
+    $n = $all.Count; $i = -1
     foreach ($e in $all) {
+        $i++
+        if ($n -gt $Max -and $i -ge 60 -and $i -lt ($n - $Max + 60)) { continue }
         $cc = $e.Cached
         $r = $cc.BoundingRectangle
         if ($r.IsEmpty -or $r.Width -lt 2 -or $r.Height -lt 2) { continue }
@@ -96,9 +102,8 @@ function Get-Fast($win) {
         [void]$res.Add(@{ type = ($cc.ControlType.ProgrammaticName -replace 'ControlType\.', '');
                           name = $name; password = [bool]$cc.IsPassword;
                           rect = @([int]$r.Left, [int]$r.Top, [int]$r.Right, [int]$r.Bottom) })
-        if ($res.Count -ge 120) { break }
     }
-    return $res
+    return ,$res
 }
 
 function Get-Snap([int]$Budget) {
@@ -145,7 +150,7 @@ function Get-Snap([int]$Budget) {
     $queue.Enqueue($w)
     $seen = 0
     $els = New-Object System.Collections.ArrayList
-    while ($queue.Count -gt 0 -and $sw.ElapsedMilliseconds -lt $Budget -and $els.Count -lt 120 -and $seen -lt 4000) {
+    while ($queue.Count -gt 0 -and $sw.ElapsedMilliseconds -lt $Budget -and $els.Count -lt $Max -and $seen -lt 4000) {
         $node = $queue.Dequeue()
         $c = $Walker.GetFirstChild($node)
         while ($c -ne $null -and $sw.ElapsedMilliseconds -lt $Budget) {
