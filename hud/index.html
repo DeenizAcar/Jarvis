@@ -13,109 +13,106 @@
       hud.setTheme({mod, renkler: [ana, bant, vurgu], gorunum, is})   (sunucudaki modules/ultron.py `durum`)
 -->
 <style>
-  :root { --ana: 111,208,255; --bant: 86,160,235; --vurgu: 255,214,74; --zem: #070d17; --zem2: #0d1a2c; --yazi: #e6f1fb; --soluk: #8ba2b8; }
+  /* Renkler setTheme'den gelir. Yazı: --sayi (Bahnschrift, Windows'ta hazır) başlık ve rakam, --metin okunan her şey. */
+  :root { --ana: 111,208,255; --bant: 86,160,235; --vurgu: 255,214,74; --zem: #060b14; --yazi: #e8f1fa; --soluk: #8fa3b8; --cizgi: rgba(var(--ana),.15);
+          --sayi: Bahnschrift, "DIN Alternate", Roboto, "Segoe UI", sans-serif; --metin: "Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, sans-serif;
+          --kenar: clamp(28px, 2.6vw, 56px); --en: clamp(248px, 19vw, 350px); }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--zem); }
-  body { font-family: "Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, sans-serif; color: var(--yazi);
-         background: radial-gradient(90vmax 70vmax at 50% 42%, var(--zem2), var(--zem) 62%, #03060b);
-         -webkit-user-select: none; user-select: none; touch-action: none; transition: background .6s; }
-  body.ultron { --zem: #0d0607; --zem2: #241012; --yazi: #fdeeeb; --soluk: #bb9b97; }
+  body { font-family: var(--metin); color: var(--yazi); -webkit-user-select: none; user-select: none; touch-action: none; }
+  body.ultron { --zem: #0d0607; --yazi: #fdeeeb; --soluk: #bd9c97; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  #orb { inset: auto; width: 0; height: 0; pointer-events: none; }
+  #orb { pointer-events: none; }
   #text { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 20px 22px; text-align: center; pointer-events: none; }
-  #state { display: inline-flex; align-items: center; gap: 9px; padding: 6px 15px 6px 13px; border-radius: 99px; font-size: 12.5px; font-weight: 600;
-           color: rgb(var(--ana)); background: rgba(var(--ana),.09); border: 1px solid rgba(var(--ana),.24); transition: color .5s, background .5s, border-color .5s; }
-  #state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: nefes 2.4s ease-in-out infinite; }
-  @keyframes nefes { 50% { opacity: .3; transform: scale(.75); } }
-  #heard { margin: 12px auto 0; font-size: 15px; color: var(--soluk); min-height: 1.2em; max-width: 44em; }
-  #reply { margin: 6px auto 0; font-family: "Segoe UI Variable Display", "Segoe UI", Roboto, sans-serif; font-size: 20px; line-height: 1.42; max-width: 36em;
-           min-height: 1.35em; max-height: 30vh; overflow-y: auto; pointer-events: auto; touch-action: pan-y; white-space: pre-line; text-wrap: pretty;
+  #state { font-family: var(--sayi); font-size: 14px; color: rgb(var(--ana)); }
+  #heard { margin: 10px auto 0; font-size: 15px; color: var(--soluk); min-height: 1.3em; max-width: 44em; }
+  #reply { margin: 5px auto 0; font-family: "Segoe UI Variable Display", "Segoe UI", Roboto, sans-serif; font-size: 21px; line-height: 1.42; max-width: 33em;
+           min-height: 1.42em; max-height: 30vh; overflow-y: auto; pointer-events: auto; touch-action: pan-y; white-space: pre-line; text-wrap: pretty;
            -webkit-user-select: text; user-select: text; scrollbar-width: thin; scrollbar-color: rgba(var(--ana),.35) transparent; }
-  #reply.yeni { animation: gel .45s cubic-bezier(.2,.8,.2,1); }
-  @keyframes gel { from { opacity: .35; transform: translateY(10px); } }
-  #hint { margin-top: 10px; font-size: 12px; color: var(--soluk); opacity: .75; }
+  #reply span { animation: soz .5s cubic-bezier(.2,.7,.2,1) backwards; }
+  @keyframes soz { from { opacity: 0; color: rgb(var(--ana)); } }
+  #hint { margin-top: 10px; font-size: 12px; color: var(--soluk); }
 
-  /* ── PC panosu (yalnız PC'de ve #demo'da; telefon bunları göstermez) ── */
+  /* ── PC panosu (yalnız PC'de ve #demo'da; telefon bunları göstermez). Kutu yok: yazılar kürenin ışığının üstünde durur. ── */
   #pano { display: none; }
   .genis #pano { display: block; }
-  .kart { position: relative; padding: 16px 18px 17px; border-radius: 18px; border: 1px solid rgba(var(--ana),.14);
-          background: linear-gradient(155deg, rgba(var(--ana),.085), rgba(var(--ana),.025) 45%, rgba(255,255,255,.012));
-          transition: border-color .6s, background .6s, opacity .4s; }
-  .kart::before { content: ""; position: absolute; left: 18px; top: -1px; width: 46px; height: 2px; border-radius: 2px; background: rgb(var(--ana)); transition: background .6s; }
-  .kart h2 { margin: 0 0 11px; font-size: 13px; font-weight: 600; color: rgb(var(--ana)); display: flex; justify-content: space-between; transition: color .6s; }
-  .kart h2 span { font-weight: 400; color: var(--soluk); }
-  .kart.bos { display: none; }
-  .sutun { position: fixed; top: 96px; bottom: 28px; width: clamp(250px, 21vw, 340px); display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
-  #sol { left: 28px; } #sag { right: 28px; }
-  .satir { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 0; font-size: 14px; line-height: 1.35; }
-  .satir + .satir { border-top: 1px solid rgba(var(--ana),.09); }
-  .satir b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .satir i { font-style: normal; color: var(--soluk); font-size: 12.5px; }
-  .satir .sag { color: rgb(var(--ana)); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-  .satir .acil { color: rgb(var(--vurgu)); }
-  .yok { font-size: 14px; color: var(--soluk); }
-  #ust { position: fixed; left: 32px; right: 32px; top: 24px; display: flex; align-items: center; gap: 18px; pointer-events: none; }
-  #ust > * { pointer-events: auto; }
-  #ad { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 600; font-size: 25px; letter-spacing: -.01em; }
-  #mod { display: flex; padding: 3px; border-radius: 99px; background: rgba(var(--ana),.07); border: 1px solid rgba(var(--ana),.16); }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-  button:focus-visible, input:focus-visible { outline: 2px solid rgb(var(--ana)); outline-offset: 2px; }
-  #mod button { padding: 5px 15px; border-radius: 99px; font-size: 13px; color: var(--soluk); transition: background .3s, color .3s; }
-  #mod button[aria-pressed=true] { background: rgb(var(--ana)); color: #06101a; font-weight: 600; }
-  #renkler { display: flex; gap: 9px; }
-  #renkler button { width: 17px; height: 17px; padding: 0; border-radius: 50%; background: rgb(var(--c)); opacity: .5; transition: transform .2s, opacity .2s, box-shadow .2s; }
-  #renkler button:hover { opacity: 1; transform: scale(1.18); }
-  #renkler button[aria-pressed=true] { opacity: 1; box-shadow: 0 0 0 3px var(--zem), 0 0 0 5px rgb(var(--c)); }
-  .bosluk { flex: 1; }
-  #hava { text-align: right; font-size: 13px; line-height: 1.35; color: var(--soluk); }
+  button:focus-visible { outline: 2px solid rgb(var(--ana)); outline-offset: 3px; border-radius: 4px; }
+  #ust { position: fixed; left: var(--kenar); right: var(--kenar); top: 26px; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
+  #ust > * { pointer-events: auto; }
+  #mod { display: flex; gap: 18px; margin-left: -2px; }
+  #mod button { padding: 0; font-family: var(--sayi); font-size: 30px; line-height: 1; font-weight: 300; color: var(--soluk); opacity: .5; transition: opacity .3s, color .5s; }
+  #mod button:hover { opacity: .9; }
+  #mod button[aria-pressed=true] { opacity: 1; color: var(--yazi); font-weight: 600; }
+  #renkler { display: flex; gap: 4px; margin: 11px 0 0 -6px; }
+  #renkler button { width: 24px; height: 20px; padding: 0; display: grid; place-items: center; }
+  #renkler button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: rgb(var(--c)); opacity: .5; transition: transform .25s, opacity .25s; }
+  #renkler button:hover::before { opacity: 1; transform: scale(1.3); }
+  #renkler button[aria-pressed=true]::before { opacity: 1; transform: scale(1.35); }
+  #zaman { display: grid; grid-template-columns: auto auto; column-gap: 20px; align-items: center; text-align: right; font-size: 13px; line-height: 1.5; color: var(--soluk); }
   #hava b { display: block; color: var(--yazi); font-size: 15px; font-weight: 500; }
-  #saat { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 300; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
-  #gostergeler { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; font-size: 12.5px; color: var(--soluk); }
-  #gostergeler svg { width: 100%; max-width: 78px; display: block; margin: 0 auto 5px; }
-  #gostergeler circle { fill: none; stroke-width: 5; stroke: rgba(var(--ana),.13); }
-  #gostergeler circle.d { stroke: rgb(var(--ana)); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .9s cubic-bezier(.3,.8,.3,1), stroke .6s; }
-  #gostergeler circle.d.yuksek { stroke: rgb(var(--vurgu)); }
-  #gostergeler text { fill: var(--yazi); font-size: 19px; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+  #saat { font-family: var(--sayi); font-weight: 300; font-size: 58px; line-height: .86; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--yazi); }
+  .sutun { position: fixed; top: 128px; bottom: 34px; width: var(--en); display: flex; flex-direction: column; gap: 30px; overflow: hidden; }
+  #sol { left: var(--kenar); } #sag { right: var(--kenar); }
+  .kart { transition: opacity .4s; }
+  .kart h2 { margin: 0 0 5px; font-family: var(--sayi); font-size: 16px; font-weight: 400; color: rgb(var(--ana)); display: flex; justify-content: space-between; align-items: baseline; }
+  .kart h2 span { font-family: var(--metin); font-size: 12.5px; color: var(--soluk); }
+  .kart.bos { display: none; }
+  .satir { display: grid; grid-template-columns: 1fr auto; gap: 1px 14px; padding: 8px 0; font-size: 14.5px; line-height: 1.35; }
+  .satir + .satir { border-top: 1px solid var(--cizgi); }
+  .satir b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .satir i { grid-column: 1; font-style: normal; color: var(--soluk); font-size: 12.5px; }
+  .satir .sag { font-family: var(--sayi); font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; color: var(--yazi); }
+  .satir .acil { color: rgb(var(--vurgu)); }
+  .yok { font-size: 14px; line-height: 1.45; color: var(--soluk); }
+  #gostergeler { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; font-size: 12.5px; color: var(--soluk); padding-top: 4px; }
+  #gostergeler b { display: block; font-family: var(--sayi); font-weight: 300; font-size: 32px; line-height: 1.1; color: var(--yazi); font-variant-numeric: tabular-nums; }
+  #gostergeler i { display: block; height: 2px; margin: 5px 0 6px; background: var(--cizgi); }
+  #gostergeler i::before { content: ""; display: block; height: 100%; background: rgb(var(--ana)); transform: scaleX(var(--v, 0)); transform-origin: 0 50%; transition: transform .9s cubic-bezier(.3,.8,.3,1); }
+  #gostergeler .yuksek b { color: rgb(var(--vurgu)); } #gostergeler .yuksek i::before { background: rgb(var(--vurgu)); }
   #sohbet { flex: 1; min-height: 120px; display: flex; flex-direction: column; }
-  #gecmis { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: rgba(var(--ana),.3) transparent;
-            -webkit-user-select: text; user-select: text; }
-  #gecmis p { margin: 0; padding: 9px 13px; border-radius: 14px; font-size: 13.5px; line-height: 1.42; white-space: pre-line; overflow-wrap: anywhere; max-width: 88%; box-sizing: border-box; }
-  #gecmis .ben { align-self: flex-end; background: rgba(var(--ana),.19); border-bottom-right-radius: 5px; }
-  #gecmis .o { align-self: flex-start; background: rgba(255,255,255,.045); border-bottom-left-radius: 5px; }
+  #gecmis { flex: 1; overflow-y: auto; display: flex; flex-direction: column; touch-action: pan-y; scrollbar-width: none; padding-top: 26px;
+            -webkit-mask: linear-gradient(transparent, #000 90px); mask: linear-gradient(transparent, #000 90px); -webkit-user-select: text; user-select: text; }
+  #gecmis p { margin: 0; font-size: 14px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+  #gecmis .ben { margin-top: 15px; color: rgb(var(--ana)); }
+  #gecmis .ben:first-child { margin-top: auto; }
+  #gecmis .o { margin-top: 3px; }
   #yazma { display: none; }
-  .genis #yazma { display: flex; pointer-events: auto; align-items: center; gap: 8px; margin: 16px auto 0; max-width: 600px; padding: 6px 7px 6px 20px; border-radius: 99px;
-            background: rgba(var(--ana),.07); border: 1px solid rgba(var(--ana),.22); transition: border-color .25s, background .25s, box-shadow .25s; }
-  #yazma:focus-within { border-color: rgba(var(--ana),.7); background: rgba(var(--ana),.1); box-shadow: 0 0 0 4px rgba(var(--ana),.1); }
-  #yazma input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--yazi); font: inherit; font-size: 15px; height: 34px; -webkit-user-select: text; user-select: text; }
-  #yazma input::placeholder { color: var(--soluk); }
+  .genis #yazma { display: flex; pointer-events: auto; align-items: center; gap: 6px; margin: 16px auto 0; max-width: 560px; padding: 5px 6px 5px 22px; border-radius: 99px;
+            background: rgba(var(--ana),.07); border: 1px solid rgba(var(--ana),.2); transition: border-color .25s, background .25s; }
+  #yazma:focus-within { border-color: rgba(var(--ana),.75); background: rgba(var(--ana),.11); }
+  #yazma input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--yazi); font: inherit; font-size: 15px; height: 36px; -webkit-user-select: text; user-select: text; }
+  #yazma input::placeholder { color: var(--soluk); opacity: 1; }
   #yazma button { width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; transition: background .2s, color .2s, transform .1s; }
   #yazma button:hover { background: rgba(var(--ana),.16); } #yazma button:active { transform: scale(.93); }
   #yazma svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   #yolla { background: rgb(var(--ana)); color: #06101a; } #yazma #yolla:hover { background: rgb(var(--ana)); filter: brightness(1.12); }
   #kulak { color: var(--soluk); } #kulak[aria-pressed=true] { color: rgb(var(--ana)); }
   #hizli { display: none; }
-  .genis #hizli { display: flex; pointer-events: auto; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
-  #hizli button { padding: 6px 14px; border-radius: 99px; font-size: 13px; color: var(--soluk); border: 1px solid rgba(var(--ana),.15); transition: color .2s, border-color .2s, background .2s; }
-  #hizli button:hover { color: var(--yazi); border-color: rgba(var(--ana),.5); background: rgba(var(--ana),.09); }
-  .genis #text { left: calc(28px + clamp(250px, 21vw, 340px)); right: calc(28px + clamp(250px, 21vw, 340px)); }
-  .genis #reply { max-height: 19vh; }
-  .genis #hint { font-size: 11.5px; }
-  @media (max-height: 760px) { .genis #hizli { display: none; } .sutun { top: 84px; bottom: 18px; gap: 10px; } }
-  @media (prefers-reduced-motion: reduce) { #state::before, #reply.yeni { animation: none; } }
+  .genis #hizli { display: flex; pointer-events: auto; justify-content: center; flex-wrap: wrap; gap: 4px 22px; margin-top: 12px; }
+  #hizli button { padding: 3px 0; font-size: 13.5px; color: var(--soluk); transition: color .2s; }
+  #hizli button:hover { color: rgb(var(--ana)); }
+  .genis #text { left: calc(var(--kenar) + var(--en) + 14px); right: calc(var(--kenar) + var(--en) + 14px); padding: 0 0 20px; }
+  .genis #reply { max-height: 4.26em; }
+  .genis #hint { font-size: 11.5px; margin-top: 9px; }
+  .genis .kart, .genis #ust { animation: belir 1s .5s cubic-bezier(.2,.7,.2,1) backwards; }
+  .genis #sag .kart { animation-delay: .7s; }
+  @keyframes belir { from { opacity: 0; } }
+  @media (max-height: 760px) { .genis #hizli { display: none; } .genis #reply { font-size: 18px; } .sutun { top: 112px; bottom: 22px; gap: 20px; } }
+  @media (prefers-reduced-motion: reduce) { #reply span, .genis .kart, .genis #ust { animation: none; } }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
 <canvas id="orb"></canvas>
+<canvas id="c"></canvas>
 <div id="pano">
   <header id="ust">
-    <div id="ad">Jarvis</div>
-    <div id="mod" role="group" aria-label="Mod">
-      <button data-m="jarvis" aria-pressed="true">Jarvis</button><button data-m="ultron" aria-pressed="false">Ultron</button>
+    <div>
+      <div id="mod" role="group" aria-label="Mod">
+        <button data-m="jarvis" aria-pressed="true">Jarvis</button><button data-m="ultron" aria-pressed="false">Ultron</button>
+      </div>
+      <div id="renkler" role="group" aria-label="Renk"></div>
     </div>
-    <div id="renkler" role="group" aria-label="Renk"></div>
-    <div class="bosluk"></div>
-    <div id="hava"></div>
-    <div id="saat"></div>
+    <div id="zaman"><div><div id="hava"></div><div id="tarih"></div></div><div id="saat"></div></div>
   </header>
   <aside class="sutun" id="sol">
     <section class="kart bos" id="k-gun"><h2>Program</h2><div></div></section>
@@ -176,17 +173,27 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     return s >= 86400 ? Math.floor(s / 86400) + " gün" : s >= 3600 ? Math.floor(s / 3600) + " sa " + Math.floor(s % 3600 / 60) + " dk" : iki(Math.floor(s / 60)) + ":" + iki(s % 60); };
   const sayaclar = () => kart("k-sayac", ((veri && veri.sayac) || []).slice(0, 3).map(t => [t.ad, "", kalan(t.at)]));
 
-  const C = 2 * Math.PI * 34, halka = {};
+  const olcu = {};
   for (const [k, ad] of [["cpu", "İşlemci"], ["ram", "Bellek"], ["pil", "Pil"]]) {
-    const d = el("div"); d.innerHTML = `<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="34"/><circle class="d" cx="40" cy="40" r="34" stroke-dasharray="${C}" stroke-dashoffset="${C}"/><text x="40" y="41"></text></svg>`;
-    d.append(ad); $("gostergeler").append(d); halka[k] = d;
+    const d = olcu[k] = el("div"); d.append(el("b"), el("i"), ad); $("gostergeler").append(d);
+  }
+  const TARIH = new Intl.DateTimeFormat("tr", { weekday: "long", day: "numeric", month: "long" });
+  function gunIzi(d) {   // gün halkasındaki işaretler: bugünün programı + bugün çalacak zamanlayıcılar
+    const iz = [], bugun = (d.gunler || [])[0], dkk = x => x.getHours() * 60 + x.getMinutes() + x.getSeconds() / 60;
+    for (const e of (bugun && bugun.events) || []) {
+      const m = [...String(e.time || "").matchAll(/(\d{1,2})[:.](\d{2})/g)].map(x => +x[1] * 60 + +x[2]);
+      if (m.length) iz.push({ dk: m[0], son: m[1] || 0, ad: e.title, saat: iki(Math.floor(m[0] / 60)) + ":" + iki(m[0] % 60) });
+    }
+    for (const t of d.sayac || []) { const x = new Date(t.at); if (x.toDateString() === new Date().toDateString()) iz.push({ dk: dkk(x), son: 0, ad: t.ad, saat: iki(x.getHours()) + ":" + iki(x.getMinutes()) }); }
+    window.gunIzi = iz;
   }
   function goster(d) {
     veri = d;
-    for (const k in halka) {
-      const v = d.pc && d.pc[k], h = halka[k]; h.style.display = v == null ? "none" : ""; if (v == null) continue;
-      const c = h.querySelector(".d"); c.style.strokeDashoffset = C * (1 - v / 100); c.classList.toggle("yuksek", k === "pil" ? v < 20 : v > 88);
-      h.querySelector("text").textContent = Math.round(v); if (k === "pil") h.lastChild.textContent = d.pc.sarj ? "Şarjda" : "Pil";
+    gunIzi(d);
+    for (const k in olcu) {
+      const v = d.pc && d.pc[k], h = olcu[k]; h.style.display = v == null ? "none" : ""; if (v == null) continue;
+      h.style.setProperty("--v", Math.max(0, Math.min(1, v / 100))); h.classList.toggle("yuksek", k === "pil" ? v < 20 : v > 88);
+      h.firstChild.textContent = Math.round(v); if (k === "pil") h.lastChild.textContent = d.pc.sarj ? "Şarjda" : "Pil";
     }
     $("k-pc").firstElementChild.replaceChildren("Bilgisayar", el("span", "", d.pc && d.pc.disk != null ? d.pc.disk + " GB boş" : ""));
     $("hava").replaceChildren(...(d.hava ? [el("b", "", d.hava.derece + "° " + d.hava.durum), d.hava.sehir + ", " + d.hava.dusuk + "° / " + d.hava.yuksek + "°" + (d.hava.yagis >= 20 ? ", yağış %" + d.hava.yagis : "")] : []));
@@ -196,8 +203,14 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     kart("k-ders", (d.dersler || []).map(x => [x.ad, "", x.durum, x.durum === "kaydediliyor"]));
     kart("k-takip", (d.takip || []).slice(0, 3).map(x => [x.ad, x.son || "Yeni haber yok", ""]));
     kart("k-sure", (d.sure || []).slice(0, 4).map(x => [x[0], "", x[1]]));
-    sayaclar(); kulak();
+    sayaclar(); kulak(); sigdir();
   }
+  // Sığmayan kart yarım görünmez, hiç görünmez
+  function sigdir() {
+    const alt = $("sol").getBoundingClientRect().bottom + 1;
+    for (const k of $("sol").children) k.style.visibility = k.getBoundingClientRect().bottom > alt ? "hidden" : "";
+  }
+  window.addEventListener("resize", sigdir);
   async function gecmis() {
     if (demo || (veri && veri.misafir)) { if (!demo) $("gecmis").replaceChildren(el("div", "yok", "Misafir modu açık, konuşmalar gizli.")); sonGecmis = ""; return; }
     try {
@@ -210,10 +223,9 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
       p.title = new Date(x.created_at).toLocaleString("tr"); return p; }) : [el("div", "yok", "Henüz konuşmadık. “Jarvis, bugün ne var?” diye başla.")]));
     $("gecmis").scrollTop = 1e9;
   }
-  const saat = () => { const d = new Date(); $("saat").textContent = iki(d.getHours()) + ":" + iki(d.getMinutes()); if (veri && veri.sayac && veri.sayac.length) sayaclar(); };
+  const saat = () => { const d = new Date(); $("saat").textContent = iki(d.getHours()) + ":" + iki(d.getMinutes()); $("tarih").textContent = TARIH.format(d); if (veri && veri.sayac && veri.sayac.length) sayaclar(); };
   saat(); setInterval(saat, 1000);
   window.panoTema = d => {
-    $("ad").textContent = d.mod === "ultron" ? "Ultron" : "Jarvis";
     for (const b of $("mod").children) b.setAttribute("aria-pressed", b.dataset.m === d.mod);
     for (const b of $("renkler").children) b.setAttribute("aria-pressed", b.dataset.r === d.renk);
   };
@@ -241,16 +253,16 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   const WHITE = "226,240,255", $ = id => document.getElementById(id);
   const LABELS = { idle: "Hazır", listening: "Dinliyorum", thinking: "Düşünüyorum", speaking: "Konuşuyorum", working: "Çalışıyorum" };
 
-  let W = 0, H = 0, cx = 0, cy = 0, R = 0;
+  let W = 0, H = 0, cx = 0, cy = 0, R = 0, genisMi = false;
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const genis = W >= 1040 && H >= 560 && (!!window.JARVIS_TOKEN || location.hash === "#demo");
+    const genis = W >= 1040 && H >= 560 && (!!window.JARVIS_TOKEN || location.hash === "#demo"); genisMi = genis;
     if (document.body) document.body.classList.toggle("genis", genis);
-    cx = W / 2; cy = genis ? H * 0.385 : H * 0.44;
-    R = genis ? Math.min(W * 0.19, H * 0.265) : Math.min(W * 0.40, H * 0.33);
+    cx = W / 2; cy = genis ? H * 0.365 : H * 0.42;
+    R = genis ? Math.min(W * 0.17, H * 0.235) : Math.min(W * 0.36, H * 0.29);
   }
   window.addEventListener("resize", resize); resize();
 
@@ -315,103 +327,275 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   const px = new Float32Array(particles.length), py = new Float32Array(particles.length);
   const IDLE_MS = 1000 / 30;   // boşta 30 kare yeter; dinlerken/konuşurken ekranın hızında
 
-  // ── Parçacık küresi (WebGL2) ──────────────────────────────────────────
-  // Fikir ve biçimler Open Ultron'daki neuralOrb.ts/orbStates.ts'ten (Apache 2.0, docs/UCUNCU-TARAF.md); gölgelendirici yeniden yazıldı.
-  // Boşta yoğrulur, dinlerken toplanır, düşünürken düğüm olur, iş yaparken ters dönen iki halka, konuşurken dalgalanır.
+  // ── Sahne (WebGL2) ────────────────────────────────────────────────────
+  // Tek tuval: bulutsu zemin + parçacık küresi + ışıma. Sesin son ~2 saniyesi bir dokuda durur: konuşma dalgaları kürenin
+  // üstünde, zeminde ve gün halkasında gerçekten o sesten yayılır.
+  // Düğüm/halka biçimleri Open Ultron'daki neuralOrb.ts/orbStates.ts'ten (Apache 2.0, docs/UCUNCU-TARAF.md); gölgelendirici yeniden yazıldı.
+  const HN = 128, gecmisSes = new Float32Array(HN);   // [0] = şimdi, 60 Hz
+  let sesKalan = 0;
+  function sesYaz(dt) {
+    for (sesKalan += dt * 60; sesKalan >= 1; sesKalan--) { gecmisSes.copyWithin(1, 0, HN - 1); gecmisSes[0] = level * (mix.speaking + mix.listening * 0.8); }
+  }
+  const sesOku = k => { const x = Math.max(0, Math.min(HN - 1.01, k * (HN - 1) + sesKalan)), i = x | 0; return gecmisSes[i] + (gecmisSes[i + 1] - gecmisSes[i]) * (x - i); };
+
   const orb = (() => {
-    const c = $("orb"), gl = c && c.getContext && c.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true });
+    const c = $("orb"), gl = c && c.getContext && c.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "low-power" });
     if (!gl) return null;
-    const N = SMALL ? 14000 : 42000;
+    const KABUK = SMALL ? 9000 : 21000, TOZ = SMALL ? 3000 : 9000, ALAN = SMALL ? 350 : 1100;   // düzenli kabuk, içteki toz, uzaktaki yıldızlar
     const VS = `#version 300 es
       precision highp float;
       layout(location=0) in vec4 d; layout(location=1) in vec4 r;
-      uniform float t, lv, spin, px, asp; uniform vec4 m; uniform vec3 base, acc;
+      uniform float t, lv, spin, px, giris, sok, ult, kenarda; uniform vec2 olcek, orta, bak; uniform vec4 m; uniform vec3 base, acc; uniform sampler2D ses;
       out vec4 col;
+      vec4 per(vec4 x) { return mod(((x * 34.) + 1.) * x, 289.); }
+      float gur(vec3 v) {   // simplex gürültü (Gustavson/Ashima, MIT)
+        const vec2 C = vec2(1./6., 1./3.); vec3 i = floor(v + dot(v, C.yyy)), x0 = v - i + dot(i, C.xxx);
+        vec3 g = step(x0.yzx, x0.xyz), l = 1. - g, i1 = min(g, l.zxy), i2 = max(g, l.zxy);
+        vec3 x1 = x0 - i1 + C.x, x2 = x0 - i2 + C.y, x3 = x0 - .5; i = mod(i, 289.);
+        vec4 p = per(per(per(i.z + vec4(0., i1.z, i2.z, 1.)) + i.y + vec4(0., i1.y, i2.y, 1.)) + i.x + vec4(0., i1.x, i2.x, 1.));
+        vec3 ns = (1./7.) * vec3(2., .5, 1.) - vec3(0., 1., 0.).xzx; ns = vec3(2./7., .5/7. - 1., 1./7.);
+        vec4 j = p - 49. * floor(p * ns.z * ns.z), x_ = floor(j * ns.z), y_ = floor(j - 7. * x_);
+        vec4 x = x_ * ns.x + ns.y, y = y_ * ns.x + ns.y, h = 1. - abs(x) - abs(y);
+        vec4 b0 = vec4(x.xy, y.xy), b1 = vec4(x.zw, y.zw), s0 = floor(b0)*2. + 1., s1 = floor(b1)*2. + 1., sh = -step(h, vec4(0.));
+        vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy, a1 = b1.xzyw + s1.xzyw * sh.zzww;
+        vec3 p0 = vec3(a0.xy, h.x), p1 = vec3(a0.zw, h.y), p2 = vec3(a1.xy, h.z), p3 = vec3(a1.zw, h.w);
+        vec4 n = 1.79284291400159 - .85373472095314 * vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3));
+        vec4 k = max(.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.); k *= k;
+        return 42. * dot(k*k, vec4(dot(p0*n.x,x0), dot(p1*n.y,x1), dot(p2*n.z,x2), dot(p3*n.w,x3)));
+      }
       void main() {
-        float s = 1. - .6 * pow(d.w, 3.);
-        float yog = .10 * sin(2.1*d.x + t*.9) * cos(1.9*d.y - t*.7) + .07 * sin(3.3*d.z + t*1.1) + .03 * sin(9.*d.x + 7.*d.y - t*1.6);
-        float dalga = lv * m.z * .34 * sin(8.*d.y - t*8. + .7*sin(r.x*6.283));
-        vec3 q = d.xyz * s * (1. + yog + dalga - .16 * m.x * (1. - lv));
-        float a = r.x * 6.28318;
-        vec3 g = (r.yzw - .5);
-        vec3 kn = vec3(sin(a) + 2.*sin(2.*a), cos(a) - 2.*cos(2.*a), -sin(3.*a)) / 3.;
-        float kk = t * .9 + a * 3.;
-        kn += g * .20 + .06 * vec3(cos(kk), sin(kk), cos(kk*.7));
-        float side = fract(r.w * 97.) < .5 ? 1. : -1.;
-        float b = a + side * t * 1.6, R = side > 0. ? 1.14 : .82, e = side * .62;
-        vec3 h = vec3(R*cos(b), 0., R*sin(b)) + g * .13;
-        h = vec3(h.x, h.y*cos(e) - h.z*sin(e), h.y*sin(e) + h.z*cos(e));
+        float kabuk = step(d.w, 0.), alan = step(1., d.w), a = r.x * 6.28318;
+        vec3 u = d.xyz, q; float tepe = 0., f;
+        if (alan > .5) {                       // uzak yıldızlar: bütün ekrana yayılır, bakışla kayar
+          q = vec3(u.xy * (1.5 + 5.5 * r.y), u.z);
+          float sa = t * .012 * (.4 + r.z), c0 = cos(sa), s0 = sin(sa); q.xy = mat2(c0, s0, -s0, c0) * q.xy;
+          q.xy += bak * (.25 + .5 * r.z);
+          gl_Position = vec4(orta + q.xy * olcek * vec2(1., -1.), 0., 1.);
+          gl_PointSize = px * (.7 + 1.5 * pow(r.w, 6.));
+          col = vec4(mix(base, vec3(1.), .5), (1. - .75 * kenarda * smoothstep(.42, .56, abs(gl_Position.x))) * (.10 + .5 * pow(r.w, 6.)) * (.6 + .4 * sin(t * (.4 + r.z) + a)) * giris); return;
+        }
+        float kut = acos(clamp(u.y, -1., 1.)) / 3.14159;      // kutuptan uzaklık: ses kutuptan aşağı akar
+        float n1 = gur(u * 1.35 + vec3(0., t * .16, t * .09)), n2 = gur(u * 3.2 - vec3(t * .22, 0., 0.));
+        float s = .5 * texture(ses, vec2(kut * .42, .5)).r + .25 * (texture(ses, vec2(kut * .42 + .03, .5)).r + texture(ses, vec2(max(0., kut * .42 - .03), .5)).r), sd = texture(ses, vec2((1. - kut) * .3, .5)).r;
+        float yer = .085 * n1 + .03 * n2 + m.z * s * (.17 + .15 * n2) - m.x * (.10 - .16 * sd * n2);
+        float sivri = pow(max(0., 1. - abs(gur(u * 2.1 + vec3(t * .11)))), 7.);   // Ultron: dikenli kabuk
+        yer = mix(yer, yer * .7 + sivri * (.20 + .28 * m.z * s) - .06, ult);
+        float dal = exp(-pow((kut - sok * 1.5 + .1) * 7., 2.)) * step(.001, sok) * (1. - sok); yer += dal * .42;
+        tepe = smoothstep(-.03, .24, yer);
+        q = u * mix(.25 + .68 * pow(d.w, .6), 1., kabuk) * (1. + yer);
+        vec3 g = r.yzw - .5;
+        float ka = a + t * .22;                               // düşünürken düğüm boyunca akar
+        vec3 kn = vec3(sin(ka) + 2.*sin(2.*ka), cos(ka) - 2.*cos(2.*ka), -sin(3.*ka)) / 3.;
+        float kk = t * .9 + a * 3.; kn += normalize(g + 1e-3) * .115 * (.35 + .65 * r.y) + .045 * vec3(cos(kk), sin(kk), cos(kk * .7));
+        float yon = fract(r.w * 97.) < .5 ? 1. : -1., b = a + yon * t * 1.3, R = yon > 0. ? 1.12 : .80, e = yon * .62;
+        vec3 h = vec3(R*cos(b), 0., R*sin(b)) + g * vec3(.09, .05, .09); h = vec3(h.x, h.y*cos(e) - h.z*sin(e), h.y*sin(e) + h.z*cos(e));
         float w1 = smoothstep(r.z*.45, r.z*.45 + .55, m.y), w2 = smoothstep(r.y*.45, r.y*.45 + .55, m.w);
         q = mix(mix(q, kn, w1), h, w2);
-        float sp = spin * (1. - .75 * m.w), cs = cos(sp), sn = sin(sp);
+        float gg = 1. - smoothstep(r.z * .55, r.z * .55 + .45, giris);     // açılış: dağınık tozdan toplanır
+        q = q * (1. + gg * (2. + 5. * r.x)); float ga = gg * 2.4; q.xz = mat2(cos(ga), sin(ga), -sin(ga), cos(ga)) * q.xz;
+        float sp = spin * (1. - .75 * m.w) + bak.x * .5, cs = cos(sp), sn = sin(sp);
         q = vec3(q.x*cs + q.z*sn, q.y, -q.x*sn + q.z*cs);
-        q = vec3(q.x, q.y*.94 - q.z*.34, q.y*.34 + q.z*.94);
-        float p = 1. / (1. - .22 * q.z);
-        gl_Position = vec4(q.x * p * .60 * asp, -q.y * p * .60, 0., 1.);
-        gl_PointSize = px * p * (.7 + 1.1 * r.y * r.y);
-        float kenar = pow(1. - min(1., abs(q.z)), 3.) * (1. - max(m.y, m.w)) * smoothstep(.55, 1., d.w < .5 ? 1. : s);
-        float f = clamp(.42 + .62 * q.z + .95 * kenar, .05, 1.5) * (.75 + .5 * sin(r.x * 40. + t * 2.)) * (1. + .8 * lv);
-        vec3 k = mix(base, acc, clamp(.75 * m.y + .85 * m.w + step(.965, r.y) * .7, 0., 1.));
-        col = vec4(mix(k, vec3(1.), .25 * smoothstep(.7, 1.3, f)), f);
+        float eg = .34 + bak.y * .4; cs = cos(eg); sn = sin(eg); q = vec3(q.x, q.y*cs - q.z*sn, q.y*sn + q.z*cs);
+        float p = 1. / (1. - .22 * clamp(q.z, -3., 3.));
+        gl_Position = vec4(orta + vec2(q.x, -q.y) * p * olcek, 0., 1.);
+        float on = smoothstep(-1., 1., q.z), bicim = max(w1, w2), kenar = pow(1. - min(1., abs(q.z)), 4.);
+        gl_PointSize = px * p * mix(.55 + .5 * r.y, .72 + .5 * tepe, kabuk) * (.75 + .5 * on);
+        f = mix(.09 + .12 * r.y, .05 + .30 * on * on + 1.25 * tepe * tepe * (.3 + on) + .30 * kenar, kabuk);
+        f = mix(f, .30 + .55 * on, bicim) * (1. - .8 * gg) * (1. + dal * 3.) * (1. + .5 * lv);
+        f += step(.988, r.y) * .8 * (.5 + .5 * sin(t * 2. + a * 9.));      // tek tük parlayan uçlar
+        vec3 k = mix(base, acc, clamp(step(.988, r.y) + w1 * step(.84, r.w) + .8 * w2 * step(yon, 0.) + tepe * tepe * ult * .8, 0., 1.));
+        k = max(vec3(0.), mix(vec3(dot(k, vec3(.3, .59, .11))), k, 1.45));   // ton eşleme rengi soldurur, önceden doyur
+        col = vec4(mix(k, vec3(1.), .5 * smoothstep(.55, 1.7, f) * (1. - .7 * bicim)), f * (1. - .25 * w1));
       }`;
-    const FS = `#version 300 es
-      precision mediump float; in vec4 col; out vec4 o;
-      void main() { float u = length(gl_PointCoord - .5) * 2.; float a = max(0., 1. - u); a = a * a * col.a * GUC; o = vec4(col.rgb * a, a); }`;
-    const sh = (ty, src) => { const x = gl.createShader(ty); gl.shaderSource(x, src); gl.compileShader(x);
-      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
-    let U;
-    try {
+    const NOKTA = `#version 300 es
+      precision highp float; in vec4 col; out vec4 o;
+      void main() { float a = smoothstep(1., .35, length(gl_PointCoord - .5) * 2.) * col.a; o = vec4(col.rgb * a, a); }`;
+    const TAM = `#version 300 es
+      precision highp float; out vec2 v; void main() { v = vec2(gl_VertexID == 1 ? 2. : 0., gl_VertexID == 2 ? 2. : 0.); gl_Position = vec4(v * 2. - 1., 0., 1.); }`;
+    const BULUT = `#version 300 es
+      precision highp float; in vec2 v; out vec4 o; uniform float t, en; uniform vec2 merkez;
+      vec2 h(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy) * 2. - 1.; }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6.-15.)+10.); vec2 u = f; f = p - i;
+        return .5 + .62 * mix(mix(dot(h(i), f), dot(h(i+vec2(1,0)), f-vec2(1,0)), u.x), mix(dot(h(i+vec2(0,1)), f-vec2(0,1)), dot(h(i+vec2(1,1)), f-vec2(1,1)), u.x), u.y); }
+      float fb(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; } return s; }
+      void main() {
+        vec2 p = (v - merkez) * vec2(en, 1.) * 2.6; float d = length(p);
+        vec2 w = vec2(fb(p + t * .02), fb(p + 7.3 - t * .016)); float a = fb(p * 1.1 + 2.4 * w), b = fb(p * .8 - 1.8 * w + 3.);
+        o = vec4(smoothstep(.34, .72, a) * exp(-d * .55), smoothstep(.36, .74, b) * exp(-abs(d - 1.1) * .8), 0., 1.);
+      }`;
+    const BULANIK = `#version 300 es
+      precision highp float; in vec2 v; out vec4 o; uniform sampler2D kay; uniform vec2 adim;
+      void main() { vec3 c = texture(kay, v).rgb * .227; for (int i = 1; i < 5; i++) { float w = i == 1 ? .1946 : i == 2 ? .1216 : i == 3 ? .0541 : .0162;
+        c += (texture(kay, v + adim * float(i)).rgb + texture(kay, v - adim * float(i)).rgb) * w; } o = vec4(c, 1.); }`;
+    const SON = `#version 300 es
+      precision highp float; in vec2 v; out vec4 o; uniform sampler2D sahne, b1, b2, bulut, ses; uniform vec2 boy, merkez; uniform float yari, t, lv, sok, ult, giris; uniform vec4 m; uniform vec3 base, bant, acc, zem;
+      void main() {
+        vec2 p = (v - merkez) * boy / yari; float d = length(p);
+        vec2 bl = texture(bulut, v).rg;
+        vec3 c = zem + (bant * .13 * bl.r + mix(base, acc, .35) * .045 * bl.g) * (.55 + .45 * giris + .5 * lv);
+        c += base * (.055 + .10 * lv * (m.z + m.x)) * exp(-d * d * .55) * giris;                 // kürenin arkasındaki ışık
+        float y = (d - .9) / 7.; float w = texture(ses, vec2(m.x > m.z ? max(0., .55 - y) : y, .5)).r;    // sesin halkaları: konuşurken dışa, dinlerken içe
+        c += base * w * step(.9, d) * .16 * exp(-(d - .9) * .55) * (.8 + .4 * bl.r);
+        c += acc * .35 * sok * (1. - sok) * exp(-pow((d - .4 - sok * 5.) * 2.2, 2.));             // mod değişince yayılan halka
+        c += texture(sahne, v).rgb + texture(b1, v).rgb * .55 + texture(b2, v).rgb * .8;
+        c = 1. - exp(-c * 1.35);
+        c *= 1. - .30 * smoothstep(.45, 1.15, length((v - .5) * vec2(1.25, 1.)));
+        c += (fract(sin(dot(gl_FragCoord.xy + fract(t) * 61., vec2(12.9898, 78.233))) * 43758.5453) - .5) / 170.;   // bantlaşmayı kırar
+        o = vec4(c, 1.);
+      }`;
+    const derle = (vs, fs) => {
       const pr = gl.createProgram();
-      gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS.replace("GUC", SMALL ? ".62" : ".78")));
-      gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error("link");
-      gl.useProgram(pr);
-      U = Object.fromEntries(["t", "lv", "spin", "px", "asp", "m", "base", "acc"].map(k => [k, gl.getUniformLocation(pr, k)]));
-    } catch (_) { return null; }
-    const D = new Float32Array(N * 8);
-    for (let i = 0; i < N; i++) {
-      const f = Math.acos(1 - 2 * (i + 0.5) / N), th = Math.PI * (1 + Math.sqrt(5)) * i;
-      D.set([Math.cos(th) * Math.sin(f), Math.cos(f), Math.sin(th) * Math.sin(f), rnd(), rnd(), rnd(), rnd(), rnd()], i * 8);
+      for (const [ty, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+        const x = gl.createShader(ty); gl.shaderSource(x, src); gl.compileShader(x);
+        if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); gl.attachShader(pr, x);
+      }
+      gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+      const yer = {}; return { ac() { gl.useProgram(pr); return ad => ad in yer ? yer[ad] : (yer[ad] = gl.getUniformLocation(pr, ad)); } };
+    };
+    let P, HDR, sesDoku, vao, bos;
+    try {
+      P = { nokta: derle(VS, NOKTA), bulut: derle(TAM, BULUT), bulanik: derle(TAM, BULANIK), son: derle(TAM, SON) };
+      HDR = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
+      const N = KABUK + TOZ + ALAN, D = new Float32Array(N * 8);
+      for (let i = 0; i < N; i++) {   // kabuk ayçiçeği düzeninde dizilir: noktalar kafes gibi okunur
+        const toz = i >= KABUK, y = toz ? 1 - 2 * rnd() : 1 - 2 * (i + 0.5) / KABUK, s = Math.sqrt(1 - y * y), th = toz ? rnd() * TAU : Math.PI * (1 + Math.sqrt(5)) * i;
+        D.set([Math.cos(th) * s, y, Math.sin(th) * s, i >= KABUK + TOZ ? 1 : toz ? 0.02 + rnd() * 0.95 : 0, rnd(), rnd(), rnd(), rnd()], i * 8);
+      }
+      vao = gl.createVertexArray(); bos = gl.createVertexArray(); gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, D, gl.STATIC_DRAW);
+      for (const k of [0, 1]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 32, k * 16); }
+      sesDoku = gl.createTexture();
+    } catch (e) { if (window.console) console.error("HUD sahnesi:", e.message); return null; }
+    const doku = (id, yakin) => { gl.bindTexture(gl.TEXTURE_2D, id); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
+    let hedef = {}, anahtar = "", lost = false, spin = 0, bulutT = -9;
+    function hazirla(w, h) {
+      for (const k in hedef) { gl.deleteFramebuffer(hedef[k].f); gl.deleteTexture(hedef[k].x); }
+      hedef = {}; bulutT = -9;
+      for (const [k, b, hdr] of [["sahne", 1, 1], ["b1", 4, 1], ["b1y", 4, 1], ["b2", 16, 1], ["b2y", 16, 1], ["bulut", 10, 0]]) {
+        const x = gl.createTexture(), f = gl.createFramebuffer(), W2 = Math.max(2, Math.ceil(w / b)), H2 = Math.max(2, Math.ceil(h / b)); doku(x);
+        if (hdr && HDR) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W2, H2, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W2, H2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0);
+        if (HDR && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { HDR = false; return hazirla(w, h); }
+        hedef[k] = { x, f, w: W2, h: H2 };
+      }
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, D, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0);
-    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 16);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.clearColor(0, 0, 0, 0);
-    let lost = false, spin = 0, boy = 0;
+    const kur = h => { gl.bindFramebuffer(gl.FRAMEBUFFER, h ? h.f : null); gl.viewport(0, 0, h ? h.w : c.width, h ? h.h : c.height); };
+    const bagla = (u, liste) => liste.forEach(([ad, x], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(u(ad), i); });
     c.addEventListener("webglcontextlost", () => { lost = true; c.style.display = "none"; });
-    const v3 = s => s.split(",").map(x => x / 255);
+    const v3 = s => s.split(",").map(x => x / 255), sesB = new Uint8Array(HN);
     return {
       ok: () => !lost,
-      ciz(t, dt) {
-        const b = Math.round(R * 2.9), dpr = Math.min(window.devicePixelRatio || 1, 2);
-        if (b !== boy) {
-          boy = b; c.width = c.height = Math.round(b * dpr); c.style.width = c.style.height = b + "px";
-          c.style.left = Math.round(cx - b / 2) + "px"; c.style.top = Math.round(cy - b / 2) + "px";
-          gl.viewport(0, 0, c.width, c.height);
+      ciz(t, dt, o) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5), w = Math.round(W * dpr), h = Math.round(H * dpr);
+        if (!w || !h) return;
+        if (anahtar !== w + "x" + h) { anahtar = w + "x" + h; c.width = w; c.height = h; hazirla(w, h); }
+        spin = (spin + dt * (0.16 + mix.thinking * 0.5 + mix.speaking * 0.12)) % TAU;
+        for (let i = 0; i < HN; i++) sesB[i] = Math.min(255, sesOku(i / (HN - 1)) * 255);
+        gl.activeTexture(gl.TEXTURE0); doku(sesDoku); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, HN, 1, 0, gl.RED, gl.UNSIGNED_BYTE, sesB);
+        const mx = cx / W, my = 1 - cy / H, m4 = [mix.listening, mix.thinking, mix.speaking, mix.working], tt = t % 3600;
+        gl.disable(gl.BLEND); gl.bindVertexArray(bos); let u;
+        if (Math.abs(t - bulutT) > 0.06) {   // yavaş akan zemin: saniyede ~15 kez, onda bir çözünürlükte
+          bulutT = t; kur(hedef.bulut); u = P.bulut.ac(); gl.uniform1f(u("t"), tt); gl.uniform1f(u("en"), W / H); gl.uniform2f(u("merkez"), mx, my); gl.drawArrays(gl.TRIANGLES, 0, 3);
         }
-        spin += dt * (0.30 + mix.thinking * 1.1 + mix.speaking * 0.3);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.uniform1f(U.t, t % 3600); gl.uniform1f(U.lv, level); gl.uniform1f(U.spin, spin); gl.uniform1f(U.asp, 1);
-        gl.uniform1f(U.px, Math.max(1.6, b * dpr / 265));
-        gl.uniform4f(U.m, mix.listening, mix.thinking, mix.speaking, mix.working);
-        gl.uniform3fv(U.base, v3(BLUE)); gl.uniform3fv(U.acc, v3(YELLOW));
-        gl.drawArrays(gl.POINTS, 0, N);
+        kur(hedef.sahne); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(vao); u = P.nokta.ac(); bagla(u, [["ses", sesDoku]]);
+        gl.uniform1f(u("t"), tt); gl.uniform1f(u("lv"), level); gl.uniform1f(u("spin"), spin); gl.uniform1f(u("px"), Math.max(1.5, R * dpr / 78));
+        gl.uniform1f(u("giris"), o.giris); gl.uniform1f(u("sok"), o.sok); gl.uniform1f(u("ult"), o.ult); gl.uniform1f(u("kenarda"), genisMi ? 1 : 0);   // yazı sütunlarında yıldızlar söner
+        gl.uniform2f(u("olcek"), R * 1.72 / W, R * 1.72 / H); gl.uniform2f(u("orta"), mx * 2 - 1, my * 2 - 1); gl.uniform2f(u("bak"), o.bx, o.by);
+        gl.uniform4f(u("m"), ...m4); gl.uniform3fv(u("base"), v3(BLUE)); gl.uniform3fv(u("acc"), v3(YELLOW));
+        if (o.kure) gl.drawArrays(gl.POINTS, 0, KABUK + TOZ + ALAN); else gl.drawArrays(gl.POINTS, KABUK + TOZ, ALAN);
+        gl.disable(gl.BLEND); gl.bindVertexArray(bos); u = P.bulanik.ac();
+        for (const [k, y, a] of [["sahne", "b1y", 1], ["b1y", "b1", 0], ["b1", "b2y", 1], ["b2y", "b2", 0]]) {
+          kur(hedef[y]); bagla(u, [["kay", hedef[k].x]]); gl.uniform2f(u("adim"), a ? 1.3 / hedef[y].w : 0, a ? 0 : 1.3 / hedef[y].h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        kur(null); u = P.son.ac(); bagla(u, [["sahne", hedef.sahne.x], ["b1", hedef.b1.x], ["b2", hedef.b2.x], ["bulut", hedef.bulut.x], ["ses", sesDoku]]);
+        gl.uniform2f(u("boy"), W, H); gl.uniform2f(u("merkez"), mx, my); gl.uniform1f(u("yari"), R); gl.uniform1f(u("t"), tt); gl.uniform1f(u("lv"), level);
+        gl.uniform1f(u("sok"), o.sok); gl.uniform1f(u("ult"), o.ult); gl.uniform1f(u("giris"), o.giris); gl.uniform4f(u("m"), ...m4);
+        gl.uniform3fv(u("base"), v3(BLUE)); gl.uniform3fv(u("bant"), v3(BAND)); gl.uniform3fv(u("acc"), v3(YELLOW));
+        gl.uniform3f(u("zem"), 0.017 + 0.022 * o.ult, 0.033 - 0.013 * o.ult, 0.062 - 0.040 * o.ult);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
     };
   })();
+
+  // ── Gün halkası: kürenin çevresi 24 saat (öğle üstte, gece yarısı altta). Geçen saatler parlak, nokta şimdi,
+  // işaretler bugünün programı ve kurulu zamanlayıcılar (PC'de `panoKur` doldurur). Ses gelince çizgiler onunla uzar.
+  const GUN = 1440, aci = dk => dk / GUN * TAU + Math.PI / 2;
+  function gunHalkasi(t, gir) {
+    const r = R * 1.2, d = new Date(), dk = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60, son = dk * gir, simdi = aci(son), n = 144;
+    const iz = window.gunIzi || [], yazi = Math.max(10, Math.min(13, R * 0.055));
+    for (const gecti of [false, true]) {
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const m = i * 10; if ((m <= son) !== gecti) continue;
+        let fark = Math.abs(m - dk); fark = Math.min(fark, GUN - fark) / (GUN / 2);   // ses "şimdi"den iki yana yayılır
+        const a = aci(m), c = Math.cos(a), s = Math.sin(a), u = (i % 6 ? R * 0.022 : R * 0.05) + sesOku(fark * 0.45) * R * 0.17 * (0.7 + 0.3 * Math.sin(i * 1.7 + t * 5));
+        ctx.moveTo(cx + c * r, cy + s * r); ctx.lineTo(cx + c * (r + u), cy + s * (r + u));
+      }
+      stroke(gecti ? 1.5 : 1.1, BLUE, (gecti ? 0.8 : 0.24) * gir, 0);
+    }
+    arc(r - 4, aci(0), simdi, 1, BLUE, 0.4 * gir, 0);
+    ctx.font = `${yazi}px Bahnschrift, Roboto, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = `rgba(${BLUE},${0.6 * gir})`;
+    for (const s of [0, 6, 12, 18]) ctx.fillText(String(s).padStart(2, "0"), cx + Math.cos(aci(s * 60)) * (r - 17), cy + Math.sin(aci(s * 60)) * (r - 17));
+    let ilk = null;
+    for (const e of iz) {
+      const a = aci(e.dk), g = e.dk >= dk, re = r + R * 0.075;
+      if (e.son > e.dk) arc(re, a, aci(e.son), 2.5, g ? YELLOW : BLUE, (g ? 0.75 : 0.3) * gir, 0);
+      ctx.beginPath(); ctx.arc(cx + Math.cos(a) * re, cy + Math.sin(a) * re, g ? 4 : 2.6, 0, TAU); ctx.fillStyle = `rgba(${g ? YELLOW : BLUE},${(g ? 1 : 0.5) * gir})`; ctx.fill();
+      if (g && (!ilk || e.dk < ilk.dk)) ilk = e;
+    }
+    if (ilk) {   // sıradaki işin adı halkanın dışında
+      const a = aci(ilk.dk), c = Math.cos(a), x = cx + c * (r + R * 0.16), y = cy + Math.sin(a) * (r + R * 0.16), ad = ilk.ad.length > 18 ? ilk.ad.slice(0, 17) + "…" : ilk.ad;
+      ctx.textAlign = c > 0.25 ? "left" : c < -0.25 ? "right" : "center"; ctx.fillStyle = `rgba(${YELLOW},${0.95 * gir})`; ctx.fillText(ilk.saat, x, y - yazi * 0.65);
+      ctx.fillStyle = `rgba(${WHITE},${0.8 * gir})`; ctx.fillText(ad, x, y + yazi * 0.65);
+    }
+    const nx = cx + Math.cos(simdi) * r, ny = cy + Math.sin(simdi) * r;
+    for (const [b, al] of [[11, 0.12], [7, 0.25], [3.6, 1]]) { ctx.beginPath(); ctx.arc(nx, ny, b, 0, TAU); ctx.fillStyle = `rgba(${b < 5 ? "255,255,255" : BLUE},${al * gir})`; ctx.fill(); }
+  }
+
+  // Renkler bir anda değil akarak değişir; mod değişince küreden bir dalga geçer (`sokBas`)
+  const simdikiRenk = [BLUE, BAND, YELLOW].map(s => s.split(",").map(Number));
+  let hedefRenk = null, ult = 0, sokBas = -1, acilis = -1, bx = 0, by = 0, fx = 0, fy = 0;
+  const sakin = !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.addEventListener("pointermove", e => { fx = (e.clientX - cx) / W; fy = (e.clientY - cy) / H; });
+  function renkAk(dt) {
+    if (!hedefRenk) return;
+    let fark = 0; const k = Math.min(1, dt * 3.2);
+    simdikiRenk.forEach((r, i) => r.forEach((v, j) => { const h = hedefRenk[i][j]; r[j] = v + (h - v) * k; fark = Math.max(fark, Math.abs(h - r[j])); }));
+    if (fark < 1.5) { hedefRenk.forEach((h, i) => { simdikiRenk[i] = h.slice(); }); hedefRenk = null; }
+    [BLUE, BAND, YELLOW] = simdikiRenk.map(r => r.map(Math.round).join(","));
+    LIGHT = simdikiRenk[0].map(v => Math.round(v + (255 - v) * 0.3)).join(",");
+    [["--ana", BLUE], ["--bant", BAND], ["--vurgu", YELLOW]].forEach(([a, v]) => document.documentElement.style.setProperty(a, v));
+    haloBoya();
+  }
 
   let gorunum = "parcacik", isVar = false;
   let last = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);
     const goster = state === "idle" && isVar ? "working" : state;   // bilgisayar ajanı iş başında
-    if (goster === "idle" && now - last < IDLE_MS - 2 && mix.speaking + mix.listening + mix.thinking + mix.working < 0.02) return;
+    if (acilis < 0) acilis = now;
+    const giris = sakin ? 1 : Math.min(1, (now - acilis) / 2400), sok = sokBas < 0 ? 0 : Math.min(1, (now - sokBas) / 1600);
+    if (sok >= 1) sokBas = -1;
+    const canli = giris < 1 || sok > 0 || hedefRenk || goster !== "idle" || mix.speaking + mix.listening + mix.thinking + mix.working > 0.02;
+    if (now - last < (canli ? 11 : IDLE_MS - 2)) return;
     const dt = Math.min((now - last) / 1000, 0.05), t = now / 1000; last = now;
-    for (const k in mix) mix[k] += ((goster === k ? 1 : 0) - mix[k]) * Math.min(1, dt * 6);
+    for (const k in mix) mix[k] += ((goster === k ? 1 : 0) - mix[k]) * Math.min(1, dt * (k === "thinking" || k === "working" ? 3 : 6));
     if (standalone && (micAn || outAn)) targetLevel = measureLevel();
     level += (targetLevel - level) * Math.min(1, dt * (targetLevel > level ? 22 : 9));
     const L = mix.listening, T = Math.min(1, mix.thinking + mix.working * 0.6), S = mix.speaking, lv = level;
     const breath = Math.sin(t * 1.15) * 0.5 + 0.5;   // boşta nefes
+    renkAk(dt); sesYaz(dt); ult += ((document.body.classList.contains("ultron") ? 1 : 0) - ult) * Math.min(1, dt * 2.5);
+    if (!sakin) { bx += (fx - bx) * Math.min(1, dt * 3); by += (fy - by) * Math.min(1, dt * 3); }
 
+    ctx.clearRect(0, 0, W, H); ctx.lineCap = "butt";
+    const kure = gorunum === "parcacik", sahne = orb && orb.ok();
+    if (sahne) orb.ciz(t, dt, { giris, sok, ult, bx, by, kure });
+    if (sahne && kure) { gunHalkasi(t, 1 - (1 - giris) ** 3); return; }
+
+    // Buradan aşağısı "halka" görünümü; WebGL yoksa küre yerine de bu çizilir
     rot.outer += dt * (0.05 + T * 0.35 + S * 0.05);
     rot.ticks -= dt * (0.025 + T * 0.2);
     rot.band -= dt * (0.09 + T * 1.5);
@@ -419,11 +603,9 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     rot.field += dt * (0.03 + T * 0.25);
     rot.far += dt * 0.012;
 
-    ctx.clearRect(0, 0, W, H);
     ctx.globalAlpha = Math.min(1, 0.26 + breath * 0.07 + S * lv * 0.16 + L * lv * 0.10);
     ctx.drawImage(haloImg, cx - R * 1.5, cy - R * 1.5, R * 3, R * 3);
     ctx.globalAlpha = 1;
-    ctx.lineCap = "butt";
 
     // Uzak takımyıldızlar + noktalı yörünge
     const push = 1 + S * lv * 0.10;
@@ -445,22 +627,6 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
       if ((i % 30) > 19) continue;
       const a = i / 150 * TAU - rot.far * 2, r = R * 1.27 * push;
       ctx.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.2, 1.2);
-    }
-
-    if (gorunum === "parcacik" && orb && orb.ok()) {
-      // Kürenin çevresi: ince halka, yavaş dönen yaylar, sese göre uzayan çizgiler
-      const r1 = R * 1.13 * (1 + breath * 0.006 + S * lv * 0.02), r2 = R * 1.055;
-      arc(r1, 0, TAU, 1, BLUE, 0.16, 0);
-      for (const [a0, span, w] of outerSegs) arc(r1, a0 + rot.outer, a0 + span * 0.55 + rot.outer, w > 2 ? 3 : 1.4, BLUE, 0.62, w > 2 ? 9 : 0);
-      arc(r1 + 7, rot.yellow, rot.yellow + 0.5, 1.6, YELLOW, 0.8, 6);
-      ctx.beginPath();
-      for (let i = 0; i < 180; i++) {
-        const a = i / 180 * TAU + rot.ticks, c = Math.cos(a), s = Math.sin(a), n = tickNoise[i % tickNoise.length];
-        const len = 3 + (i % 15 === 0 ? 5 : 0) + (L * 0.2 + S * 0.16) * lv * R * n * (0.6 + 0.4 * Math.sin(t * 9 + i * 1.7));
-        ctx.moveTo(cx + c * (r2 + len), cy + s * (r2 + len)); ctx.lineTo(cx + c * r2, cy + s * r2);
-      }
-      stroke(1.1, BLUE, 0.3 + (L + S) * 0.3, 0);
-      orb.ciz(t, dt); return;
     }
 
     // Dış halka: ince tam çember + kalın parçalar
@@ -554,16 +720,12 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
       temaKey = key;
       const uyum = v => /^\d{1,3},\d{1,3},\d{1,3}$/.test(v);
       if (!d.renkler.every(uyum)) return;
-      [BLUE, BAND, YELLOW] = d.renkler;
-      const ana = BLUE.split(",").map(Number);
-      LIGHT = ana.map(v => Math.round(v + (255 - v) * 0.3)).join(",");
+      hedefRenk = d.renkler.map(r => r.split(",").map(Number));   // `renkAk` akıtır
+      if (yeniMod && !sakin) sokBas = performance.now();
       document.body.classList.toggle("ultron", d.mod === "ultron");
-      [["--ana", BLUE], ["--bant", BAND], ["--vurgu", YELLOW]].forEach(([k, v]) => document.documentElement.style.setProperty(k, v));
       if (window.panoTema) window.panoTema(d);
       document.title = d.mod === "ultron" ? "Ultron" : "Jarvis";
       gorunum = d.gorunum === "halka" ? "halka" : "parcacik";
-      $("orb").style.display = gorunum === "halka" ? "none" : "block";
-      haloBoya();
       if (yeniMod && standalone) loadFillers();
     },
     setState(s) {
@@ -576,7 +738,11 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
       if (heard != null) $("heard").textContent = heard;
       if (reply != null && reply !== $("reply").textContent) {
         const r = $("reply"); r.textContent = reply;
-        if (r.classList) { r.classList.remove("yeni"); void r.offsetWidth; r.classList.add("yeni"); }
+        if (r.replaceChildren && !sakin) {   // sözcükler sırayla belirir (yazının kendisi hemen tamamdır)
+          let i = 0; const ara = Math.min(55, 1500 / (reply.length / 6 + 1));
+          r.replaceChildren(...reply.split(/(\s+)/).filter(Boolean).map(x => { if (/^\s/.test(x)) return document.createTextNode(x);
+            const s = document.createElement("span"); s.textContent = x; s.style.animationDelay = Math.round(i++ * ara) + "ms"; return s; }));
+        }
       }
     },
   };
@@ -1162,7 +1328,8 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     if (window.panoKur && !standalone) window.panoKur({ demo: true, dinleme: () => true });
     hud.setCaption("Jarvis, bugün ne var?", "Bugün iki etkinlik var. Java ödevinin teslimine beş saat kaldı.");
     const order = ["idle", "listening", "thinking", "speaking", "working"]; let i = 0;
-    setInterval(() => hud.setState(order[++i % 5]), 3500);
+    const sabit = (location.search.match(/durum=(\w+)/) || [])[1];   // ?durum=speaking tek durumda bekletir
+    if (sabit) hud.setState(sabit); else setInterval(() => hud.setState(order[++i % 5]), 5000);
     if (/ultron/.test(location.search)) hud.setTheme({ mod: "ultron", renk: "kırmızı", renkler: ["255,84,66", "205,40,40", "255,170,70"], gorunum: "parcacik" });
     setInterval(() => { if (!micAn && !outAn) targetLevel = state === "idle" || state === "thinking" ? 0 : Math.random() ** 2; }, 90);
   }

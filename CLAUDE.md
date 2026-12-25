@@ -496,6 +496,14 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - "Tekrar kapat" = son geri alınanı yeniden yap (`geri.yinele`); çıplak "kapat" sayfa/sekme açıldıysa sekmeyi kapatır, Chrome'u değil (`ek_gunluk._ISLER`).
 - ElevenLabs anahtarında ses tanıma (speech_to_text) izni yok; buluta ses göndermek Deniz'in kararı.
 
+## HUD'un yeni görünümü (25 Ara gece, APK 0.8.5)
+- `hud/index.html` sahnesi tek WebGL2 tuvali (`#orb`, bütün ekran): bulutsu + parçacık + ışıma (HDR, 1/4 ve 1/16 bulanıklık). Üstündeki `#c` (2B) **gün halkasını** çizer: 24 saat, öğle üstte,
+  nokta şimdi, sarı işaret sıradaki iş (`window.gunIzi`, `panoKur` doldurur). "halka" görünümü ve WebGL'siz yedek eski 2B çizim.
+- Sesin son ~2 sn'si dokuda (`gecmisSes`): kürede, zeminde ve halkada aynı dalga. Renk `renkAk` ile akar, mod değişince `sokBas` dalgası. Ultron kabuğu dikenli (`ult`).
+- Panoda kutu yok, kutu ekleme; başlık ve rakam Bahnschrift. Sığmayan sol kart hiç gösterilmez (`sigdir`).
+- Deneme: `hud` klasörünü yerelde sun, `index.html?durum=speaking&ultron#demo`. Browser paneli gizliyken saniyede 1 kare çizer (renk geçişi yarım görünür): hız ve son görüntü için Playwright + Chrome
+  (`--use-angle=d3d11`). Ölçüm: 1536x864'te ana iş parçacığı boşta %4, konuşurken %5-7.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

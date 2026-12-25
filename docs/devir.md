@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **25 Ara 21:05, HUD'un görünümü baştan çizildi** (Deniz: "20 kat güzelleştir, beni şaşırt"; CLAUDE.md "HUD'un yeni görünümü"), APK 0.8.5 (28) derlendi. Gerçek pano verisiyle, bütün durumlarda ve WebGL'siz
+  Chrome'da denendi. **Denenmedi:** gerçek konuşma sesiyle dalgalar, gerçek telefonda hız ve görünüm. Sıradaki: Deniz'in fikri. Geri almak: bu commit'i `git revert`.
+
 - **DEVİR, 25 Ara 20:25 (hesap değişimi): yarım iş YOK.** Her şey `main`'de ve push edildi, servis son kodla çalışıyor. APK 0.8.4 (27); bugünkü son işler yalnız PC'de, yeni APK gerekmedi.
   - **Deniz'in ruh hali ve tarzı:** Jarvis tekrar tekrar yanlış yapınca morali bozuldu, şimdi keyfi yerinde. "Arkadaşım" diye sıcak konuş, kısa yaz, neyin denenmediğini açık söyle, kendin denemeden getirme.
     Yeni özellik değil temeli sağlamlaştırmak istiyor. Test istersen az ve kısa iste.

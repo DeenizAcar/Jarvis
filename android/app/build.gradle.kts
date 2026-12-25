@@ -19,8 +19,8 @@ android {
         applicationId = "com.deniz.jarvis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 27
-        versionName = "0.8.4"
+        versionCode = 28
+        versionName = "0.8.5"
         // Yapay zekâ kütüphanesi işlemci başına ~20 MB: telefon arm64. Emülatör için: gradlew … -Pemulator
         ndk { abiFilters += if (project.hasProperty("emulator")) listOf("x86_64") else listOf("arm64-v8a") }
         testInstrumentationRunner = "com.deniz.jarvis.Surucu" // emülatör denemesi (src/androidTest)
