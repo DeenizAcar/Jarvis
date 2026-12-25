@@ -461,6 +461,10 @@ def _onay(t: str) -> RouterReply | None:
         from jarvis.router import zamanli
 
         return zamanli.evet(p["data"])
+    if p["kind"] == "benzer":
+        from jarvis.router import benzer
+
+        return benzer.evet(p["data"])
     for e in ekler():
         if p["kind"] in e.EVET:
             return e.EVET[p["kind"]](p["data"])
@@ -1940,8 +1944,14 @@ def _clean(text: str) -> str:
 
 
 def _planned(part: str, izin: Callable[[str], bool] = lambda ad: ad in _PARCA or ad.startswith("muzik_")) -> bool:
-    """Parça yerelde yapılabilir mi? HİÇBİR ŞEY çalıştırmaz: eskiden ilk parça çalışıp ikincisi eşleşmeyince cümlenin
+    return _plan(part, izin) is not None
+
+
+def _plan(part: str, izin) -> str | None:
+    """Parçayı yerelde yapacak niyetin adı. HİÇBİR ŞEY çalıştırmaz: eskiden ilk parça çalışıp ikincisi eşleşmeyince cümlenin
     tamamı bir de Claude'a gidiyordu ("bilgisayarı uyut, sonra fıkra anlat" → PC uyuyordu)."""
+    if isinstance(izin, (set, frozenset)):
+        izin = izin.__contains__
     t = _clean(part)
     for v in (t, *_variants(t)):
         for name, pattern, _h in INTENTS:
@@ -1963,8 +1973,8 @@ def _planned(part: str, izin: Callable[[str], bool] = lambda ad: ad in _PARCA or
             else:
                 ok = True
             if ok:
-                return True
-    return False
+                return name
+    return None
 
 
 def _known_target(x: str) -> bool:

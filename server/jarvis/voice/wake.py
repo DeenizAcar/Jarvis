@@ -109,7 +109,7 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
         return True, text.strip()
     if follow and time.monotonic() < _sus:
         return False, ""
-    if follow and _is_var() and t not in _SHORT and not istek_gibi(text):
+    if follow and _is_var() and t not in _SHORT and not _istek(text):
         return False, ""  # iş sürerken odadaki sohbet göreve karışmasın; ama açık istek adsız da geçer ("videoyu durdur" 3 kez atılmıştı, 25 Ara)
     if follow and _SEYIR.match(t) and (t.endswith(" bak") or not istek_gibi(text)):
         return False, ""
@@ -138,6 +138,13 @@ def _adsiz_kabul(text: str) -> tuple[bool, str]:
 def adsiz(text: str) -> bool:
     """Bu cümle az önce ad söylenmeden mi kabul edildi?"""
     return bool(_adsiz[0]) and normalize(text) == _adsiz[0] and time.monotonic() - _adsiz[1] < 60
+
+
+def _istek(text: str) -> bool:
+    """Adsız söz için: istek gibi ya da sesi bir komuta çok benziyor ("sesi kız"). `kes`te kullanılmaz: Jarvis'in kendi sesi bozuk duyulup benzetilmesin."""
+    from jarvis.router import benzer
+
+    return istek_gibi(text) or bool((b := benzer.bul(text)) and b[1])
 
 
 def istek_gibi(text: str) -> bool:
@@ -170,7 +177,7 @@ def takip(text: str, yeni: bool) -> tuple[bool, str]:
 
     if gorusme.var() or time.monotonic() < _sus:
         return False, ""
-    if istek_gibi(text) or normalize(text) in _SHORT and pending.peek():
+    if _istek(text) or normalize(text) in _SHORT and pending.peek():
         return _adsiz_kabul(text)
     return False, ""
 

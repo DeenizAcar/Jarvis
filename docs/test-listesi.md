@@ -1,5 +1,11 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
+## ANLAMA DENEMESİ (26 Ara): ~2 dakika, önce "Jarvis, deneme kaydını başlat"
+- [ ] 1. Spotify çalarken "Ultron, Spotify'ın sesini yüzde on kıs", sonra "yüzde on aç" → ikisi de doğru yönde olmalı.
+- [ ] 2. Aynı sözleri bir kez hızlı, bir kez uzaktan söyle ("sekmeyi kapat", "yeni sekme aç", "ışığı kıs").
+- [ ] 3. Yanındakiyle normal konuş → bir şey yapmamalı.
+- [ ] 4. "Deneme kaydını bitir" → Claude'a yaz, yeni kayıtlarla ölçsün.
+
 ## HIZ DENEMESİ (25 Ara gece): YouTube ana sayfası açıkken, ~2 dakika
 - [ ] 1. "Ultron, <ekranda gördüğün videonun adından iki üç kelime> videosunu aç" → 1-2 sn'de açılmalı.
 - [ ] 2. "Açıklamayı aç".

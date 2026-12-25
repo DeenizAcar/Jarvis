@@ -4,3 +4,4 @@
 - `stt_ab.py`: Whisper yeniden deneme ayarı (TTS önbelleğindeki seslerle, ~1 dk, ekran kartı kullanır).
 - `run_corpus.py` + `corpus.txt` + `harness.py`: 678 cümlelik yönlendirici denemesi. Her şey sahte; `JARVIS_NO_SCHEDULER=1` ve geçici
   `JARVIS_DATA_DIR` ile çalıştır.
+- `benzer_olc.py` + `benzer_set.txt`: sesi benzeyen komut tanıma (birkaç sn). `ses_dogruluk.py deniz sentez`: Deniz'in kayıtları ve bozulmuş sentetik ses (~2 dk).

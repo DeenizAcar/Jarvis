@@ -522,6 +522,14 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Claude yazarken okuma** `kulak.Akis` + `claude_bridge.kismi_speak`: 70 karakterden uzun cevabın ilk cümlesi hemen okunur. Kısa cevap iş olabilir, beklenir; adsız sözde ve misafir varken akış kapalıdır
   (`not_for_me` ve "Ekrana yazdım" sonda belli oluyor). `_answer`'da cevabı sonradan değiştiren yeni bir kural eklersen akışı da kapat. Süre ölçümü: günlükte "Söz sonundan sese".
 
+## Anlama turu (26 Ara, test `tests/test_benzer.py`)
+- **Sesi benzeyen komut** `router/benzer.py`: kalıba uymayan söz, Claude'dan önce bilinen komutlarla SES olarak karşılaştırılır ("%10 kız", "Ultronos ekmeyi kapattı"). Çok yakınsa yapılır,
+  arada kalırsa Jarvis "… mi dedin?" diye sorar, Ultron'da ve adsız sözde Claude'a ipucu gider. Yalnız `HEMEN` niyetleri sorulmadan yapılır; silme, gönderme, ajan, PC kapatma/uyutma aday olmaz.
+  Serbest metinli kalıp ("… çal", "… ara") ekleme. Kural değişince `benzer_olc.py` ve `ses_dogruluk.py deniz sentez` (scripts/olcum) ile iki yönü de ölç; vaka `benzer_set.txt`'ye.
+- **Whisper örneği duymuş gibi yazabiliyor** (`stt._ornek_mi`, `_gercekten`): örnek cümlenin aynısı çıkarsa örneksiz ikinci dinleme de benzer şey duymalı. Örneklerde tek yönlü sayılı cümle olmasın
+  ("yüzde yirmi kıs", "yüzde yirmi aç"ı da "kıs" yaptırıyordu).
+- Deniz'in kayıtlarının doğruları `data/deneme/dogru.json` (git'e girmez).
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

@@ -1,0 +1,141 @@
+# duyulan | denen komut ("-": komut değil ya da aday olmamalı). 26 Ara. G: Deniz'in gerçek geçmişinden, U: kurala bakmadan uydurulan ses kayması
+G|Ultron, Spotify'ın sesini %10 kız|spotifyın sesini 10 kıs
+G|Bilgisayarı kilitli|bilgisayarı kilitle
+G|Ultronos ekmeyi kapattı|sekmeyi kapat
+G|Hayır kapanas ekmeği geri aç|kapanan sekmeyi geri aç
+G|Ultron, YouTube'at.|youtube aç
+G|Ultron, Chrome Watch.|chrome aç
+G|Otuz saniyeleri al.|otuz saniye ileri al
+G|İki kat hızlı.|iki kat hızlan
+G|İki katı zvan.|iki kat hızlan
+G|İki katta azda.|iki kat daha hızlan
+G|Jarvis, ışığı yüzde ona al.|ışığı yüzde 10 yap
+G|Geri bildirim merkezini kapattı.|?
+G|Ultron, masa üstüne dön.|masaüstüne dön
+U|sesi kız|sesi kıs
+U|sezi kıs|sesi kıs
+U|sesi kis|sesi kıs
+U|ışığı kabat|ışığı kapat
+U|ışığa kapat|ışığı kapat
+U|ışığı haç|ışığı aç
+U|ışığı aş|ışığı aç
+U|ışıkları gapat|ışıkları kapat
+U|müziği dur dur|müziği durdur
+U|müziği turdur|müziği durdur
+U|müziyi durdur|müziği durdur
+U|sonra ki şarkı|sonraki şarkı
+U|sonraki şarkıyı|sonraki şarkı
+U|önceki çarkı|önceki şarkı
+U|sekmeyi kabat|sekmeyi kapat
+U|sek meyi kapat|sekmeyi kapat
+U|yeni sek me aç|yeni sekme aç
+U|yeni sekme haç|yeni sekme aç
+U|yeni sekmeyaç|yeni sekme aç
+U|videoyu dur dur|videoyu durdur
+U|video yudur dur|videoyu durdur
+U|videoyu turdur|videoyu durdur
+U|aşağa kaydır|aşağı kaydır
+U|aşağı kaydı|aşağı kaydır
+U|aşağı gaydır|aşağı kaydır
+U|yukarı kaydır mı|yukarı kaydır
+U|sayfayı yenide|sayfayı yenile
+U|kaydırmayı turdur|kaydırmayı durdur
+U|spotify haç|spotify aç
+U|diskordu kapat|discord kapat
+U|krom aç|chrome aç
+U|yutubu aç|youtube aç
+U|sesi arttı|sesi artır
+U|ekran görüntüsü hal|ekran görüntüsü al
+U|ekran görüntü sal|ekran görüntüsü al
+U|masaüstünü köster|masaüstünü göster
+U|saat kas|saat kaç
+U|hava nasır|hava nasıl
+U|yarın hava nasıd|yarın hava nasıl
+U|ödevin var mı|ödevim var mı
+U|pencereyi küçül|pencereyi küçült
+U|pencereyi büyük|pencereyi büyüt
+U|ışığı yüzde elliyap|ışığı yüzde 50 yap
+U|ışığı yüzde yirmiyab|ışığı yüzde 20 yap
+U|geri bildirimi aç|-
+N|bu kız çok güzel|-
+N|sesi kız kardeşime benziyor|-
+N|kız kardeşim aradı|-
+N|ışığı kapatma|-
+N|ışığı kapatma sakın|-
+N|ışığı kapattım|-
+N|ışığı açık unutmuşum|-
+N|ışığı kim açtı|-
+N|sesi kıstım zaten|-
+N|sesi çok güzel|-
+N|sesi güzel kız|-
+N|müziği duydun mu|-
+N|müziği sevdim|-
+N|şarkıyı beğendim|-
+N|sekmeyi kapatma|-
+N|videoyu izledin mi|-
+N|videoyu gördüm|-
+N|video çok uzun|-
+N|yeni kitap al|-
+N|yeni şekil yap|-
+N|kapıyı kapat|-
+N|kapıyı aç|-
+N|pencereyi aç üşüdüm|-
+N|perdeyi kapat|-
+N|fırını kapat|-
+N|ocağı kapat|-
+N|televizyonu aç|-
+N|çayı koy|-
+N|suyu kapat|-
+N|ışıl kaçta geldi|-
+N|yarın hava alanına git|-
+N|saat kaçta geleceksin|-
+N|saat kaçtı|-
+N|kaç para|-
+N|ödevi yaptım|-
+N|ekmeği kes|-
+N|ekmeği kapat|-
+N|geri dönecek misin|-
+N|yukarı çık|-
+N|aşağı in|-
+N|aşağı gel|-
+N|sonraki durak|-
+N|önceki hafta|-
+N|sonraki hafta|-
+N|bir tane çay aç|-
+N|bir tane ekmek al|-
+N|iki kat merdiven|-
+N|ikinci kat|-
+N|otuz sene ileri|-
+N|on saniye bekle|-
+N|discord'da konuştuk|-
+N|chrome çok yavaş|-
+N|dost|-
+N|kırmak lazım|-
+N|let's go|-
+N|ada oyna boyna|-
+N|genelci|-
+N|bugün ne giysem|-
+N|hava attı bana|-
+N|haber ver bana|-
+N|haberin var mı|-
+N|mailim var mıydı|-
+N|kendine dikkat et|-
+N|kendini kontrol etmiyor|-
+N|bilgisayarı kapattı|-
+N|bilgisayarı kilitledi|-
+N|ışığın hızı|-
+N|sesin geliyor|-
+N|seni kız|-
+N|sen ona kız|-
+N|bana kız|-
+N|kapat çeneni|-
+N|açık kapat|-
+N|ana yemeği aç|-
+N|panoya as|-
+N|geri zekalı|-
+N|ileri git|-
+N|ne çalışıyor|-
+N|ne çalışıyorsun|-
+N|sessiz ol|-
+N|yavaş ol|-
+N|hızlı ol|-

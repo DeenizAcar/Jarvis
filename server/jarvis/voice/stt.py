@@ -24,7 +24,8 @@ MODELS_DIR = LOCAL_DIR / "models"
 HOTWORDS = "Jarvis OBS IEULearn Spotify YouTube Steam Gmail WhatsApp"  # ders kaydı
 # Komut dinlerken kelime listesi yerine örnek cümleler (25 Ara, bozulmuş sentez sesle ölçüldü: örneklerde GEÇMEYEN komutlarda benzerlik
 # 0,55 → 0,74, gürültü ve sohbette sahte ad 0/36). Kelime listesi "GITAP DESTAPI AÇ", "kılodu aç" ürettiriyordu. En çok ~220 jeton.
-ORNEK = ("Ultron, Chrome'da yeni sekme aç.", "Jarvis, GitHub Desktop'ı yan monitöre taşı.", "Ultron, Spotify'ın sesini yüzde yirmi kıs.", "Jarvis, Claude'u kapat.",
+# Sayılı örnekte tek fiil olmasın: "yüzde yirmi kıs" yüzünden "yüzde yirmi aç/yap" da "kıs" yazılıyordu (26 Ara, 58 bozuk seste ters iş 2 → 0).
+ORNEK = ("Ultron, Chrome'da yeni sekme aç.", "Jarvis, GitHub Desktop'ı yan monitöre taşı.", "Ultron, Spotify'ın sesini yüzde otuz kıs, ışığı yüzde altmış yap.", "Jarvis, Claude'u kapat.",
          "Ultron, takvimden 5 Mart'taki sınavı sil.", "Jarvis, ışığı aç.", "Ultron, Discord'u önüme getir.", "Jarvis, IEULearn'de ödevim var mı?", "Ultron, sekmeyi kapat.")
 
 _model = None
@@ -181,6 +182,24 @@ def _run(model, pcm, vad: bool = True, komut: bool = False) -> tuple[str, float]
     return text, conf
 
 
+_ORNEK_SADE = {re.sub(r"[^\w]", "", re.sub(r"^(?:Jarvis|Ultron),", "", o)).lower() for o in ORNEK}
+
+
+def _ornek_mi(text: str) -> bool:
+    """Duyulan, Whisper'a verdiğim örneklerden birinin aynısı mı?"""
+    return re.sub(r"[^\w]", "", re.sub(r"^\W*(?:Jarvis|Ultron)\b", "", text)).lower() in _ORNEK_SADE
+
+
+def _gercekten(model, pcm, text: str) -> bool:
+    """Örnek cümle gerçekten söylendi mi: örneksiz dinleyince de sesçe benzer bir şey çıkmalı."""
+    from jarvis.router import benzer
+    from jarvis.router.intents import NAME, normalize
+
+    duz = " ".join(s.text for s in model.transcribe(pcm, language="tr", beam_size=5, vad_filter=False, condition_on_previous_text=False, temperature=0.0, max_new_tokens=40)[0])
+    a, b = (benzer.ses(re.sub(rf"^(?:{NAME}|[uüoa]ltr[oa]n) ", "", normalize(x))) for x in (duz, text))
+    return benzer.uzaklik(a, b) <= 0.3 * max(1, len(b))
+
+
 def transcribe(data: bytes, vad: bool = True) -> Transcript:
     """Ses dosyası baytlarını (m4a, mp3, wav, ogg…) Türkçe metne çevirir. Konuşma yoksa text boş."""
     with _lock:
@@ -204,6 +223,9 @@ def transcribe(data: bytes, vad: bool = True) -> Transcript:
         from jarvis.voice import uydurma
 
         if sum(o in text for o in ORNEK) > 1:  # Whisper verdiğim örnekleri geri okuduysa kimse bir şey söylememiştir
+            text = ""
+        if _ornek_mi(text) and not _gercekten(model, pcm, text):  # "şarkıyı değiştir" bozuk gelince "Jarvis, ışığı aç." yazıp ışığı yakıyordu (26 Ara)
+            log.info("Örnek cümle uydurması elendi")
             text = ""
         ham = len(text)
         text, supheli = uydurma.temizle(text)
