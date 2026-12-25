@@ -231,7 +231,14 @@ def _deneme(t: str):
     return _say("deneme", deneme.baslat() if re.search(r" (?:başla|aç)", t) else deneme.bitir())
 
 
+def _gosteri(t: str):
+    from jarvis.modules import gosteri
+
+    return _say("gosteri", gosteri.basla())
+
+
 INTENTS = [
+    ("gosteri", re.compile(r"^(?:(?:hadi|haydi|bize|bana|onlara|ona|arkadaş(?:ım|lar|larım)a|misafirlere|herkese|biraz|bir) )*(?:kendini (?:göster|tanıt)|(?:gösterini|gösteriyi) (?:yap|başlat)|gösteri (?:yap|modu|moduna geç)|(?:kendini )?şov yap)$"), _gosteri),
     ("deneme", re.compile(r"^(?:(?:tamam|şimdi|hadi|bir) )?(?:deneme|test) kay(?:dını|dı|ıtlarını|ıtları|dına|ıdını|ıt) (?:başla(?!ma|tma)\w*|aç(?!ma)\w*|bitir|bitirdi|kapat|kapattı|durdur|durdurdu|sil)(?: mısın)?$"), _deneme),
     ("geri_al", re.compile(r"^(?:(?:hayır|yok|öyle değil|yanlış|yanlış oldu|yanlış yaptın|olmadı) )?(?:(?:bunu|onu|şunu|hepsini|yaptığını|son yaptığını|az önce(?:ki)?(?:ni| yaptığını| işi)?|son işi) )?"
                            r"(?:geri al|eski haline (?:getir|döndür)|eskisi gibi yap)$|^(?:öyle değil|yanlış yaptın|yanlış oldu)$|^(?:hayır )?(?:onu |bunu |tekrar |yeniden )*geri (?:aç|getir)$"), _geri_al),

@@ -96,6 +96,7 @@ def _help(_: str) -> RouterReply:
         "- Belgelerin: \"notlarımda kalıtım ne demek\", \"kalıtım hangi slaytta\", \"o sayfayı aç\"; \"beni kalıtımdan sına\"\n"
         "- \"Unity 6 takip et\", \"takip ettiklerim\": yeni bir şey çıkınca haber veririm\n"
         "- \"indirilenleri düzenle\" (önce listeyi gösterir), \"indirilenleri geri al\", \"aynı dosyaları bul\"\n"
+        "- \"kendini göster\": bir dakikada kendimi tanıtırım (yanındakine göstermek için)\n"
         "- \"kamerayı aç\": açık kalır, arka arkaya sorarsın; avucunu gösterince susarım; \"kamerayı kapat\"\n"
         "- \"Ultron moduna geç\", \"Jarvis'e dön\"; \"kendine şu özelliği ekle: …\"\n"
         "- \"hava nasıl\", \"yarın yağmur yağacak mı\"\n"
@@ -502,9 +503,11 @@ def _dur(t: str) -> RouterReply | None:
     from jarvis.agent import core as agent
     from jarvis.router import pending
 
-    from jarvis.modules import kisayol
+    from jarvis.modules import gosteri, kisayol
 
     kaydi = kisayol.kaydir_dur()
+    if gosteri.dur():
+        return _say("gosteri", "Tamam, bitirdim.")
     if agent.running():
         pending.clear()
         agent.stop()

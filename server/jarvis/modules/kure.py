@@ -47,14 +47,59 @@ def _kaydet(**k) -> dict:
         return d
 
 
-son: dict = {"durum": "idle", "sen": "", "ben": "", "seviye": [], "t": 0.0}  # HUD da aynı durumu gösterir (GET /api/kulak)
+son: dict = {"durum": "idle", "sen": "", "ben": "", "seviye": [], "t": 0.0, "yazi": "", "okunan": None, "gorev": None, "sahne": None}  # HUD da aynı durumu gösterir (GET /api/kulak)
 
 
 def anlik() -> dict:
     """HUD için: durum, son cümleler, o anki ses yüksekliği."""
     v = son["seviye"]
     i = int((time.monotonic() - son["t"]) * 30)
-    return {"durum": son["durum"], "sen": son["sen"], "ben": son["ben"], "seviye": v[i] if len(v) > 1 and i < len(v) else v[0] if len(v) == 1 else 0}
+    o = son["okunan"]
+    return {"yazi": son["yazi"], "gorev": son["gorev"], "sahne": son["sahne"], "okunan": o and {**{k: o[k] for k in ("a", "b", "sure")}, "gecen": round(time.monotonic() - o["t"], 3)},
+            "durum": son["durum"], "sen": son["sen"], "ben": son["ben"], "seviye": v[i] if len(v) > 1 and i < len(v) else v[0] if len(v) == 1 else 0}
+
+
+def canli(metin: str) -> None:
+    """Deniz konuşurken duyduğum kaba metin (yalnız bana söylendiği belli olunca gelir)."""
+    son["yazi"] = metin[:300]
+    if metin:
+        _yolla(kart={"sen": "", "ben": metin[-220:], "baslik": "Dinliyorum", "sure": 6})
+
+
+def okunan(metin: str, bas: int, uzun: int, sure: float) -> None:
+    """Şu an okunan cümlenin yeri, HUD'daki yazının harfleriyle: sözcükler sesle birlikte parlar. uzun=0: okuma bitti."""
+    if not uzun:
+        son["okunan"] = None
+        return
+    ben = son["ben"]
+    # Ekrandaki yazı okunanla aynı değilse (kısaltılmış, simgeli) yer oranla bulunur
+    k = 1.0 if metin.startswith(ben[:60].rstrip()) and ben else len(ben) / max(1, len(metin))
+    son["okunan"] = {"a": round(bas * k), "b": round((bas + uzun) * k), "sure": round(sure, 2), "t": time.monotonic()}
+
+
+def gorev(ad: str, adimlar: list[str] | None = None, simdi: str = "", ornek: bool = False) -> None:
+    """Bilgisayar görevinin adımları kürenin yanında ve HUD'da. ad boşsa kapanır."""
+    g = {"ad": ad[:120], "adimlar": [a[:70] for a in (adimlar or [])[-3:]], "simdi": simdi[:120], "sayi": len(adimlar or []), "ornek": ornek} if ad else None
+    if g != son["gorev"]:
+        son["gorev"] = g
+        _yolla(gorev=g)
+
+
+def sahne(mod: str | None, renkler: tuple | None = None) -> None:
+    """Gösteri: renk ve kılık GEÇİCİ değişir, ayar ve gerçek mod değişmez. mod=None: eskisine dön."""
+    son["sahne"] = {"mod": mod, "renkler": list(renkler or ()), "renk": "", "gorunum": "parcacik", "is": False} if mod else None
+    if mod and renkler:
+        _yolla(renk=[[int(v) for v in x.split(",")] for x in (renkler[0], renkler[2])], mod=mod)
+    elif not mod:
+        renk_yolla()
+
+
+_gizli = True
+
+
+def gorunur() -> bool:
+    """Küre açık ve tam ekran bir program yüzünden gizlenmemiş."""
+    return bool(_proc and _proc.poll() is None) and not _gizli
 
 
 def _yolla(**k) -> None:
@@ -68,6 +113,8 @@ def _yolla(**k) -> None:
 
 
 def _oku(p: subprocess.Popen) -> None:
+    global _gizli
+    _gizli = True
     for line in p.stdout:  # type: ignore[union-attr]
         try:
             d = json.loads(line)
@@ -78,6 +125,8 @@ def _oku(p: subprocess.Popen) -> None:
             _kaydet(x=int(d["x"]), y=int(d["y"]))
         elif olay == "gorunum" and d.get("ad") in ("kure", "insansi"):
             _kaydet(gorunum=d["ad"])
+        elif olay == "gizli":
+            _gizli = bool(d["d"])
         elif olay == "gizle":
             _kaydet(acik=False)
         elif olay == "yer" and d.get("ad") in ("alt", "ust"):
@@ -139,7 +188,7 @@ def renk_yolla() -> None:
 def kart(sen: str | None = None, ben: str | None = None, baslik: str = "", sure: float = 8) -> None:
     """Kürenin yanındaki kart. sure=0 kapatır; None olan satır boş kalır."""
     if sure:
-        son.update(sen=(sen or "")[:300], ben=(ben or "")[:900])
+        son.update(sen=(sen or "")[:300], ben=(ben or "")[:900], yazi="")
     _yolla(kart={"sen": (sen or "")[:220], "ben": (ben or "")[:600], "baslik": baslik, "sure": sure})
 
 
@@ -421,7 +470,7 @@ def _pencere(a: dict) -> None:
         x, y = yerlestir(a.get("yer") or "alt")
     st = {"x": int(x), "y": int(y), "sur": None, "oynadi": False, "bitti": False, "durum": "idle", "zaman": time.monotonic(),
           "mod": a.get("mod") or "jarvis", "dinleme": bool(a.get("dinleme", True)), "seviye": [], "sev0": 0.0, "gizli": True}
-    kr = {"sen": "", "ben": "", "baslik": "", "bitis": 0.0, "alfa": 0.0, "h": 0, "ciz": False}
+    kr = {"sen": "", "ben": "", "baslik": "", "bitis": 0.0, "alfa": 0.0, "h": 0, "ciz": False, "gorev": None}
 
     def fare() -> tuple[int, int]:
         p = w.POINT()
@@ -511,8 +560,14 @@ def _pencere(a: dict) -> None:
     kbih = BIH(s=40, w=ken, h=-kboy, p=1, bit=32)
     g.SelectObject(kdc, g.CreateDIBSection(kdc, ctypes.byref(kbih), 0, ctypes.byref(kbits), None, 0))
 
+    def simdi_kart() -> bool:
+        """Görev bitti ama konuşma satırı duruyor: kart adımsız yeniden çizilir (boş kart çizip soldurma)."""
+        return bool(kr["sen"] or kr["ben"])
+
     def kart_bas(simdi: float, dt: float) -> None:
-        hedef = 1.0 if simdi < kr["bitis"] else 0.0
+        if kr["gorev"] and simdi >= kr["bitis"] and (kr["sen"] or kr["ben"]):  # konuşma bitti, adımlar kalır
+            kr.update(sen="", ben="", baslik="", ciz=True)
+        hedef = 1.0 if simdi < kr["bitis"] or kr["gorev"] else 0.0
         if hedef == kr["alfa"] == 0:
             return
         kr["alfa"] += (hedef - kr["alfa"]) * min(1, dt * 12)
@@ -521,7 +576,7 @@ def _pencere(a: dict) -> None:
         if kr["ciz"]:
             kr["ciz"] = False
             ad = "Ultron" if st["mod"] == "ultron" else "Jarvis"
-            kr["h"] = kc.ciz(kbits, ken, kboy, kr["baslik"] or ad, kr["sen"], kr["ben"], c.RENK["idle"], st["mod"] == "ultron")
+            kr["h"] = kc.ciz(kbits, ken, kboy, kr["baslik"] or ad, kr["sen"], kr["ben"], c.RENK["idle"], st["mod"] == "ultron", kr["gorev"])
         al = monitor(u.MonitorFromWindow(h, 2)).work
         orta_x, orta_y = st["x"] + n // 2, st["y"] + n // 2
         bos = int(4 * olcek)
@@ -582,6 +637,8 @@ def _pencere(a: dict) -> None:
                     st["x"], st["y"] = yerlestir(d["yer"])
                 if "seviye" in d:
                     st["seviye"], st["sev0"] = d["seviye"], time.monotonic()
+                if "gorev" in d:
+                    kr["gorev"], kr["ciz"] = d["gorev"], bool(d["gorev"]) or simdi_kart()
                 if isinstance(d.get("kart"), dict):
                     k = d["kart"]
                     kr["bitis"] = time.monotonic() + float(k.get("sure") or 0)
@@ -599,6 +656,7 @@ def _pencere(a: dict) -> None:
             g2 = tam_ekran()
             if g2 != gizli:
                 gizli = st["gizli"] = g2
+                soyle(olay="gizli", d=gizli)
                 u.ShowWindow(h, 0 if gizli else 4)
                 if gizli:
                     u.ShowWindow(hk, 0)
@@ -614,7 +672,7 @@ def _pencere(a: dict) -> None:
             u.UpdateLayeredWindow(h, None, ctypes.byref(w.POINT(st["x"], st["y"])), ctypes.byref(w.SIZE(n, n)), mdc,
                                   ctypes.byref(w.POINT(0, 0)), 0, ctypes.byref(blend), 2)
         son = simdi
-        hizli = st["durum"] != "idle" or st["sur"] or (0 < kr["alfa"] < 1) or simdi < kr["bitis"] and kr["alfa"] < 1
+        hizli = st["durum"] != "idle" or st["sur"] or (0 < kr["alfa"] < 1) or (simdi < kr["bitis"] or kr["gorev"]) and kr["alfa"] < 1
         time.sleep(max(0.004, (0.3 if gizli else 1 / 40 if hizli else 1 / 20) - (time.monotonic() - simdi)))
 
 

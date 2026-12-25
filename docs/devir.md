@@ -25,8 +25,11 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **26 Ara, 3. tur GÜZELLİK yapıldı; üç tur da bitti** (CLAUDE.md "Güzellik turu"), APK 0.8.6 (29) derlendi. HUD gerçek Chrome'da sahte kulakla, küre kartı resimle denendi; 36 test dosyası geçti.
+  **Denenmedi:** üç turun da gerçek mikrofon, hoparlör ve gerçek görevle hali; gösteri sesli hiç oynatılmadı. Sıradaki: Deniz'in tek listeyi denemesi (`docs/test-listesi.md` en baş, 11 madde), sonra kayıtlarla düzeltme.
+
 - **26 Ara, 2. tur ANLAMA yapıldı** (CLAUDE.md "Anlama turu"; yalnız PC). Ölçüm: Deniz'in 27 kaydında 19 söz kusursuz (doğruları bağlamdan yazıldı, Deniz onaylamadı); bozuk sentetik seste doğru komut 93 → 124 / 196,
-  yanlış iş 6 → 6; geçmişteki 311 sözde yanlış iş yok. **Gerçek mikrofonla denenmedi.** Deniz "dur" dedi: 3. tur (GÜZELLİK) onun sözünü bekliyor.
+  yanlış iş 6 → 6; geçmişteki 311 sözde yanlış iş yok. **Gerçek mikrofonla denenmedi.**
 
 - **25 Ara gece, geliştirme planı (Deniz onayladı): 1. tur HIZ yapıldı** (adıyla tıklama, erken bitiş, Claude yazarken okuma). Testli, **gerçek ses ve gerçek tıklamayla denenmedi**. Sıradaki, Deniz denedikten sonra:
   2. tur ANLAMA (sesi benzeyen komut "kız"→"kıs", Deniz'in 5 dk'lık deneme kaydıyla doğruluk ölçümü), 3. tur GÜZELLİK (HUD'da canlı yazı, ajan adımları kürenin yanında, "kendini göster" gösteri modu).

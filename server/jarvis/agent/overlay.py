@@ -101,6 +101,10 @@ class Overlay:
         """Ekrana tıklanmayan bir çerçeve + yazı çizer (öğret modu, Skydive raporu B3). rect: sol, üst, sağ, alt."""
         self._send(kind="highlight", rect=list(rect), text=text, seconds=seconds)
 
+    def hide(self) -> None:
+        """Soru cevaplandı, adımlar kürenin yanında: şerit çekilir ama süreç bir sonraki soruya hazır bekler."""
+        self._send(kind="hide")
+
     def close(self) -> None:
         self._send(kind="close")
 
@@ -238,6 +242,9 @@ def _ui() -> None:
                     asking["on"] = False
                     buttons.pack_forget()
                     place()
+                elif kind == "hide":
+                    u32.ShowWindow(hwnd, 0)
+                    shown["on"] = False
                 elif kind == "highlight":
                     draw_highlight(c.get("rect") or [0, 0, 0, 0], c.get("text", ""), float(c.get("seconds", 8)))
                 elif kind == "note":

@@ -28,6 +28,7 @@ log = logging.getLogger("jarvis.kulak")
 SR, KARE = 16000, 1024  # 64 ms
 DOLGU = 1.8  # listedeki işler ~1,2 sn sürer, onlarda çalmasın
 MIN_RMS, BITIS, ERKEN, ON_KAYIT, TAKIP, YENI = 0.0022, 0.75, 0.25, 0.6, 30.0, 8.0  # YENI: takip süresinin her cümleyi kabul eden başı (wake.takip)
+CANLI = 0.55  # söz sürerken ekrandaki yazı en sık bu kadar saniyede bir yenilenir
 TAM = 0.4  # yazıya çevrilen söz sonu belli bir komutsa bu kadar sessizlik yeter
 # Peşine söz eklenmeyen, yanlış bölünse de zararsız işler. "Işığı aç, 5 dakika sonra kapat" ya da "Chrome'u aç, …" gibi süren sözler bilerek yok
 _TAM_IS = {"kaydir", "video", "kisayol", "muzik_durdur", "muzik_sonraki", "muzik_onceki", "muzik_devam"}
@@ -208,6 +209,7 @@ class Ses:
                         if 0 < self.basladi - self.soz_sonu < 30:
                             log.info("Söz sonundan sese: %d ms", (self.basladi - self.soz_sonu) * 1000)
                         self.soz_sonu = 0.0
+                    kure.okunan(metin, sum(map(len, parcalar[:i])) + i, len(p), len(pcm) / 24000)
                     winsound.PlaySound(str(yol), winsound.SND_FILENAME | winsound.SND_ASYNC)
                     kesildi = self.dur.wait(len(pcm) / 24000 + 0.05)
                     winsound.PlaySound(None, 0)
@@ -221,6 +223,7 @@ class Ses:
                     self.son, self.bitti = metin, time.monotonic()
                 self.metin = ""
                 kure.seviye([])
+                kure.okunan("", 0, 0, 0)
                 kure.durum("idle")
 
 
@@ -280,6 +283,11 @@ class Kulak:
         self.cevapla = cevapla or _cevapla       # komut → (söylenecek, gösterilecek)
         self.yaz = yaz or _yaz                   # wav → metin, emin mi
         self.yaz_dur = yaz or _yaz_dur           # aynısı, yalnız "dur" arar
+        self.yaz_canli = None if yaz else _yaz_canli  # söz sürerken ekrana yazılan kaba metin
+        self.kaba = None                         # süren kaba çeviri
+        self.kaba_t = 0.0
+        self.kaba_yok = 0                        # bu parçada kaç kez adsız çıktı
+        self.kaba_var = False                    # ekranda canlı yazı duruyor
         self.aygit = -1                          # hangi mikrofon (-1 varsayılan)
         self.on: list = []                       # ön kayıt
         self.parca: list | None = None
@@ -341,6 +349,7 @@ class Kulak:
         ses.kes()
         self.tab, self.tab_iptal = time.monotonic(), False
         self.parca, self.sessiz, self.sesli = list(self.on[-6:]), 0.0, 0.0
+        self.kaba, self.kaba_t, self.kaba_yok = None, time.monotonic(), 0
         kure.durum("listening")
         kure.kart(baslik="Dinliyorum", ben="", sure=60)
         self.wispr.bas()
@@ -373,6 +382,7 @@ class Kulak:
         if self.tab is not None:
             if self.parca is not None and sum(map(len, self.parca)) < SR * 60:
                 self.parca.append(f)
+                self._canli_yaz("tab")
             from jarvis.modules import kure
 
             kure.seviye([min(1.0, rms / max(self.taban * 12, 0.03))])
@@ -380,6 +390,7 @@ class Kulak:
         konusuyor = bool(ses.metin) or self.mesgul  # düşünürken de "dur" duyulsun
         if self.hud_dinliyor() or not self.dinlemeli():
             self.on, self.parca, self.erken = (self.on + [f])[-10:], None, None
+            self._canli_sil()
             return
         esik = max(self.taban * 3, MIN_RMS)
         if konusuyor:  # kendi sesinden sızan düzeyin belirgin üstü
@@ -390,6 +401,7 @@ class Kulak:
             if self.sesli >= 0.12:
                 self.parca, self.on, self.sessiz, self.tepe = self.on, [], 0.0, rms
                 bas = time.monotonic() - self.sesli
+                self.kaba, self.kaba_t, self.kaba_yok = None, time.monotonic(), 0
                 self.okunan = ses.metin or (ses.son if bas - ses.bitti < YANKI else "")
                 self.takipte = "" if bas >= self.takip_son else "takip" if bas < self.takip_son - TAKIP + YENI else "takip2"
             return
@@ -403,6 +415,8 @@ class Kulak:
         belirgin = uzun > 0.5 and self.tepe >= max(MIN_RMS * 2, self.taban * 4)
         if belirgin and not konusuyor and self.erken is None and ERKEN <= self.sessiz < BITIS:
             self.erken = self.havuz.submit(self._erken_yaz, _wav(np.concatenate(self.parca)), uzun)  # sessizliğin kalanını boşa bekleme
+        if belirgin and not konusuyor:
+            self._canli_yaz(self.takipte or "ad")
         if konusuyor and belirgin and self._dur_yokla():
             self.parca, self.sesli = None, 0.0
             return
@@ -417,6 +431,7 @@ class Kulak:
             hazir, self.erken = self.erken, None
             self.son_sessiz = self.sessiz_ger
             if not belirgin:
+                self._canli_sil()
                 self._kayit(np.concatenate(p), "", False, "kısa ya da kısık", False)
             if belirgin:
                 self._gonder(p, "kes" if konusuyor else self.takipte or "ad", ses.metin if konusuyor else self.okunan, hazir)
@@ -430,6 +445,44 @@ class Kulak:
                 return r
         metin, emin = self.yaz(wav)
         return metin, emin, emin and _tam_komut(metin)
+
+    def _canli_yaz(self, tur: str) -> None:
+        """Söz sürerken duyduğum ekrana yazılır. Bana söylenmemiş söz ekrana HİÇ çıkmaz: metin kabul kuralından geçmeden gösterilmez."""
+        import numpy as np
+
+        from jarvis.modules import kure
+        from jarvis.voice import wake
+
+        if not self.yaz_canli:
+            return
+        if self.kaba is not None:
+            if not self.kaba.done():
+                return
+            is_, self.kaba = self.kaba, None
+            metin = "" if is_.exception() else is_.result()
+            if metin and (tur == "tab" or (wake.takip(metin, tur == "takip") if tur in ("takip", "takip2") else wake.addressed(metin))[0]):
+                if not self.kaba_var and tur != "tab":
+                    kure.durum("listening")
+                self.kaba_var = True
+                kure.canli(metin)
+            elif metin:
+                self.kaba_yok += 1
+        t = time.monotonic()
+        # Sessizlikte başlatılmaz (asıl çeviri beklemesin); iki kez adsız çıkan söz bana değildir, boşuna çevrilmez
+        if not self.sessiz and self.kaba_yok < 2 and t - self.kaba_t >= CANLI and sum(map(len, self.parca)) > SR * 0.8:
+            self.kaba_t = t
+            self.kaba = self.havuz.submit(self.yaz_canli, _wav(np.concatenate(self.parca)[-12 * SR:]))
+
+    def _canli_sil(self) -> None:
+        """Ekrandaki canlı yazı bir komuta dönmedi."""
+        if self.kaba_var:
+            from jarvis.modules import kure
+
+            self.kaba_var = False
+            kure.kart(sure=0)
+            kure.canli("")
+            if not self.mesgul and not ses.metin:
+                kure.durum("idle")
 
     def _dur_yokla(self) -> bool:
         """Kendi sesi sürdüğü için sessizlik gelmez, "dur" 2,8 sn bekliyordu (25 Ara): son 1,5 sn'ye 0,3 sn'de bir bakılır. True: durduruldu."""
@@ -472,6 +525,7 @@ class Kulak:
         try:
             self.is_.put_nowait((np.concatenate(parca), tur, okunan, hazir))
         except queue.Full:
+            self._canli_sil()
             return
         if self.isci is None or not self.isci.is_alive():
             self.isci = threading.Thread(target=self._isle_hep, daemon=True, name="kulak-is")
@@ -498,7 +552,8 @@ class Kulak:
             except queue.Empty:
                 return
             try:
-                self.isle(*p)
+                if self.isle(*p) is None and p[1] != "tab":
+                    self._canli_sil()
             except Exception:  # noqa: BLE001
                 log.exception("Kulak")
             finally:
@@ -551,7 +606,7 @@ class Kulak:
             if not tamam or self.hud_dinliyor():
                 return None
             komut = _hitapli(metin, komut)
-        self.mesgul, self.vazgec = True, False
+        self.mesgul, self.vazgec, self.kaba_var = True, False, False
         kure.durum("thinking")
         kure.kart(sen=metin, ben="", sure=90)
         dolgu = threading.Timer(DOLGU, self._dolgu)  # uzun düşünürse sessiz kalma
@@ -675,6 +730,12 @@ def _yaz_dur(wav: bytes) -> tuple[str, bool]:
     from jarvis.voice import stt
 
     return stt.dur_duy(wav)
+
+
+def _yaz_canli(wav: bytes) -> str:
+    from jarvis.voice import stt
+
+    return stt.canli(wav)
 
 
 def _yaz(wav: bytes) -> tuple[str, bool]:

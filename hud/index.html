@@ -29,6 +29,27 @@
            min-height: 1.42em; max-height: 30vh; overflow-y: auto; pointer-events: auto; touch-action: pan-y; white-space: pre-line; text-wrap: pretty;
            -webkit-user-select: text; user-select: text; scrollbar-width: thin; scrollbar-color: rgba(var(--ana),.35) transparent; }
   #reply span { animation: soz .5s cubic-bezier(.2,.7,.2,1) backwards; }
+  /* Cevap okunurken: sırası gelmeyen söz sönük, söylenen parlak, tam o anki sözcük ana renkte */
+  #reply.okunuyor span { opacity: .34; transition: opacity .22s, color .45s; animation: none; }
+  #reply.okunuyor span.gecti { opacity: 1; } #reply.okunuyor span.simdi { opacity: 1; color: rgb(var(--ana)); transition-duration: .08s; }
+  /* Deniz konuşurken: duyulan sözler büyük yazılır */
+  #heard span { animation: soz .35s ease-out backwards; }
+  .canli #heard { margin-top: 12px; font-family: "Segoe UI Variable Display", "Segoe UI", Roboto, sans-serif; font-size: 25px; line-height: 1.35; font-weight: 300; color: var(--yazi); max-width: 30em; }
+  .canli #reply { display: none; }
+  /* Bilgisayar görevinin adımları */
+  #adimlar { display: none; list-style: none; margin: 10px auto 0; padding: 0; width: max-content; max-width: min(100%, 36em); text-align: left; font-size: 14px; line-height: 1.5; color: var(--soluk); }
+  .gorevde #adimlar { display: block; }
+  .genis.gorevde #hizli, .genis.gorevde #hint, .genis.gorevde #heard { display: none; }   /* adımlar halkanın üstüne taşmasın */
+  .genis.gorevde #reply { max-height: 2.84em; }
+  #adimlar li { position: relative; padding-left: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: soz .4s ease-out backwards; }
+  #adimlar li::before { content: ""; position: absolute; left: 4px; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: rgba(var(--ana),.55); }
+  #adimlar .simdi { font-size: 18px; color: var(--yazi); }
+  #adimlar .simdi::before { background: rgb(var(--ana)); animation: nabiz 1.1s ease-in-out infinite alternate; }
+  @keyframes nabiz { from { transform: scale(.7); opacity: .5; } to { transform: scale(1.35); } }
+  /* Gösteri: program ve ödevler yanındakine görünmez, sahne küreye kalır */
+  .genis .sutun, .genis #ust, .genis #yazma, .genis #hizli, .genis #hint { transition: opacity .9s, visibility .9s; }
+  .sahne .sutun, .sahne #ust, .sahne #yazma, .sahne #hizli, .sahne #hint { opacity: 0; visibility: hidden; }
+  .sahne #reply { font-size: 27px; font-weight: 300; }
   @keyframes soz { from { opacity: 0; color: rgb(var(--ana)); } }
   #hint { margin-top: 10px; font-size: 12px; color: var(--soluk); }
 
@@ -98,7 +119,7 @@
   .genis #sag .kart { animation-delay: .7s; }
   @keyframes belir { from { opacity: 0; } }
   @media (max-height: 760px) { .genis #hizli { display: none; } .genis #reply { font-size: 18px; } .sutun { top: 112px; bottom: 22px; gap: 20px; } }
-  @media (prefers-reduced-motion: reduce) { #reply span, .genis .kart, .genis #ust { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #reply span, #heard span, #adimlar li, #adimlar .simdi::before, .genis .kart, .genis #ust { animation: none; } }
 </style>
 </head>
 <body>
@@ -129,6 +150,7 @@
 </div>
 <div id="text">
   <div id="state">Hazır</div>
+  <ol id="adimlar"></ol>
   <div id="heard"></div>
   <div id="reply"></div>
   <form id="yazma" autocomplete="off">
@@ -525,7 +547,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   const GUN = 1440, aci = dk => dk / GUN * TAU + Math.PI / 2;
   function gunHalkasi(t, gir) {
     const r = R * 1.2, d = new Date(), dk = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60, son = dk * gir, simdi = aci(son), n = 144;
-    const iz = window.gunIzi || [], yazi = Math.max(10, Math.min(13, R * 0.055));
+    const iz = document.body.classList.contains("sahne") ? [] : window.gunIzi || [], yazi = Math.max(10, Math.min(13, R * 0.055));
     for (const gecti of [false, true]) {
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
@@ -709,6 +731,59 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
       headers: { Authorization: "Bearer " + TOKEN, "Content-Type": "application/json" } }).catch(() => {});
   }
   let temaKey = "";
+  // Cevap yazısını sesle eşler. `o`: {a, b, sure, gecen} = okunan cümlenin yazıdaki yeri, uzunluğu ve kaçıncı saniyesinde olduğu
+  let okuma = null, sonSoz = null;
+  function okut(o) {
+    const r = $("reply");
+    if (!r.classList || !r.children) return;
+    if (!o) { if (okuma) { okuma = sonSoz = null; r.classList.remove("okunuyor"); } return; }
+    okuma = { a: o.a, b: o.b, sure: Math.max(0.2, o.sure), t0: performance.now() - o.gecen * 1000 };
+    r.classList.add("okunuyor");
+  }
+  function okumaCiz() {
+    if (!okuma) return;
+    const r = $("reply"), k = Math.min(1, (performance.now() - okuma.t0) / 1000 / okuma.sure), yer = okuma.a + (okuma.b - okuma.a) * k;
+    let i = 0, simdi = null;
+    for (const n of r.childNodes) {
+      const bas = i; i += n.textContent.length;
+      if (n.nodeType !== 1) continue;
+      n.className = bas <= yer ? "gecti" : "";
+      if (bas <= yer) simdi = n;
+    }
+    if (!simdi) return;
+    if (k < 1) simdi.className = "simdi";
+    if (simdi !== sonSoz) {   // uzun cevap okundukça kendisi kayar
+      sonSoz = simdi;
+      const ust = simdi.offsetTop - r.offsetTop, alt = ust + simdi.offsetHeight;
+      if (alt > r.scrollTop + r.clientHeight || ust < r.scrollTop) r.scrollTo({ top: ust - simdi.offsetHeight, behavior: sakin ? "auto" : "smooth" });
+    }
+  }
+  setInterval(okumaCiz, 60);
+  let gorevKey = "";
+  function gorevCiz(g) {
+    const key = g ? JSON.stringify(g) : "";
+    if (key === gorevKey) return;
+    gorevKey = key; document.body.classList.toggle("gorevde", !!g);
+    const ol = $("adimlar"), eski = new Set([...ol.children].map(x => x.dataset.k));
+    if (!g) { ol.replaceChildren(); return; }
+    const ilk = g.sayi - g.adimlar.length;
+    ol.replaceChildren(...[...g.adimlar.map((a, i) => [a, "a" + (ilk + i)]), ...(g.simdi ? [[g.simdi, "s" + g.simdi]] : [])].map(([yazi, k]) => {
+      const li = document.createElement("li"); li.textContent = yazi; li.dataset.k = k; if (k[0] === "s") li.className = "simdi";
+      if (eski.has(k)) li.style.animation = "none";   // yalnız yeni satır belirir
+      return li;
+    }));
+  }
+  let canliMi = false;
+  function canliYaz(metin) {
+    if (canliMi !== !!metin) { canliMi = !!metin; document.body.classList.toggle("canli", canliMi); $("heard").textContent = ""; if (canliMi) $("reply").textContent = ""; }
+    if (!metin) return;
+    const h = $("heard"), yeni = metin.split(/\s+/), eski = [...h.children].map(x => x.textContent);
+    let n = 0; while (n < eski.length && n < yeni.length && eski[n] === yeni[n]) n++;
+    if (n === yeni.length && n === eski.length) return;
+    if (!eski.length) h.textContent = "";
+    while (h.children.length > n) { const s = h.lastElementChild; if (s.nextSibling) s.nextSibling.remove(); s.remove(); }
+    for (const x of yeni.slice(n)) { const s = document.createElement("span"); s.textContent = x; h.append(s, " "); }
+  }
   const hud = window.hud = {
     // Ultron modu / renk seçimi / görünüm. Aynı bilgi tekrar gelirse hiçbir şey yapmaz.
     setTheme(d) {
@@ -735,9 +810,9 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     },
     setLevel(v) { targetLevel = Math.max(0, Math.min(1, +v || 0)); },
     setCaption(heard, reply) {
-      if (heard != null) $("heard").textContent = heard;
+      if (heard != null && heard !== $("heard").textContent) $("heard").textContent = heard;
       if (reply != null && reply !== $("reply").textContent) {
-        const r = $("reply"); r.textContent = reply;
+        const r = $("reply"); r.textContent = reply; r.scrollTop = 0; sonSoz = null;
         if (r.replaceChildren && !sakin) {   // sözcükler sırayla belirir (yazının kendisi hemen tamamdır)
           let i = 0; const ara = Math.min(55, 1500 / (reply.length / 6 + 1));
           r.replaceChildren(...reply.split(/(\s+)/).filter(Boolean).map(x => { if (/^\s/.test(x)) return document.createTextNode(x);
@@ -824,7 +899,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   const kimlik = () => "&kim=" + KIM + "&on=" + (document.visibilityState === "hidden" ? 0 : 1);
 
   async function tema() {
-    try { hud.setTheme(await (await api("/api/mod?dinle=" + (playing || music ? 2 : listenOn && lsNode ? 1 : 0) + kimlik(), {}, 5000)).json()); } catch (_) {}
+    try { const d = await (await api("/api/mod?dinle=" + (playing || music ? 2 : listenOn && lsNode ? 1 : 0) + kimlik(), {}, 5000)).json(); if (!sahnede) hud.setTheme(d); } catch (_) {}
   }
 
   function stopAudio() {
@@ -961,6 +1036,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
 
   // ── Tek kulak: PC'de dinleyen ve konuşan `voice/kulak.py`; HUD onun durumunu gösterir, kendi mikrofonunu açmaz.
   // Kulak çalışmıyorsa (mikrofon açılamadı, eski servis) HUD eskisi gibi kendisi dinler.
+  let sahnede = false;   // gösteri sürüyor: renk ve kılık geçici olarak ondan gelir
   let uzak = false, uzakBas = false, uzakSon = 0, uzakAcik = false, ayarKapattim = false;
   const kulakIs = (is, ek = "") => api("/api/kulak/" + is + ek, { method: "POST" }, 5000).catch(e => { $("hint").textContent = e.message; });
   async function kulakBak() {
@@ -974,9 +1050,14 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     } else if (uzak && (!listenOn || playing || music)) uzakSon = simdi;
     else if (uzak && simdi - uzakSon > 15000) { uzak = false; startListen(); }
     if (!uzak || !d || !("durum" in d)) return d;
-    if (busy || playing || rec) return d;
+    gorevCiz(d.gorev || null);
+    if (!!d.sahne !== sahnede) { sahnede = !!d.sahne; document.body.classList.toggle("sahne", sahnede); if (!sahnede) tema(); }
+    if (sahnede) hud.setTheme(d.sahne);
+    if (busy || playing || rec) { canliYaz(""); return d; }
     if (d.durum !== state) hud.setState(d.durum);
-    if (d.durum !== "idle" || d.ben) hud.setCaption(d.sen || "", d.ben || "");
+    canliYaz(d.yazi || "");
+    if (!d.yazi && (d.durum !== "idle" || d.ben)) hud.setCaption(d.sen || "", d.ben || "");
+    okut(d.okunan);
     targetLevel = d.durum === "speaking" || d.durum === "listening" ? Math.min(1, d.seviye || 0) : 0;
     return d;
   }
@@ -1330,6 +1411,11 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     const order = ["idle", "listening", "thinking", "speaking", "working"]; let i = 0;
     const sabit = (location.search.match(/durum=(\w+)/) || [])[1];   // ?durum=speaking tek durumda bekletir
     if (sabit) hud.setState(sabit); else setInterval(() => hud.setState(order[++i % 5]), 5000);
+    const ek = (location.search.match(/ek=(\w+)/) || [])[1];   // ?ek=canli | gorev | oku | sahne
+    if (ek === "canli") { const s = "Jarvis, ışığı biraz kıs ve sakin bir şeyler çal".split(" "); let n = 0; setInterval(() => canliYaz(s.slice(0, 1 + n++ % s.length).join(" ")), 400); }
+    if (ek === "gorev") { hud.setCaption("Jarvis, hafta sonu havaya bak", ""); gorevCiz({ adimlar: ["Açtım: Chrome", "Yazdım: hafta sonu hava durumu", "Tıkladım: Cumartesi"], simdi: "Pazar gününün sıcaklığını okuyorum", sayi: 3 }); }
+    if (ek === "oku" || ek === "sahne") { const n = $("reply").textContent.length, bas = () => okut({ a: 0, b: n, sure: 6, gecen: 0 }); bas(); setInterval(bas, 7000); }
+    if (ek === "sahne") document.body.classList.add("sahne");
     if (/ultron/.test(location.search)) hud.setTheme({ mod: "ultron", renk: "kırmızı", renkler: ["255,84,66", "205,40,40", "255,170,70"], gorunum: "parcacik" });
     setInterval(() => { if (!micAn && !outAn) targetLevel = state === "idle" || state === "thinking" ? 0 : Math.random() ** 2; }, 90);
   }

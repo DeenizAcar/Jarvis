@@ -214,10 +214,10 @@ _DUR = re.compile(r"^(?:(?:tamam|hey|ya|hop|artık|lütfen) )*(?:dur|durdur|durs
 
 
 def durdurulacak() -> bool:
-    """Süren bir iş var mı (ekran görevi, sürekli kaydırma)?"""
-    from jarvis.modules import kisayol
+    """Süren bir iş var mı (ekran görevi, sürekli kaydırma, gösteri)?"""
+    from jarvis.modules import gosteri, kisayol
 
-    return _is_var() or kisayol._kay["acik"]
+    return _is_var() or gosteri.suruyor() or kisayol._kay["acik"]
 
 
 def dur_mu(text: str) -> bool:

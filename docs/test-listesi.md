@@ -1,17 +1,28 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
-## ANLAMA DENEMESİ (26 Ara): ~2 dakika, önce "Jarvis, deneme kaydını başlat"
-- [ ] 1. Spotify çalarken "Ultron, Spotify'ın sesini yüzde on kıs", sonra "yüzde on aç" → ikisi de doğru yönde olmalı.
-- [ ] 2. Aynı sözleri bir kez hızlı, bir kez uzaktan söyle ("sekmeyi kapat", "yeni sekme aç", "ışığı kıs").
-- [ ] 3. Yanındakiyle normal konuş → bir şey yapmamalı.
-- [ ] 4. "Deneme kaydını bitir" → Claude'a yaz, yeni kayıtlarla ölçsün.
+## ÜÇ TUR BİRDEN (26 Ara): hız + anlama + güzellik, ~7 dakika, sırayla
+Olmayan maddenin numarasını yaz, yeter. Telefonda ayrıca bir şey denemen gerekmez.
 
-## HIZ DENEMESİ (25 Ara gece): YouTube ana sayfası açıkken, ~2 dakika
-- [ ] 1. "Ultron, <ekranda gördüğün videonun adından iki üç kelime> videosunu aç" → 1-2 sn'de açılmalı.
-- [ ] 2. "Açıklamayı aç".
-- [ ] 3. "Videoyu durdur" → eskisinden çabuk durmalı.
-- [ ] 4. "Ultron, kara delik nasıl oluşur?" → cevap daha erken başlamalı, cümleler arasında takılma ya da tekrar olmamalı.
-- [ ] 5. Cevabın ortasında "dur" → susmalı, kalanını okumamalı.
+**Başla**
+- [ ] 1. "Jarvis, deneme kaydını başlat" ("başladı" demeli), sonra "panoyu aç".
+
+**Güzellik**
+- [ ] 2. "Jarvis, kara delik nasıl oluşur?" → sen konuşurken sözlerin ekrana düşmeli; cevap okunurken sözcükler sesle birlikte parlamalı, takılma ya da tekrar olmamalı.
+- [ ] 3. Bir uzun soru daha sor, cevabın ortasında "dur" de → susmalı, kalanını okumamalı.
+- [ ] 4. Yanındakiyle (ya da kendi kendine) adsız konuş → ekrana hiçbir şey yazılmamalı, bir şey yapılmamalı.
+- [ ] 5. "Ultron, bilgisayarda hesap makinesini aç ve 12 çarpı 12 yap" → adımlar kürenin yanındaki kartta görünmeli, bitince sonuç orada kalmalı.
+- [ ] 6. "Jarvis, kendini göster" → yaklaşık bir dakikalık gösteri. Bir kez sonuna kadar izle, bir kez de ortasında "dur" de.
+
+**Hız** (YouTube ana sayfası açıkken)
+- [ ] 7. "Ultron, <ekranda gördüğün videonun adından iki üç kelime> videosunu aç" → 1-2 sn'de açılmalı.
+- [ ] 8. "Açıklamayı aç", sonra "videoyu durdur" → ikisi de çabuk olmalı.
+
+**Anlama** (Spotify çalarken)
+- [ ] 9. "Ultron, Spotify'ın sesini yüzde on kıs", sonra "yüzde on aç" → ikisi de doğru yönde olmalı.
+- [ ] 10. "Sekmeyi kapat", "yeni sekme aç", "ışığı kıs": bir kez hızlı, bir kez uzaktan.
+
+**Bitir**
+- [ ] 11. "Deneme kaydını bitir" → Claude'a yaz, kayıtlarla ölçsün.
 
 ## KISA DENEME (25 Ara, 20:25): YouTube açıkken, ad söylemeden, ~2 dakika
 - [ ] 1. "Bir tane video aç" → hemen açılmalı.

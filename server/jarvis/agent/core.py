@@ -130,6 +130,7 @@ class Run:
     narrate: bool = False        # Deniz PC başında değil: ilerleme PC hoparlöründen anlatılır (B5)
     teach: bool = False          # öğret modu (B3): tıklamaz/yazmaz, hedefi ekranda çizerek gösterir
     last_kind: str = ""
+    adimlar: list[str] = field(default_factory=list)  # ekranda gösterilen adımlar
     trace: list[dict] = field(default_factory=list)  # yapılan adımlar, makro olarak saklanmak üzere (C3)
     trace_ok: bool = True                            # koordinatla tıklandıysa makro saklanmaz
     replayed: bool = False                           # öğrenilmiş makroyla başladı (başarısızsa makro unutulur)
@@ -225,6 +226,27 @@ def answer_confirm(confirm_id: str | None, yes: bool) -> str:
 
 # --- döngü ---------------------------------------------------------------------------------------------------
 
+_SOZ = {"click": "Tıkladım", "double_click": "Çift tıkladım", "right_click": "Sağ tıkladım", "type": "Yazdım", "key": "Bastım", "open_app": "Açtım", "open_url": "Açtım",
+        "scroll": "Kaydırdım"}
+
+
+def _adim(run: Run, act: dict, target: dict | None) -> None:
+    """Yapılan adım, Deniz'in okuyacağı dille."""
+    if soz := _SOZ.get(act.get("action") or ""):
+        ne = (target or {}).get("name") if "tıkla" in soz.lower() else act.get("keys") if soz == "Bastım" else act.get("text") if soz != "Kaydırdım" else ""
+        ne = re.sub(r"^https?://(?:www\.)?|/$", "", " ".join(str(ne or "").split()))
+        run.adimlar.append(f"{soz}: {ne}" if ne else soz)
+
+
+def _simdi(run: Run, overlay, metin: str) -> None:
+    """Ne yaptığım kürenin yanında ve HUD'da; küre görünmüyorsa eski şeritte."""
+    from jarvis.modules import kure
+
+    kure.gorev(run.task, run.adimlar, metin)
+    if not kure.gorunur():
+        overlay.status(f"Adım {run.step}: {metin}" if run.step else metin)
+
+
 def _log(run: Run, **kw) -> None:
     try:
         RUNS_DIR.mkdir(parents=True, exist_ok=True)
@@ -246,6 +268,7 @@ def _main(run: Run) -> None:
     from jarvis.modules import kure
 
     kure.durum("working")
+    kure.gorev(run.task, [], "Başlıyorum")
     try:
         ok, summary = _loop(run, overlay)
         if ok and not run.teach:
@@ -265,7 +288,12 @@ def _main(run: Run) -> None:
     run.status = "bitti" if ok else "durdu"
     run.result = summary
     _log(run, event="end", ok=ok, summary=summary)
-    overlay.note(("✓ " if ok else "• ") + summary)
+    kure.gorev("")
+    if kure.gorunur():  # sonuç kürenin kartında; şerit ayrıca çıkmasın
+        kure.kart(ben=summary, baslik="Bitti" if ok else "Durdum", sure=9)
+        overlay.close()
+    else:
+        overlay.note(("✓ " if ok else "• ") + summary)
     _notify(run, ok, summary)
     with _lock:
         _last, _current = run, None
@@ -330,6 +358,9 @@ def _confirm(run: Run, overlay, text: str, timeout: float) -> bool:
     run.confirm = c
     if run.stop.is_set():
         raise Stopped
+    from jarvis.modules import kure
+
+    kure.gorev(run.task, run.adimlar, f"Onayını bekliyorum: {text}")
     overlay.ask(text, lambda yes: answer_confirm(c["id"], yes))
     try:
         from jarvis.notify import fcm
@@ -341,6 +372,8 @@ def _confirm(run: Run, overlay, text: str, timeout: float) -> bool:
     _log(run, event="confirm_ask", text=text)
     c["event"].wait(timeout)
     overlay.end_ask()
+    if kure.gorunur():
+        overlay.hide()
     with _confirm_lock:
         yes = c["answer"] is True
         if c["answer"] is None:
@@ -389,7 +422,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             if run.stop.is_set():
                 raise Stopped
             serbest = ultron.aktif()
-            overlay.status(f"Adım {run.step}: ekrana bakıyorum…  ({run.task})")
+            _simdi(run, overlay, "Ekrana bakıyorum…")
             tm: dict[str, int] = {}  # adım süreleri, ms (Skydive raporu A1: hangi kalem büyük?)
             t = time.perf_counter()
             mon = winio.active_monitor()
@@ -433,7 +466,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             act = _clean(act)
             a = act.get("action")
             _log(run, event="plan", model=model, window=win.get("title"), action=act, ms=tm)
-            overlay.status(f"Adım {run.step}: {act.get('thought', '')[:160]}")
+            _simdi(run, overlay, str(act.get("thought") or "")[:160])
             if run.teach and (a in ("click", "double_click", "right_click", "type", "key")
                               or (a == "done" and act.get("element"))):
                 return _show(run, overlay, act, elems, mon)
@@ -498,7 +531,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
                 run.history.append(f"{run.step}. {a}: sen düşünürken öndeki pencere değişti, YAPILMADI")
                 continue
             if winio.user_moved():  # Deniz fareyi aldı (Skydive raporu B1): araya girme, sor
-                overlay.status("Fareyi oynattın, bırakmanı bekliyorum…" if serbest else "Fareyi oynattın: devraldın mı?")
+                _simdi(run, overlay, "Fareyi oynattın, bırakmanı bekliyorum…" if serbest else "Fareyi oynattın: devraldın mı?")
                 if serbest:  # sormaz: fare 2 sn durunca ekrana yeniden bakıp sürer (durdurmak: Esc×2)
                     _fare_dursun(run)
                 elif not _confirm(run, overlay, "Fareyi oynattın. Devam edeyim mi?", cfg.confirm_timeout):
@@ -515,6 +548,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             note = _do(act, pt, mon, run)
             tm["act"] = int((time.perf_counter() - t) * 1000)
             if note.startswith("ok"):
+                _adim(run, act, target)
                 if pt and not target:
                     run.trace_ok = False  # koordinatla tıklama: makroda tekrarlanamaz
                 run.trace.append({k: v for k, v in {
@@ -561,7 +595,7 @@ def _ilk_site(run: Run, overlay) -> bool:
     act = {"action": "open_url", "text": f"https://{m.group('h').lower()}", "risk": "none"} if m else None
     if not act or risk_of(act, None, {}, _said(run)):
         return False
-    overlay.status(f"{m.group('h')} açılıyor…")
+    _simdi(run, overlay, f"{m.group('h')} açılıyor…")
     izin = kisayol.AYNI.set(bool(re.search(r"yeni sekme açmadan|(?:aynı|şu anki|bu) sekmede", run.task, re.I)))
     try:
         note = _do(act, None, None, run)
@@ -571,6 +605,7 @@ def _ilk_site(run: Run, overlay) -> bool:
         return False
     run.step = 1
     run.history.append(f"1. open_url {act['text']!r} → ok: sayfa açıldı")
+    _adim(run, act, None)
     run.trace.append({"action": "open_url", "text": act["text"]})
     _log(run, event="ilk_site", url=act["text"])
     return True
@@ -586,11 +621,12 @@ def _ilk_uygulama(run: Run, overlay) -> None:
     hit = apps.resolve(m.group("ad")) if m else None
     if not hit:
         return
-    overlay.status(f"{apps.display(hit[0])} açılıyor…")
+    _simdi(run, overlay, f"{apps.display(hit[0])} açılıyor…")
     ad = apps.open_app(hit[0])
     if ad:
         run.step = 1
         run.history.append(f"1. open_app {ad!r} → ok: {ad} açıldı")
+        _adim(run, {"action": "open_app", "text": ad}, None)
         run.trace.append({"action": "open_app", "text": ad})
         _log(run, event="ilk_uygulama", ad=ad)
 
@@ -859,7 +895,7 @@ def _replay(run: Run, overlay, ui, steps: list[dict], cfg) -> tuple[bool, str] |
         if run.stop.is_set():
             raise Stopped
         run.step = i
-        overlay.status(f"Adım {i}: daha önce öğrendiğim yoldan…  ({run.task})")
+        _simdi(run, overlay, "Daha önce öğrendiğim yoldan gidiyorum…")
         mon = winio.active_monitor()
         fg0 = winio.foreground()[0]
         snap = ui.snapshot()
@@ -900,6 +936,7 @@ def _replay(run: Run, overlay, ui, steps: list[dict], cfg) -> tuple[bool, str] |
         _log(run, event="macro_step", step=i, action=act, note=note)
         if not note.startswith("ok"):
             return miss(i, note)
+        _adim(run, act, target)
         run.trace.append(st)
         if st.get("then") and not _sequence(run, st["then"], ui, fg0, mon):
             return miss(i, "ardındaki klavye adımları tamamlanmadı")

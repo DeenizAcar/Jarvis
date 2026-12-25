@@ -5,3 +5,4 @@
 - `run_corpus.py` + `corpus.txt` + `harness.py`: 678 cümlelik yönlendirici denemesi. Her şey sahte; `JARVIS_NO_SCHEDULER=1` ve geçici
   `JARVIS_DATA_DIR` ile çalıştır.
 - `benzer_olc.py` + `benzer_set.txt`: sesi benzeyen komut tanıma (birkaç sn). `ses_dogruluk.py deniz sentez`: Deniz'in kayıtları ve bozulmuş sentetik ses (~2 dk).
+- `hud_gor.py <resim klasörü>`: HUD'u gerçek Chrome'da sahte kulakla dener, resim çeker (~25 sn; canlı yazı, okuma, görev, gösteri).

@@ -530,6 +530,14 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   ("yüzde yirmi kıs", "yüzde yirmi aç"ı da "kıs" yaptırıyordu).
 - Deniz'in kayıtlarının doğruları `data/deneme/dogru.json` (git'e girmez).
 
+## Güzellik turu (26 Ara, APK 0.8.6, test `tests/test_gosteri.py`)
+- **Canlı yazı** `kulak._canli_yaz` + `stt.canli` (~0,3 sn, yalnız CUDA, Whisper meşgulse denemez): söz sürerken ekrana düşer. Metin hitap kuralından (`wake`) geçmeden ekrana ÇIKMAZ, komut olarak
+  ASLA kullanılmaz; sessizlikte başlatılmaz (asıl çeviriyi bekletmesin). `/api/kulak`ta alanın adı `yazi`: `canli` kulağın sağlığıdır, karıştırma.
+- **Okunan söz** `kure.okunan` → HUD sözcükleri sesle parlatır (`okut`, `okumaCiz`), uzun cevap kendisi kayar.
+- **Görev adımları** `core._simdi` / `_adim` → `kure.gorev` → küre kartı ve HUD `#adimlar`. Küre görünüyorsa (`kure.gorunur`) şerit yalnız onay sorarken çıkar; tam ekranda eskisi gibi şerit.
+- **Gösteri** `modules/gosteri.py` ("kendini göster"): hiçbir iş yapmaz, ayar ve gerçek mod değişmez (`kure.sahne` geçici renk), kişisel kartlar gizlenir. "Dur", Tab ya da yeni komut bitirir.
+- HUD'u canlı yapıya bağlı durumlarla görmek: `scripts/olcum/hud_gor.py <resim klasörü>` (gerçek Chrome, sahte kulak, ~25 sn); hızlı bakış `index.html?durum=speaking&ek=oku#demo` (`canli|gorev|oku|sahne`).
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

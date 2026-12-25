@@ -159,6 +159,24 @@ def dur_duy(data: bytes) -> tuple[str, bool]:
         return metin, bool(re.search(r"\b(?:dur|dursana|durdur|sus|yeter)\b", bak().lower()))
 
 
+def canli(data: bytes) -> str:
+    """Söz sürerken ekrana yazılacak kaba metin: hızlı (tek ışın), komut olarak ASLA kullanılmaz. Whisper meşgulse ya da
+    ekran kartında değilse hiç denemez; asıl dinlemeyi bekletmesin."""
+    if _device != "cuda" or not _lock.acquire(blocking=False):
+        return ""
+    try:
+        from jarvis.voice import uydurma
+
+        s = list(_ensure().transcribe(_decode(data)[0], language="tr", beam_size=1, vad_filter=False, condition_on_previous_text=False, temperature=0.0,
+                                      without_timestamps=True, max_new_tokens=60, initial_prompt=" ".join(ORNEK[:2]))[0])
+        metin = " ".join(x.text.strip() for x in s).strip()
+        if not s or s[0].avg_logprob < -1.0 or _ornek_mi(metin):
+            return ""
+        return uydurma.temizle(metin)[0]
+    finally:
+        _lock.release()
+
+
 def _run(model, pcm, vad: bool = True, komut: bool = False) -> tuple[str, float]:
     """(metin, güven). Güven: bölütlerin ortalama log-olasılığı (0'a yakın = emin).
     vad=False: konuşmayı istemci zaten ayırdıysa (HUD sürekli dinleme). Whisper'ın Silero VAD'ı JBL kulaklıktan

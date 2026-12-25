@@ -29,7 +29,7 @@ function env(o = {}) {
   const g = { console, setTimeout: (f, ms) => { const t = setTimeout(f, (ms || 0) / SCALE); log.timers.push(t); return t; }, clearTimeout,
     setInterval: (f, ms) => { const t = setInterval(f, Math.max(1, ms / SCALE)); log.timers.push(t); return t; }, clearInterval,
     AbortController, TypeError, performance: { now }, requestAnimationFrame: () => {},
-    document: { getElementById: id => log.els[id] || (log.els[id] = el()), createElement: el },
+    document: { body: { classList: { toggle() {}, add() {}, contains: () => false } }, getElementById: id => log.els[id] || (log.els[id] = el()), createElement: el },
     window: { innerWidth: 800, innerHeight: 600, JARVIS_TOKEN: "eski", addEventListener: (n, f) => (log.win[n] = log.win[n] || []).push(f) },
     location: { hash: o.hash || "", pathname: "/hud", reload() { log.reload++; } }, history: { replaceState() {} },
     localStorage: { getItem: () => o.listen || null, setItem(k, v) { log.saved = v; } },

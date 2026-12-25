@@ -118,6 +118,7 @@ K: dict[str, tuple[str, str, str]] = {
     "dosya_geri": ("silinen dosyayı geri getir", "sildiğini geri getir", ""),
     "geri_al": ("az önce yaptığını geri al, yanlış oldu, eskisi gibi olsun", "geri al", ""),
     "kontrol": ("Jarvis kendini kontrol etsin, her şey çalışıyor mu", "kendini kontrol et", ""),
+    "kendini_goster": ("Jarvis kendini tanıtan bir dakikalık gösteri yapsın (yanındaki birine göstermek için)", "kendini göster", ""),
     "yardim": ("neler yapabiliyorsun", "neler yapabiliyorsun", ""),
 }
 # Deniz'in o anki sözüne bağlı ya da sonucu ağır olanlar: ezberlenmez
