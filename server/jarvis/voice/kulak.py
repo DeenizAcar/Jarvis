@@ -27,6 +27,7 @@ log = logging.getLogger("jarvis.kulak")
 SR, KARE = 16000, 1024  # 64 ms
 DOLGU = 1.8  # listedeki işler ~1,2 sn sürer, onlarda çalmasın
 MIN_RMS, BITIS, ERKEN, ON_KAYIT, TAKIP, YENI = 0.0022, 0.75, 0.38, 0.6, 30.0, 8.0  # YENI: takip süresinin her cümleyi kabul eden başı (wake.takip)
+YANKI = 1.0  # konuşma bittikten sonra bu kadar içinde başlayan parça kendi sesi olabilir
 AYAR = "kulak"  # KV: "0" = sürekli dinleme kapalı (Tab yine çalışır)
 
 
@@ -140,6 +141,7 @@ class Ses:
 
     def __init__(self):
         self.kilit, self.dur, self.metin = threading.Lock(), threading.Event(), ""
+        self.son, self.bitti = "", -1e9  # en son okunan metin ve bittiği an: hemen ardından duyulan aynı söz yankıdır
         self.basladi = 0.0  # hoparlörden ses ne zaman çıkmaya başladı (0: daha çıkmadı)
 
     def kes(self) -> None:
@@ -188,6 +190,8 @@ class Ses:
             except Exception:  # noqa: BLE001 - ses olmazsa cevap kartta yazılı kalır
                 log.exception("PC'de seslendirilemedi")
             finally:
+                if self.basladi:
+                    self.son, self.bitti = metin, time.monotonic()
                 self.metin = ""
                 kure.seviye([])
                 kure.durum("idle")
@@ -217,6 +221,7 @@ class Kulak:
         self.on: list = []                       # ön kayıt
         self.parca: list | None = None
         self.sessiz = self.sesli = 0.0
+        self.okunan = ""                         # parça başlarken Jarvis'in okuduğu ya da az önce bitirdiği metin
         self.gecmis: list[float] = []
         self.taban = 0.0008
         self.tab: float | None = None            # Tab basılı: başladığı an
@@ -321,6 +326,7 @@ class Kulak:
             if self.sesli >= 0.12:
                 self.parca, self.on, self.sessiz, self.tepe = self.on, [], 0.0, rms
                 bas = time.monotonic() - self.sesli
+                self.okunan = ses.metin or (ses.son if bas - ses.bitti < YANKI else "")
                 self.takipte = "" if bas >= self.takip_son else "takip" if bas < self.takip_son - TAKIP + YENI else "takip2"
             return
         self.parca.append(f)
@@ -346,7 +352,7 @@ class Kulak:
             if not belirgin:
                 self._kayit(np.concatenate(p), "", False, "kısa ya da kısık", False)
             if belirgin:
-                self._gonder(p, "kes" if konusuyor else self.takipte or "ad", ses.metin, hazir)
+                self._gonder(p, "kes" if konusuyor else self.takipte or "ad", ses.metin if konusuyor else self.okunan, hazir)
 
     def _erken_yaz(self, wav: bytes, uzun: float) -> tuple[str, bool]:
         from jarvis.voice import wake
@@ -465,6 +471,9 @@ class Kulak:
         else:
             if not metin:
                 self._kayit(pcm, "", False, tur, False)
+                return None
+            if wake.yanki(metin, okunan):
+                self._kayit(pcm, metin, emin, "yankı", False)
                 return None
             if tur == "ad" and wake.durdurulacak():  # görev ya da kaydırma sürüyor: süre geçse de açık isteği adsız al
                 tur = "takip2"

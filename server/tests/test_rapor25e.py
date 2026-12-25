@@ -65,6 +65,38 @@ pc.open_url = lambda u, monitor=None: url.append(u) or True
 for c in ("TenFestFingers aç", "10fastfingers'ı aç", "ten fast fingers aç"):
     url.clear(); I.route(c); ok(f"site: {c}", url and "10fastfingers.com" in url[0], url)
 
+# ── 21:46 gösterimi: "dost" = dur, kendi sesi, "bir sekme aç" ──
+K._kay["acik"] = True
+for c in ("Ultron, dost.", "Jarvis, tur."):
+    ok(f"kayarken durdurur: {c}", wake.addressed(c) == (True, "dur"), wake.addressed(c))
+ok("adsız da", wake.takip("Dost.", False) == (True, "dur"))
+for c in ("Ultron, dost ne demek?", "Dostum gelir misin", "Bizim dost geldi"):
+    ok(f"durdurma değil: {c}", wake.takip(c, False)[1] != "dur", wake.takip(c, False))
+K._kay["acik"] = False
+ok("iş yokken dost dosttur", wake.addressed("Ultron, dost.") == (True, "dost.") and not wake.takip("Dost.", False)[0], wake.addressed("Ultron, dost."))
+for c in ("Bir sekme aç.", "Bana yeni bir sekme aç", "bir tane boş sekme aç", "başka bir sekme açar mısın"):
+    bas.clear(); r = I.route(c); ok(f"yerel: {c}", bas == ["ctrl+t"] and r.intent == "kisayol", bas, r)
+for c in ("sekme aç kapa yapma", "bir sekme açık kalmış", "yeni sekme açma"):
+    bas.clear(); I.route(c); ok(f"sekme açmaz: {c}", not bas, bas)
+for c, o, b in (("Jarvis, geri döndü.", "Jarvis geri döndü.", True), ("Google Chrome önde.", "Google Chrome önde.", True), ("evet", "Yapayım mı? Evet dersen başlarım.", False),
+                ("Jarvis, geri dön", "Jarvis geri döndü.", False), ("Işığı kapat", "Işığı kapatayım mı?", False), ("Jarvis, saat kaç?", "Jarvis geri döndü.", False),
+                ("takvimden yarın saat onda", "Takvimde yarın saat onda dişçi var.", False), ("Jarvis, geri döndü.", "", False)):
+    ok(f"yankı {b}: {c} / {o}", wake.yanki(c, o) == b)
+yapilan = []
+ku = kulak.Kulak(cevapla=lambda c: (yapilan.append(c), ("", ""))[1], yaz=lambda w: ("Jarvis, geri döndü.", True))
+import numpy as np  # noqa: E402
+ku.isle(np.zeros(16000, np.float32), "takip", "Jarvis geri döndü."); ok("kendi sözüne cevap vermez", not yapilan, yapilan)
+ku.isle(np.zeros(16000, np.float32), "takip", ""); ok("sonradan söylenirse Deniz'dir", yapilan, yapilan)
+# Uçtan uca: okuma biter bitmez başlayan parça yankı adayıdır, geç başlayan değildir
+for gec, beklenen in ((0.2, "Jarvis geri döndü."), (3.0, "")):
+    ku = kulak.Kulak(yaz=lambda w: ("", False)); giden = []
+    ku.dinlemeli, ku.hud_dinliyor, ku._gonder = lambda: True, lambda: False, lambda p, tur, o="", h=None: giden.append(o)
+    kulak.ses.son, kulak.ses.bitti = "Jarvis geri döndü.", time.monotonic() - gec
+    rng = np.random.default_rng(1)
+    for i in range(60):
+        ku.besle((rng.standard_normal(1024) * (0.05 if 20 <= i < 40 else 0.0005)).astype(np.float32))
+    ok(f"parça {gec} sn sonra", giden == [beklenen], giden)
+
 # ── Ajan ──
 ov, yap = NS(status=lambda s: None), []
 ultron.gec(False)  # yukarıda "ultron moduna geç" denendi; Ultron adres sormaz

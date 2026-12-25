@@ -47,6 +47,28 @@ def _gorusmede() -> bool:
 _SEYIR = re.compile(r"^(?:(?:bak|baksana) (?:bak\b|(?:şu|şuna|buna|bu)\b)|(?:vay|oha|vuhu|of of|aa+|gördün mü|görüyor musun|izle bak)\b)")
 
 
+# Whisper kısacık "dur"u böyle yazabiliyor ("Ultron, dost.", 25 Ara). Yalnız kaydırma/görev sürerken ve tek sözcükse durdurma sayılır
+_DUR_GIBI = {"dost", "dor", "dür", "duru", "durr", "dul", "dut", "tur", "dır", "dırr", "durun", "durdu"}
+
+
+def _dur_gibi(t: str) -> bool:
+    return t in _DUR_GIBI and durdurulacak()
+
+
+def yanki(text: str, okunan: str) -> bool:
+    """Jarvis sustuğu anda alınan parça kendi son cümlesi mi? ("Jarvis geri döndü" deyip kendine cevap verdi, 25 Ara.)
+    Tek sözcük, okunanın tamamı değilse yankı sayılmaz: "Evet dersen başlarım"a verilen "evet" gerçektir."""
+    from difflib import SequenceMatcher
+
+    t, o = normalize(text).split(), normalize(okunan).split()
+    if not t or not o:
+        return False
+    if t == o:
+        return True
+    ayni = sum(b.size for b in SequenceMatcher(None, t, o, False).get_matching_blocks())
+    return len(t) >= 3 and ayni >= 0.8 * len(t)
+
+
 def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
     """(Jarvis'e mi söylendi, hitap çıkarılmış komut). Komut boş olabilir ("Jarvis?" → sadece seslenme)."""
     t = normalize(text)
@@ -66,6 +88,8 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
         rest = m.group("rest")
         if _ABOUT_START.match(rest):
             return False, ""
+        if _dur_gibi(rest):
+            return True, "dur"
         greet = re.match(r"(?:.*\s)?(günaydın|iyi geceler)\s+$", m.group("on"))
         if greet:  # "Günaydın Jarvis" / "İyi geceler Jarvis": selam komutun kendisi
             return True, f"{greet.group(1)} {rest}".strip()
@@ -136,6 +160,8 @@ def istek_gibi(text: str) -> bool:
 
 def takip(text: str, yeni: bool) -> tuple[bool, str]:
     """Jarvis konuştuktan sonraki 30 sn. yeni: ilk 8 sn."""
+    if _dur_gibi(normalize(text)):
+        return True, "dur"
     ok = addressed(text, yeni)
     if ok[0] or yeni:
         return ok

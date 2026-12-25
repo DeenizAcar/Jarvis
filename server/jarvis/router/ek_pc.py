@@ -232,7 +232,8 @@ def _sil_evet(_: dict):
 
 _KISA = re.compile(r"^(?:bu |şu |öndeki |açık )?(?:(?P<a>sekmeyi kapat|kapanan sekmeyi (?:geri )?aç|yeni sekme aç|sonraki sekme|önceki sekme|sayfayı yenile|önceki sayfa|sonraki sayfa|"
                    r"aşağı kaydır|yukarı kaydır|esc bas|pencereyi (?:büyüt|küçült|eski boyutuna getir))|(?P<e>sonraki sekmeye geç|önceki sekmeye geç|sayfayı aşağı kaydır|"
-                   r"sayfayı yukarı kaydır|tam ekran yap|esc ?(?:ye|e) bas|sekmeyi geri aç))$")
+                   r"sayfayı yukarı kaydır|tam ekran yap|esc ?(?:ye|e) bas|sekmeyi geri aç|"
+                   r"(?:(?:bana|bir|bi|tane|başka|boş|yeni) )+sekme aç))$")
 _ES = {"sonraki sekmeye geç": "sonraki sekme", "önceki sekmeye geç": "önceki sekme", "sayfayı aşağı kaydır": "aşağı kaydır", "sayfayı yukarı kaydır": "yukarı kaydır",
        "tam ekran yap": "pencereyi büyüt", "sekmeyi geri aç": "kapanan sekmeyi aç"}
 
@@ -241,7 +242,7 @@ def _kisayol(t: str):
     from jarvis.modules import kisayol
 
     m = _KISA.match(t)
-    ad = (m.group("a") or "").replace("sekmeyi geri aç", "sekmeyi aç") or _ES.get(m.group("e"), "esc bas")
+    ad = (m.group("a") or "").replace("sekmeyi geri aç", "sekmeyi aç") or ("yeni sekme aç" if (m.group("e") or "").endswith(" sekme aç") else _ES.get(m.group("e"), "esc bas"))
     return _say("kisayol", kisayol.yap(ad))
 
 

@@ -512,6 +512,9 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Ajan:** "x.com sitesini aç ve …" ilk adımı modelsiz (`_ilk_site`). Aç/kapa düğmesi ve yazı kutusu kuralları SYSTEM'de: 3.5 modeli durdurduğu videoyu yeniden başlatıyordu (3/3 → 0/3). Kural değişince iki modelle de dene.
 - `kopru().tek(sistem, istem)`: `istem` fonksiyon olabilir, Claude süreci açılırken çalışır. Test ortamı (`scripts/olcum/harness.py`) gerçek Gmail'i görmez.
 
+- **21:46 gösterimi:** kaydırma/görev sürerken tek sözcük "dost, tur, dür…" = dur (`wake._DUR_GIBI`; Jarvis konuşurkenki "dur" kuralı aynı). Jarvis susunca 1 sn içinde başlayan parça son
+  cümlesinin aynısıysa yankıdır, atılır (`wake.yanki`, `kulak.YANKI`); tek sözcük ("evet") yankı sayılmaz.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).
