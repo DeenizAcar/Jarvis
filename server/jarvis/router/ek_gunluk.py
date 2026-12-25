@@ -105,6 +105,10 @@ def _yanlis(_: str):
 
 
 # ── "Kapatır mısın": az önce açılan ──
+# Sayfa/sekme işleri de sayılır: yoksa "YouTube aç" → "kapat" daha önce açılan Chrome'u bütün sekmeleriyle kapatırdı
+_ISLER = ("uygulama", "muzik", "isik", "youtube", "site", "ayni_sekme", "kisayol", "geri_al", "yerlesim")
+
+
 def _son_is() -> tuple[str, str]:
     """Son 5 dakikada Jarvis'in yaptığı son iş: (niyet, metin)."""
     from sqlmodel import select
@@ -115,7 +119,7 @@ def _son_is() -> tuple[str, str]:
         for m in s.exec(select(Message).where(Message.role == "jarvis").order_by(Message.id.desc()).limit(4)):
             if datetime.now() - _yerel(m.created_at) > timedelta(minutes=5):
                 break
-            if m.intent in ("uygulama", "muzik", "isik"):
+            if m.intent in _ISLER:
                 return m.intent, m.text
     return "", ""
 
@@ -133,11 +137,26 @@ def _kapat(_: str):
     m = re.match(r"Açtım: (.+?)\.?$|(.+?) zaten açıktı", metin)
     if niyet == "uygulama" and m:
         return intents._match(f"{intents.normalize(m.group(1) or m.group(2))} kapat")
+    if niyet == "yerlesim" and (y := re.match(r"(.+?) (?:ana|yan) monitörde\.$", metin)):
+        return intents._match(f"{intents.normalize(y.group(1))} kapat")
+    if niyet in ("youtube", "site", "ayni_sekme") or "ekme" in metin and re.search(r"açtım", metin):  # sayfa/sekme açılmıştı
+        return intents._match("sekmeyi kapat")
     if niyet == "muzik":
         return intents._match("müziği durdur")
     if niyet == "isik" and "kapa" not in metin.lower():
         return intents._match("ışığı kapat")
     return None
+
+
+def _yinele(t: str):
+    from jarvis.modules import geri
+    from jarvis.router import intents
+
+    f = t.rpartition(" ")[2]
+    r = [intents._match(c) for c in geri.yinele(f)]
+    if r and all(r):
+        return _say(r[0].intent, " ".join(x.speak for x in r))
+    return _kapat(t) if f == "kapat" else None
 
 
 # ── Spotify'ın kendi sesi ──
@@ -212,6 +231,7 @@ INTENTS = [
     ("takvim_sil", _SIL, _takvim_sil),
     ("takvim_sil", re.compile(r"^(?:takvimi|takvimden sildiğini|sildiğin etkinliği|sildiğin etkinlikleri) geri (?:al|getir|yükle)$"), _takvim_geri),
     ("uygulama", re.compile(r"^(?:(?:onu|bunu|şunu|geri|hemen|tamam|şimdi) )*kapat$"), _kapat),
+    ("tekrar", re.compile(r"^(?:(?:onu|bunu|şunu|hemen|tamam|şimdi) )*(?:tekrar|yine|yeniden|gene)(?: (?:onu|bunu))? (?P<f>kapat|aç|yap|kıs|artır)$"), _yinele),
     ("dosya_sil", _DOSYA, _dosya_sil),
     ("dosya_sil", re.compile(r"^(?:sildiğin(?:i| dosyayı| şeyi| kısayolu| klasörü)|son sildiğini) (?:geri (?:al|getir|yükle))$"), _dosya_geri),
     ("dosya_sil", re.compile(r"^(?:hayır )?yanlış (?:dosyayı|şeyi|kısayolu|klasörü|şey|yeri) sil(?:din|dim|iyorsun|dik)$"), _yanlis),

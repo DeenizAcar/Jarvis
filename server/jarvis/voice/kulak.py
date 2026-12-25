@@ -210,6 +210,8 @@ class Kulak:
     def __init__(self, cevapla=None, yaz=None, wispr=None):
         self.cevapla = cevapla or _cevapla       # komut → (söylenecek, gösterilecek)
         self.yaz = yaz or _yaz                   # wav → metin, emin mi
+        self.yaz_dur = yaz or _yaz_dur           # aynısı, yalnız "dur" arar
+        self.dur_say = 0                         # art arda kaç bakışta "dur" duyuldu
         self.on: list = []                       # ön kayıt
         self.parca: list | None = None
         self.sessiz = self.sesli = 0.0
@@ -229,6 +231,9 @@ class Kulak:
         self.canli = -1e9                        # mikrofondan son ses ne zaman geldi
         self.erken = None                        # bitmek üzere olan cümle için önden başlayan yazıya çevirme
         self.havuz = ThreadPoolExecutor(1, "kulak-erken")
+        self.yokla = None                        # Jarvis konuşurken/düşünürken "dur" dendi mi diye bakılan son parça
+        self.yokla_t = 0.0
+        self.vazgec = False                      # düşünürken "dur" dendi: gelen cevap okunmaz
 
     # HUD ve Tab
     def hud(self, dinle: int, kim: str) -> None:
@@ -301,8 +306,8 @@ class Kulak:
 
             kure.seviye([min(1.0, rms / max(self.taban * 12, 0.03))])
             return
-        konusuyor = bool(ses.metin)
-        if self.mesgul or self.hud_dinliyor() or not self.dinlemeli():
+        konusuyor = bool(ses.metin) or self.mesgul  # düşünürken de "dur" duyulsun
+        if self.hud_dinliyor() or not self.dinlemeli():
             self.on, self.parca, self.erken = (self.on + [f])[-10:], None, None
             return
         esik = max(self.taban * 3, MIN_RMS)
@@ -324,16 +329,67 @@ class Kulak:
         uzun = sum(map(len, self.parca)) / SR
         belirgin = uzun > 0.5 and self.tepe >= max(MIN_RMS * 2, self.taban * 4)
         if belirgin and not konusuyor and self.erken is None and ERKEN <= self.sessiz < BITIS:
-            self.erken = self.havuz.submit(self.yaz, _wav(np.concatenate(self.parca)))  # sessizliğin kalanını boşa bekleme
+            self.erken = self.havuz.submit(self._erken_yaz, _wav(np.concatenate(self.parca)), uzun)  # sessizliğin kalanını boşa bekleme
+        if konusuyor and belirgin and self._dur_yokla():
+            self.parca, self.sesli = None, 0.0
+            return
+        if self.erken is not None and self.erken.done() and not self.erken.exception():  # "dur" için cümle sonunu bekleme
+            from jarvis.voice import wake
+
+            if wake.dur_mu(self.erken.result()[0]):
+                self.sessiz = BITIS
         if self.sessiz >= (0.35 if konusuyor else BITIS) or uzun > (2.8 if konusuyor else 15):
             p, self.parca, self.sesli = self.parca, None, 0.0
             hazir, self.erken = self.erken, None
             if belirgin:
                 self._gonder(p, "kes" if konusuyor else self.takipte or "ad", ses.metin, hazir)
 
+    def _erken_yaz(self, wav: bytes, uzun: float) -> tuple[str, bool]:
+        from jarvis.voice import wake
+
+        if uzun < 1.6 and wake.durdurulacak():  # kaydırma/görev sürüyor: kısa söz büyük ihtimalle "dur"
+            r = self.yaz_dur(wav)
+            if r[1] and wake.dur_mu(r[0]):
+                return r
+        return self.yaz(wav)
+
+    def _dur_yokla(self) -> bool:
+        """Kendi sesi sürdüğü için sessizlik gelmez, "dur" 2,8 sn bekliyordu (25 Ara): son 1,5 sn'ye 0,3 sn'de bir bakılır. True: durduruldu."""
+        import numpy as np
+
+        from jarvis.voice import wake
+
+        t = time.monotonic()
+        if self.yokla is not None and self.yokla[0].done():
+            (is_, okunan), self.yokla = self.yokla, None
+            metin, emin = ("", False) if is_.exception() else is_.result()
+            self.dur_say = self.dur_say + 1 if emin and wake.yankida_dur(metin, okunan) else 0
+            # Tek bakış yetmez: kendi "Dört…" sözünün başını "Dur" sanıyor. İkinci bakış ya da ardından gelen sessizlik doğrular.
+            if self.dur_say >= 2 or self.dur_say and self.sessiz >= 0.25:
+                self.dur_say = 0
+                self._durdur()
+                return True
+        if self.yokla is None and t - self.yokla_t >= 0.3:
+            self.yokla_t = t
+            self.yokla = (self.havuz.submit(self.yaz_dur, _wav(np.concatenate(self.parca)[-int(1.5 * SR):])), ses.metin)
+        return False
+
+    def _durdur(self) -> None:
+        """Konuşmayı, bekleyen cevabı, süren görevi ve kaydırmayı durdurur."""
+        from jarvis.voice import wake
+
+        ses.kes()
+        self.vazgec = self.mesgul
+        if wake.durdurulacak():
+            threading.Thread(target=self.cevapla, args=("dur",), daemon=True, name="kulak-dur").start()
+
     def _gonder(self, parca, tur: str, okunan: str = "", hazir=None) -> None:
         import numpy as np
 
+        if tur == "kes":  # sıradaki işçi o an konuşuyor: ona bırakılırsa "dur" konuşma bitince işlenir
+            if sum(x.name == "kulak-kes" for x in threading.enumerate()) < 3:
+                threading.Thread(target=self._kes_isle, args=(np.concatenate(parca), okunan), daemon=True, name="kulak-kes").start()
+            return
         try:
             self.is_.put_nowait((np.concatenate(parca), tur, okunan, hazir))
         except queue.Full:
@@ -341,6 +397,12 @@ class Kulak:
         if self.isci is None or not self.isci.is_alive():
             self.isci = threading.Thread(target=self._isle_hep, daemon=True, name="kulak-is")
             self.isci.start()
+
+    def _kes_isle(self, pcm, okunan: str) -> None:
+        try:
+            self.isle(pcm, "kes", okunan)
+        except Exception:  # noqa: BLE001
+            log.exception("Kulak (kes)")
 
     def _isle_hep(self) -> None:
         while True:
@@ -378,15 +440,13 @@ class Kulak:
             tamam, komut = wake.kes(metin, okunan, emin)
             if not tamam:
                 return None
-            ses.kes()
+            if self.mesgul and not ses.metin and not wake.dur_mu(metin):  # düşünürken yalnız açık "dur"; yeni istek üstüne başlatılmaz
+                return None
             if not komut:
-                from jarvis.agent import core
-
-                if not core.running():
-                    return "dur"
-                komut = "dur"
-            else:
-                komut = _hitapli(metin, komut)
+                self._durdur()
+                return "dur"
+            ses.kes()
+            komut = _hitapli(metin, komut)
         else:
             if not metin:
                 return None
@@ -394,7 +454,7 @@ class Kulak:
             if not tamam or self.hud_dinliyor():
                 return None
             komut = _hitapli(metin, komut)
-        self.mesgul = True
+        self.mesgul, self.vazgec = True, False
         kure.durum("thinking")
         kure.kart(sen=metin, ben="", sure=90)
         dolgu = threading.Timer(DOLGU, self._dolgu)  # uzun düşünürse sessiz kalma
@@ -409,6 +469,11 @@ class Kulak:
         finally:
             dolgu.cancel()
             self.mesgul = False
+        if self.vazgec:
+            self.vazgec = False
+            kure.durum("idle")
+            kure.kart(sen=metin, ben="Tamam, bıraktım.", sure=3)
+            return komut
         if not soyle and not goster:  # Claude: "bu bana söylenmedi"
             kure.durum("idle")
             kure.kart(sen="", ben="", sure=1)
@@ -489,6 +554,12 @@ def _hitapli(duyulan: str, komut: str) -> str:
     if not ad or ultron.komut(komut) is not None:
         return komut or "jarvis"
     return f"{ad}, {komut}" if komut else ad
+
+
+def _yaz_dur(wav: bytes) -> tuple[str, bool]:
+    from jarvis.voice import stt
+
+    return stt.dur_duy(wav)
 
 
 def _yaz(wav: bytes) -> tuple[str, bool]:

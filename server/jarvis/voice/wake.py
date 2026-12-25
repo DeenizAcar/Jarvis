@@ -57,6 +57,8 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
     m = _END.match(t)
     if m and not _ABOUT_END.search(m.group("rest")):
         return True, _strip_original(text, m.group("rest"))
+    if _DUR.match(t) and durdurulacak():  # "Dur deyince dururum": üstünden ne kadar geçerse geçsin ad gerekmez
+        return True, text.strip()
     if follow and (time.monotonic() < _sus or _is_var() and t not in _SHORT):
         return False, ""  # iş sürerken odadaki konuşma göreve eklenmesin: adla seslenmek gerekir (25 Ara)
     if follow and (len(t.split()) >= 2 or t in _SHORT or t in _SIK and _sinavda() or t in _TEK):
@@ -138,6 +140,29 @@ def _sinavda() -> bool:
 
 _KES = re.compile(rf"^(?:(?:{_NAME}|ultron|tamam|hey|ya|hop|artık|lütfen|bir dakika|bi dakika) )*(?:dur|durdur|dursana|sus|susar mısın|sussana|yeter|kes|kes sesini|"
                   rf"bekle|stop|anladım|tamamdır)(?: (?:{_NAME}|ultron|artık|lütfen|tamam|dur|sus|yeter|bir dakika|bi dakika))*$")
+
+
+_DUR = re.compile(r"^(?:(?:tamam|hey|ya|hop|artık|lütfen) )*(?:dur|durdur|dursana|yeter|stop)(?: (?:artık|lütfen|tamam|dur|yeter))*$")
+
+
+def durdurulacak() -> bool:
+    """Süren bir iş var mı (ekran görevi, sürekli kaydırma)?"""
+    from jarvis.modules import kisayol
+
+    return _is_var() or kisayol._kay["acik"]
+
+
+def dur_mu(text: str) -> bool:
+    """Yalnız açık "dur/yeter/sus": "anladım", "bekle" gibi sözler düşünürken cevabı düşürmesin."""
+    t = normalize(text)
+    return bool(_DUR.match(t) or re.match(r"^(?:tamam |artık )*sus(?: artık)?$", t))
+
+
+def yankida_dur(text: str, okunan: str) -> bool:
+    """Jarvis konuşurken alınan son 1,5 sn: kendi sesinin yankısı + "dur". Yankı sözcükleri atılınca geriye yalnız "dur" kalmalı."""
+    t, soz = normalize(text).split(), set(normalize(okunan).split())
+    son = [w for w in t if w not in soz]
+    return bool(son) and dur_mu(" ".join(son))
 
 
 def kes(text: str, okunan: str, emin: bool = False) -> tuple[bool, str]:

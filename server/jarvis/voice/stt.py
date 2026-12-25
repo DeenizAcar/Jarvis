@@ -135,6 +135,19 @@ _HALLUCINATIONS = ("izlediğiniz için teşekkür", "altyazı m.k", "altyazı mk
 MIN_AVG_LOGPROB = -1.0
 
 
+# Jarvis konuşurken ya da kaydırırken yalnız "dur" aranır. Uzun örnekler kısacık "dur"u "Ulu", "İzlediğiniz için…" yaptırıyordu (25 Ara).
+KISA = "Dur. Sus. Yeter. Jarvis, dur. Tamam, dur."
+
+
+def dur_duy(data: bytes) -> tuple[str, bool]:
+    """(metin, emin mi): 1,5 sn'lik parçada durdurma sözü aranır. Tek deneme, ~0,2 sn."""
+    with _lock:
+        model = _ensure()
+        s = list(model.transcribe(_decode(data)[0], language="tr", beam_size=5, vad_filter=False, condition_on_previous_text=False,
+                                  temperature=0.0, max_new_tokens=24, initial_prompt=KISA)[0])
+    return " ".join(x.text.strip() for x in s), bool(s) and s[0].avg_logprob > -0.9
+
+
 def _run(model, pcm, vad: bool = True, komut: bool = False) -> tuple[str, float]:
     """(metin, güven). Güven: bölütlerin ortalama log-olasılığı (0'a yakın = emin).
     vad=False: konuşmayı istemci zaten ayırdıysa (HUD sürekli dinleme). Whisper'ın Silero VAD'ı JBL kulaklıktan

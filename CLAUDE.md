@@ -486,6 +486,9 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Tek başına "geri", "yeni", "ses"… uygulama adı sayılmaz (`apps._GENEL_SOZ`); "geri aç" = son yapılanı geri al. "X'i kapattı" duyulursa "X'i kapat" da denenir.
 - **Sürekli kaydırma** `kisayol.kaydir`: ajansız, fareye dokunmadan (WM_MOUSEWHEEL iletisi), "hızlandır / yavaşlat / dur". Boş sekme öndeyse site o sekmede açılır; "aynı sekmede … aç".
 - Ajan çalışırken yalnız düzeltmeye benzeyen söz (`_DUZELTME`) göreve eklenir; başka istek Claude'a gider, görevi bilir (`_gorev_baglami`).
+- **"Dur"** (`kulak._dur_yokla`, `_durdur`): Jarvis konuşurken/düşünürken son 1,5 sn'ye 0,3 sn'de bir `stt.dur_duy` (ayrı kısa ipucu) ile bakılır, iki bakış ya da sessizlik doğrular.
+  `kes` işleri `is_` kuyruğuna KONMAZ (o işçi o an konuşuyor, "dur" konuşma bitince işlenirdi). Kaydırma/görev sürerken adsız "dur" her zaman geçer (`wake.durdurulacak`).
+- "Tekrar kapat" = son geri alınanı yeniden yap (`geri.yinele`); çıplak "kapat" sayfa/sekme açıldıysa sekmeyi kapatır, Chrome'u değil (`ek_gunluk._ISLER`).
 - ElevenLabs anahtarında ses tanıma (speech_to_text) izni yok; buluta ses göndermek Deniz'in kararı.
 
 ## Bilinen kararlar

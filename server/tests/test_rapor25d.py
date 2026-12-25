@@ -105,5 +105,35 @@ e = NS(all_day=False, start=datetime(2027, 1, 3, 22, 30))
 s = ts.bos_gunler("27 Ocak ve 3 Ocak'taki her şeyi", [e])
 ok("27 Ocak boşsa söylenir", s.startswith("27 ") and "3 Ocak" not in s, s)
 ok("tek günde ek söz yok", ts.bos_gunler("3 Ocak'taki her şeyi", [e]) == "")
+# ── 19:33 denemesi: "Sekmeyi kapat" → "Geri aç" → "Tekrar kapat" ("kurama kapat" denenmişti) ──
+from jarvis.storage.db import Message, session  # noqa: E402
+
+
+def soyle(c):
+    geri.yeni()
+    r = I.route(c)
+    if r:
+        with session() as s:
+            s.add(Message(role="jarvis", text=r.display or r.speak, speak=r.speak, source="router", intent=r.intent)); s.commit()
+    return r
+
+
+on[:] = [1, "YouTube - Google Chrome", "chrome.exe"]
+bas.clear(); soyle("sekmeyi kapat"); soyle("geri aç"); r = soyle("tekrar kapat")
+ok("tekrar kapat: sekme yine kapanır", bas == ["ctrl+w", "ctrl+shift+t", "ctrl+w"] and r.intent == "kisayol", bas, r)
+soyle("geri aç"); bas.clear(); r = soyle("kapat")
+ok("geri aç → çıplak kapat da sekmeyi kapatır", bas == ["ctrl+w"], bas, r)
+with session() as s:
+    s.add(Message(role="jarvis", text="Açtım: Google Chrome.", intent="uygulama")); s.commit()
+    s.add(Message(role="jarvis", text="YouTube'u açtım.", intent="youtube")); s.commit()
+bas.clear(); H.reset(); soyle("kapat")
+ok("YouTube açıldıktan sonra kapat: Chrome değil sekme kapanır", bas == ["ctrl+w"], bas)
+K._kay.update(acik=True, hiz=0); r = I.route("Şimdiki haline bir buçuk katı hızlandır")
+ok("kaydırırken 'bir buçuk katı hızlandır' ajansız", r and r.intent == "kaydir" and K._kay["hiz"] == 1, r)
+K._kay["acik"] = False
+ok("kurama = Chrome", apps.ALIASES["kurama"] == "google chrome")
+for c in ("bilgisayarı kapattı", "Ultron, bilgisayarımı kapattı", "Ultron, bizim pcyi kapattı"):
+    H.reset(); r = I.route(c)
+    ok(f"anlatı bilgisayarı kapatmaz: {c}", not H.calls and (r is None or r.intent not in ("pc_guc", "pc_guc_onay")), r, H.calls)
 print("\nHATALI:", bad)
 sys.exit(bool(bad))

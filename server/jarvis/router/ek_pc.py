@@ -261,7 +261,7 @@ def _kaydir(t: str):
 def _kaydir_hiz(t: str):
     from jarvis.modules import kisayol
 
-    soz = kisayol.kaydir_hiz(-1 if "yavaş" in t else 1)
+    soz = kisayol.kaydir_hiz((-1 if "yavaş" in t else 1) * (2 if re.search(r"\b(?:üç|dört|[34])\b.* kat", t) else 1))
     return _say("kaydir", soz) if soz else None
 
 
@@ -305,7 +305,7 @@ def _pano(_: str):
 
 INTENTS: list = [
     ("kaydir", re.compile(r"^(?=.*\b(?:kaydır|kay)$|.*\bkaydır\b)(?=.*\b(?:aşağı|yukarı)).+$"), _kaydir),
-    ("kaydir", re.compile(r"^(?:biraz |daha |çok )*(?:hızlı|hızlan|hızlandır|yavaş|yavaşla|yavaşlat)(?: kaydır)?$"), _kaydir_hiz),
+    ("kaydir", re.compile(r"^(?:(?:biraz|daha|çok|iyice|şimdiki|şu anki|haline|halinin|halinden|hızını|hızının|kaydırmayı|onu|bunu|bir|iki|üç|dört|buçuk|\d(?:[.,]\d)?|kat|katı|katına|kadar) )*(?:hızlı|hızlan|hızlandır|yavaş|yavaşla|yavaşlat)(?: kaydır)?$"), _kaydir_hiz),
     ("kaydir", re.compile(r"^(?:tamam |artık )?(?:kaydırmayı (?:durdur|bırak|kes|kapat)|kaydırma)(?: artık)?$"), _kaydir_dur),
     ("ayni_sekme", _AYNI, _ayni),
     ("ajan_ek", re.compile(r"^göreve ekle .+$"), _gorev_ek),

@@ -72,6 +72,41 @@ metin[0] = "hava çok"; K.ses.dur.clear()
 bak("kendi yankısı kesmez", k.isle(np.zeros(16000), "kes", "Bugün hava çok güzel") is None and not K.ses.dur.is_set())
 K.ses.metin = ""
 
+# ── "Dur" konuşmanın bitmesini beklemez (25 Ara) ──
+import threading  # noqa: E402
+from jarvis.modules import kisayol  # noqa: E402
+from jarvis.voice import wake  # noqa: E402
+UZUN = "Memeliler yavrularını sütle besler dört odacıklı kalpleri vardır"
+def konusma(m, kart=None):  # gerçek Ses.soyle gibi: işçiyi kesilene kadar tutar
+    okunan.append(m); K.ses.dur.clear(); K.ses.metin = m; K.ses.dur.wait(4); K.ses.metin = ""
+_soyle, K.ses.soyle = K.ses.soyle, konusma
+def akis(k, sn, gen):
+    for _ in range(int(sn * 16000 / 1024)):
+        k.besle(rg.normal(0, gen, 1024).astype(np.float32)); time.sleep(0.012)
+        if K.ses.dur.is_set(): return True
+    return False
+k = yeni(); k.cevapla = lambda c: (UZUN, UZUN); metin[0] = "Jarvis, memelileri anlat"
+ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); t = time.time()
+while not K.ses.metin and time.time() - t < 3: time.sleep(0.01)
+metin[0] = "Dur."; K.ses.dur.clear()
+bak("konuşurken dur: işçi meşgulken ve ses sürerken de keser", akis(k, 0.4, 0.0008) or akis(k, 5, 0.05))
+bekle(k); K.ses.metin = UZUN; K.ses.dur.clear()
+k = yeni(); metin[0] = "yavrularını sütle besler"
+bak("kendi yankısı kesmez (akış)", not akis(k, 4, 0.03))
+sira = iter(["Dur."]); k = yeni(); k.yaz_dur = lambda w: (next(sira, "Dört odacıklı"), True)
+bak("bir anlık 'Dört' → 'Dur' yanılması kesmez", not akis(k, 0.5, 0.0008) and not akis(k, 3, 0.03))
+K.ses.metin = ""; K.ses.soyle = _soyle
+k = yeni(); k.cevapla = lambda c: (time.sleep(1.2), ("uzun cevap", "uzun cevap"))[1]; metin[0] = "Jarvis, bana memelileri anlat"
+ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); t = time.time()
+while not k.mesgul and time.time() - t < 3: time.sleep(0.01)
+metin[0] = "dur"; K.ses.dur.clear(); akis(k, 5, 0.05); bekle(k)
+bak("düşünürken dur: gelen cevap okunmaz", okunan == [], okunan)
+kisayol._kay["acik"] = True
+bak("kaydırırken çıplak dur, süre geçse de", wake.addressed("Dur.")[0] and wake.takip("dur artık", False)[0])
+kisayol._kay["acik"] = False
+bak("iş yokken odadaki dur alınmaz", not wake.addressed("Dur.")[0])
+bak("yankı + dur", wake.yankida_dur("sütle besler dur", UZUN) and not wake.yankida_dur("sütle besler kedi", UZUN))
+
 # ── Mikrofon seçimi ──
 def dene(rmsler, sure, s=None, t=100.0):
     s = s or K.Secici(lambda: len(rmsler) - 1); s.acildi(t); gecis = []

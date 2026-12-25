@@ -25,6 +25,7 @@ ALIASES = {
     "calculator": "hesap makinesi", "ayarları": "ayarlar", "word": "word", "excel": "excel",
     "vs code": "visual studio code", "vscode": "visual studio code", "terminal": "terminal",
     "görev yöneticisi": "görev yöneticisi", "paint": "paint", "edge": "microsoft edge",
+    "kurama": "google chrome", "kurom": "google chrome", "krom": "google chrome", "kırom": "google chrome",  # ve "Chrome"u böyle
     "cloud": "claude", "klod": "claude", "clod": "claude", "kılavd": "claude", "kılavdu": "claude", "klavd": "claude", "kloud": "claude",  # Whisper "Claude"u böyle yazıyor
 }
 # Kapatılmayacaklar (Jarvis'in kendisi, sistem kabuğu)

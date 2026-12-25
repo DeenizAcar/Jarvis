@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **25 Ara 20:00: "dur" gecikmesi ve "tekrar kapat" düzeltildi** (CLAUDE.md "Son test turu"). Ölçüm (gerçek Whisper, sentez ses, mikrofonsuz): kulaklıkta 0,3–0,7 sn, hoparlör yankısında 0,4–1,2 sn;
+  yankıda çok kısa "dur" 4 denemenin 2'sinde kaçtı. **Denenmedi:** Deniz'in sesiyle. **Bilinen:** şarkı yorumu hâlâ ~8–9 sn.
+
 - **25 Ara 19:50, Deniz'in testinden çıkanlar düzeltildi** (CLAUDE.md "Son test turu"; yalnız PC). Kaydırma gerçek tarayıcıda, Whisper ipuçları bozulmuş sentez sesle ölçüldü. **Denenmedi:** Deniz'in
   kendi sesiyle yeni ipuçları, boş sekmeye adres yazma. **Bekleyen:** lambanın markası; ses tanıma hâlâ kötüyse buluta (ElevenLabs/Wispr) geçiş kararı.
 

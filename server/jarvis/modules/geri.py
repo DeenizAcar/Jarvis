@@ -18,6 +18,8 @@ KV, SURE, EN_COK = "geri_al", 15 * 60, 20
 _istek: ContextVar[str] = ContextVar("istek", default="")
 _kapali: ContextVar[bool] = ContextVar("geri_kapali", default=False)
 _kilit = threading.Lock()
+_ters: ContextVar[list | None] = ContextVar("geri_ters", default=None)  # geri alırken: yeniden yapmanın cümleleri
+YINE = "geri_yinele"
 # Bir şeyi değiştiren ama tersi olmayan işler (niyet adı → Deniz'e ne denir)
 OLMAZ = {"ajan": "Ekranda tıklayarak yaptığım işi", "pc_guc": "Bilgisayarı kapatma ya da uyutma işini", "mail": "Gönderilen maili", "site": "Açtığım sayfayı",
          "youtube": "Açtığım sayfayı", "ara": "Açtığım sayfayı", "odev_ac": "Açtığım sayfaları", "oyun": "Oyunu açmayı", "oyna": "Oyunu açmayı", "mod": "Mod değişikliğini"}
@@ -47,6 +49,8 @@ def _yaz(v: list[dict]) -> None:
 def kaydet(ad: str, cumle: str | None) -> None:
     """ad: ne yapıldı ("ışık"). cumle: tersi; None = geri alınamaz. Hatası işi bozmaz."""
     if _kapali.get():
+        if (t := _ters.get()) is not None and cumle and not cumle.startswith("#"):
+            t.append(cumle)
         return
     try:
         with _kilit:
@@ -71,7 +75,8 @@ def al() -> str:
     if not son:
         return "Son on beş dakikada geri alacağım bir şey yapmadım."
     liste.unut_son()
-    izin = _kapali.set(True)
+    izin, ters = _kapali.set(True), []
+    izin2 = _ters.set(ters)
     soz = []
     try:
         for x in reversed(son):
@@ -88,5 +93,25 @@ def al() -> str:
             soz.append(f"Geri aldım. {r.speak}" if r and not soz and not olmadi else r.speak if r else f"{x['ad']} geri alınamadı.")
     finally:
         _kapali.reset(izin)
+        _ters.reset(izin2)
+    from jarvis.storage.db import kv_set
+
+    kv_set(YINE, json.dumps({"c": ters, "t": time.time()}, ensure_ascii=False) if ters else None)
     log.info("Geri alındı: %s", ", ".join(x["ad"] for x in son))
     return " ".join(soz)
+
+
+def yinele(fiil: str) -> list[str]:
+    """"Geri aç" → "tekrar kapat": son geri alınan işin kendisi. Arada başka iş yapıldıysa ya da fiil tutmuyorsa boş."""
+    from jarvis.storage.db import kv_get, kv_set
+
+    try:
+        v = json.loads(kv_get(YINE) or "{}")
+    except ValueError:
+        return []
+    c = v.get("c") or []
+    yeni_is = any(x["t"] > v.get("t", 0) for x in _oku())
+    if not c or time.time() - v["t"] > SURE or yeni_is or fiil != "yap" and not all(x.endswith(fiil) for x in c):
+        return []
+    kv_set(YINE, None)
+    return list(reversed(c))
