@@ -17,11 +17,12 @@ from jarvis.testguard import real_effect
 log = logging.getLogger("jarvis.calendar")
 BEKLE = 14.0
 _DOLGU = {"o", "şu", "bu", "bir", "tüm", "bütün", "hepsi", "hepsini", "olan", "olanı", "olanları", "ve", "ile", "ilgili", "adlı", "isimli", "diye",
-          "geçen", "tane", "tanesini", "takvimden", "takvimimden", "takvimdeki", "takvimimdeki", "günü", "tarihli", "saat", "artık", "lütfen"}
-_GENEL = re.compile(r"^(?:etkinli[kğ]|randevu|kayıt|kaydı|şey|takvim)")
+          "geçen", "tane", "tanesini", "takvimden", "takvimimden", "takvimdeki", "takvimimdeki", "tarihli", "saat", "artık", "lütfen",
+          "her", "ne", "varsa", "olanların", "daha", "da", "de", "bir", "iki", "üç", "dört", "beş", "2", "3", "4", "5"}
+_GENEL = re.compile(r"^(?:etkinli[kğ]|randevu|kayıt|kaydı|şey|takvim|gün|hatırlat)")
 _EK = re.compile(r"(?:lerimin|larımın|lerimi|larımı|lerini|larını|lerin|ların|leri|ları|ler|lar|ini|ını|unu|ünü|sini|sını|imi|ımı|nin|nın|yi|yı|yu|yü|in|ın|i|ı|u|ü)$")
 _SINAV = re.compile(r"\b(?:final|vize|sınav|quiz|büt)", re.I)
-_COGUL = re.compile(r"\b(?:tüm|bütün|hepsi|hepsini|\w{2,}l[ae]r(?:[ıi]\w{0,3})?)\b")
+_COGUL = re.compile(r"\b(?:tüm|bütün|hepsi|hepsini|her şeyi|iki|üç|2|3|\w{2,}l[ae]r(?:[ıi]\w{0,3})?)\b")
 _ESAD = {"ingilizce": ["ing 101", "ing 102", "ing "]}
 
 
@@ -45,13 +46,14 @@ def _gunler(t: str, bugun: date) -> tuple[set[date], str]:
             pass
         return " "
     t = re.sub(rf"\b(\d{{1,2}}) ({ay})(?:ta|te|da|de|taki|teki|daki|deki)?\b", tarih, t)
+    tarihli = bool(g)
     for k, n in (("bugün", 0), ("yarın", 1)):
         t, var = re.subn(rf"\b{k}(?:kü|ki)?\b", " ", t)
         if var:
             g.add(bugun + timedelta(days=n))
     for i, ad in enumerate(cal.GUN):
-        t, var = re.subn(rf"\b{_tr(ad)}(?: günü| günkü)?\b", " ", t)
-        if var:
+        t, var = re.subn(rf"\b{_tr(ad)}(?: gün\w*)?\b", " ", t)
+        if var and not tarihli:  # "27 aralık pazar günü": gün adı tarihi yalnız süsler
             g.add(bugun + timedelta(days=(i - bugun.weekday()) % 7))
     return g, t
 
@@ -66,12 +68,15 @@ def bul(soz: str, simdi: datetime | None = None) -> list[cal.Event]:
     kok = [w if len(k := _EK.sub("", w)) < 3 else k for w in kelime]
     if not kok and not gunler:
         return []
+    if gunler and len(kok) > 1:  # tarih ve ders belliyse "test", "teslim" gibi sözler seçimi daraltmaz
+        cift = [(w, k) for w, k in zip(kelime, kok) if not re.match(r"(?:test|ödev|teslim|görev)", w)] or list(zip(kelime, kok))
+        kelime, kok = [c[0] for c in cift], [c[1] for c in cift]
     takma = {_tr(v): _tr(k) for k, v in load_config().school.course_names.items()}
     sinav = bool(_SINAV.search(_tr(soz)))
 
     def uyar(e: cal.Event) -> bool:
         b = _tr(e.title)
-        if gunler and not any(e.on(g) for g in gunler) or e.end < simdi - timedelta(days=1):
+        if gunler and not any(e.on(g) if e.all_day else e.start.date() == g for g in gunler) or e.end < simdi - timedelta(days=1):
             return False
         for w, k in zip(kelime, kok):
             ad = [k, *_ESAD.get(w, []), *_ESAD.get(k, []), *(kod for t, kod in takma.items() if t.startswith(k))]
@@ -79,6 +84,27 @@ def bul(soz: str, simdi: datetime | None = None) -> list[cal.Event]:
                 return False
         return sinav or not _SINAV.search(b)
     return [e for e in cal._events(snap) if uyar(e)]
+
+
+def tazele(sure: float = 9.0) -> bool:
+    """Telefondan güncel takvimi ister ve bekler (25 Ara: az önce eklenen "Deneme" listede yoktu, "bulamadım" denmişti)."""
+    once = (cal.snapshot() or {}).get("synced_at", "")
+    try:
+        _yolla({"action": "calendar_sync"})
+    except Exception as e:  # noqa: BLE001
+        log.warning("Takvim istenemedi: %s", e)
+        return False
+    return _bekle(once, lambda y: True, sure)
+
+
+def bul_taze(soz: str) -> tuple[list[cal.Event], bool]:
+    """(eşleşenler, liste güncel mi). Bulunamadıysa, kimlik yoksa ya da "o gün ne varsa" denmişse önce telefona sorar."""
+    snap, v = cal.snapshot(), bul(soz)
+    yas = (datetime.now() - datetime.fromisoformat(snap["synced_at"])).total_seconds() if snap else 1e9
+    if yas < 20 or v and all(e.id for e in v) and not (cogul(soz) and yas > 300):
+        return v, True
+    taze = tazele()
+    return bul(soz), taze
 
 
 def cogul(soz: str) -> bool:
@@ -96,14 +122,14 @@ def _yolla(veri: dict[str, str]) -> None:
     send_data(veri)
 
 
-def _bekle(once: str, tamam) -> bool:
+def _bekle(once: str, tamam, sure: float = BEKLE) -> bool:
     """Telefon işi yapınca takvimi yeniden yollar; yeni listeye bakılır."""
-    son = time.monotonic() + BEKLE
+    son = time.monotonic() + sure
     while time.monotonic() < son:
         s = cal.snapshot()
         if s and s["synced_at"] != once and tamam(cal._events(s)):
             return True
-        time.sleep(0.3)
+        time.sleep(0.15)
     return False
 
 

@@ -4,7 +4,7 @@
 sol kitaplıktaki "Çal: <liste>" düğmeleri, oynatıcının Çal/Duraklat/Sonraki/Önceki düğmeleri.
 Spotify kapalıysa açılır. Sadece PC'de çalar (telefona aktarma API isterdi).
 Arama ("Tarkan çal"): `spotify:search:` adresiyle arama sayfası açılır, ilk sonucun Çal düğmesine basılır.
-Ses: Windows ses tuşları (her basış %2).
+Ses: uygulamanın kendi ses çubuğu (`volume`); Windows sesine dokunulmaz.
 """
 
 from __future__ import annotations
@@ -66,6 +66,10 @@ def _run(*args: str, timeout: int = 40) -> list[str]:
 def _human(err: str) -> str:
     if "penceresi yok" in err:
         return "Spotify açılamadı."
+    if err == "kapali":
+        return "Spotify açık değil."
+    if "ses cubugu" in err:
+        return "Spotify'ın ses çubuğunu bulamadım."
     if "bulunamadi" in err:
         return "Spotify'da o listeyi bulamadım."
     if "okunamadi" in err:
@@ -195,16 +199,12 @@ def skip(previous: bool = False) -> Result:
 
 @_safe
 def volume(percent: int | None = None, delta: int = 0) -> Result:
-    """Windows sesi (Spotify'ınki değil). Mutlak değer: önce sıfıra indir, sonra yükselt."""
-    from jarvis.modules import pc
-
-    if percent is None:
-        pc.media_key("volume_up" if delta > 0 else "volume_down", max(1, abs(delta) // 2))
-        return Result(True, "Sesi açtım." if delta > 0 else "Sesi kıstım.")
-    percent = max(0, min(100, percent))
-    pc.media_key("volume_down", 50)
-    pc.media_key("volume_up", round(percent / 2))
-    return Result(True, f"Ses yüzde {percent}.")
+    """Spotify'ın KENDİ ses çubuğu. Windows sesine asla dokunma: Deniz orayı hep en yüksekte tutar (25 Ara)."""
+    out = _run("ses", str(max(0, min(100, percent))) if percent is not None else f"{'a' if delta >= 0 else 'e'}{abs(delta)}")
+    v = out[-1].split()[-1] if out and out[-1].startswith("SES ") else None
+    if v is None:
+        return Result(testing(), "Spotify'ın sesi ayarlandı." if testing() else "Spotify'ın sesini ayarlayamadım.")
+    return Result(True, f"Spotify'ın sesi yüzde {v}.")
 
 
 @_safe
@@ -224,3 +224,18 @@ def now_playing() -> Result:
     if line.startswith("PLAYING "):
         return Result(True, line[8:].replace(" tarafından ", ", ") + ".")
     return Result(True, "Şu an bir şey çalmıyor.")
+
+
+def calan() -> tuple[str, str] | None:
+    """(sanatçı, şarkı): çalarken pencere başlığı "Sanatçı - Şarkı" olur. Çalmıyorsa/kapalıysa None. Pencereye dokunmaz, ucuz."""
+    from jarvis.modules import pc
+
+    return None if testing() else basliktan(pc.titles_of("spotify.exe"))
+
+
+def basliktan(basliklar: list[str]) -> tuple[str, str] | None:
+    for b in basliklar:
+        ad, tire, sarki = b.partition(" - ")
+        if tire and ad and sarki and not ad.lower().startswith("spotify"):
+            return ad.strip(), sarki.strip()
+    return None

@@ -792,7 +792,13 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
 
   async function speak(id, withMusic = false, signal = undefined) {
     await ensureAudio();  // açılış özetinde henüz tuşa basılmamış olabilir
-    const url = URL.createObjectURL(await (await api("/api/tts/" + id, { signal }, 60000)).blob());
+    // Uzun cevap cümle cümle gelir: ilki çalarken sıradaki hazırlanır
+    const parca = async n => {
+      const r = await api("/api/tts/" + id + "?parca=" + n, { signal }, 60000), b = await r.blob();
+      return { url: URL.createObjectURL(b), sayi: +(r.headers && r.headers.get("X-Jarvis-Parca")) || 1 };
+    };
+    const ilk = await parca(0);
+    let url = ilk.url, no = 0, sonraki = ilk.sayi > 1 ? parca(1).catch(() => null) : null;
     const audio = new Audio(url), src = audioCtx.createMediaElementSource(audio), an = audioCtx.createAnalyser();
     an.fftSize = 1024;
     src.connect(an); an.connect(audioCtx.destination);  // müzik analizöre girmez: HUD sadece sese tepki verir
@@ -807,7 +813,15 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     } };
     if (withMusic && await startMusic()) await sleep(1500);
     if (signal && signal.aborted) { me.finish(true); stopMusic(); throw Object.assign(new Error("Vazgeçildi."), { canceled: true }); }
-    audio.onended = audio.onerror = () => me.finish(false);
+    audio.onerror = () => me.finish(false);
+    audio.onended = async () => {
+      const y = sonraki && await sonraki;
+      if (over) { if (y) URL.revokeObjectURL(y.url); return; }
+      if (!y) return me.finish(false);
+      URL.revokeObjectURL(url); url = y.url; no++;
+      sonraki = no + 1 < ilk.sayi ? parca(no + 1).catch(() => null) : null;
+      audio.src = url; audio.play().catch(() => me.finish(false));
+    };
     playing = me; outAn = an; speakingId = id; startBarge();
     hud.setState("speaking");
     try { await audio.play(); }

@@ -212,12 +212,12 @@ def _edge(text: str, cfg: VoiceConfig) -> bytes:
 
 
 # ── Dışa açık ────────────────────────────────────────────────────────────────
-def synthesize(text: str) -> Speech:
+def synthesize(text: str, kalin: bool | None = None) -> Speech:
     """Metni seslendirir (Ultron modunda kalın sesle). Engelleyen çağrı: asyncio.to_thread ile kullan."""
     sp = _duz(text)
     from jarvis.modules import ultron
 
-    if not ultron.aktif():
+    if not (ultron.aktif() if kalin is None else kalin):  # kalin: kapışmada satır satır seçilir
         return sp
     from jarvis.voice import efekt
 
@@ -231,6 +231,31 @@ def synthesize(text: str) -> Speech:
         return sp
     _cache_put(path, ses)
     return Speech(ses, sp.engine)
+
+
+_BITIS = re.compile(r"(?<=[.!?…])\s+(?=[A-ZÇĞİÖŞÜ0-9\"“])")
+
+
+def parcala(text: str) -> list[str]:
+    """Uzun cevabı cümlelere böler: ilk cümle ~0,6 sn'de hazır, tamamı 1,7 sn sürüyordu (25 Ara). Kısa metin tek parça."""
+    text = clean(text)
+    if len(text) < 70:
+        return [text]
+    out: list[str] = []
+    for c in _BITIS.split(text):
+        # Kısaltma/sıra sayısı ("3. madde", "Dr. X") ya da çok kısa cümle öncekine yapışır; ilk parça kısa kalsın
+        if out and (len(out[-1]) < 25 or re.search(r"(?:^|\s)(?:\d{1,3}|\w{1,3})\.$", out[-1]) or len(out) > 1 and len(out[-1]) + len(c) < 220):
+            out[-1] += " " + c
+        else:
+            out.append(c)
+    return out
+
+
+def hazirla(text: str, kalin: bool | None = None) -> None:
+    try:
+        synthesize(text, kalin)
+    except TtsError:
+        pass
 
 
 def _duz(text: str) -> Speech:

@@ -471,7 +471,7 @@ def _loop(run: Run, overlay) -> tuple[bool, str]:
             if _liste_gec_doldu(act, target, snap, ui):
                 run.history.append(f"{run.step}. {a}: basılmadı, sayfa yeni yüklendi; öğe listesine yeniden bak")
                 continue
-            if (yanlis := _silme_denetimi(run, act, target, shot, cfg.models)):
+            if (yanlis := _silme_denetimi(run, act, target, shot, cfg.models, str(win.get("process") or "").lower().removesuffix(".exe"))):
                 _log(run, event="silme_durdu", neden=yanlis)
                 run.history.append(f"{run.step}. {a} {_brief(act, target)}: YAPILMADI, yanlış şey silinecekti ({yanlis}). Doğrusunu aç ya da seç")
                 yanlis_sil += 1
@@ -628,13 +628,17 @@ def _silme_mi(act: dict, target: dict | None) -> bool:
                                                   not target and _SIL_AD.search(act.get("thought") or ""))
 
 
-def _silme_denetimi(run: Run, act: dict, target: dict | None, shot: bytes, models: list) -> str | None:
+def _silme_denetimi(run: Run, act: dict, target: dict | None, shot: bytes, models: list, pencere: str = "") -> str | None:
     """Silen adımdan hemen önce ikinci bakış: silinecek şey görevde istenen mi? Deniz'e sormaz. Sorun yoksa None.
     25 Ara: ajan "İngilizce testlerini sil" derken final sınavını sildi. Emin olunamazsa silinmez."""
     from jarvis.agent import gemini
 
     if not _silme_mi(act, target):
         return None
+    if pencere in ("explorer", "progman"):
+        return "dosya silmek ekrandan yapılmaz; \"masaüstündeki … dosyasını sil\" komutu adıyla siler. Görevi bitir (fail)"
+    if not target and act.get("action") != "key":
+        return "silme düğmesinin yeri tahmin; öğe numarasıyla göster"
     ne = f"\"{target.get('name')}\" düğmesi" if target else act.get("keys") or f"görüntüde ({act.get('x')},{act.get('y')}) noktası"
     try:
         d, _m = gemini.generate(models, "Silme denetçisisin. Ekran görüntüsüne bakarak bu adım yapılırsa tam olarak NEYİN silineceğini söyle. "

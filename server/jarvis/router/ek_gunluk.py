@@ -25,7 +25,7 @@ def _onayla(intent: str, soru: str, is_: str, **data):
 
 
 # ── Takvim ──
-_SIL = re.compile(r"^(?:(?:takvimden|takvimimden|takvimdeki|takvimimdeki) (?P<a>.+?)|(?P<b>.+?) (?:takvimden|takvimimden)) (?:sil|kaldır|çıkar)$")
+_SIL = re.compile(r"^(?:(?:benim )?takvim(?:im|in)?(?:den|deki|de olan) (?P<a>.+?)|(?P<b>.+?) takvim(?:im|in)?den) (?:sil|kaldır|çıkar)$")
 
 
 def _takvim_sil(t: str):
@@ -33,7 +33,9 @@ def _takvim_sil(t: str):
 
     m = _SIL.match(t)
     soz = m.group("a") or m.group("b")
-    v = ts.bul(soz)
+    v, taze = ts.bul_taze(soz)
+    if not v and not taze:
+        return _say("takvim_sil", "Telefondan güncel takvimi alamadım, elimdeki listede de bu yok. Telefonda Jarvis'i açıp tekrar söyle.")
     if not v:
         return _say("takvim_sil", "Takviminde buna uyan bir etkinlik bulamadım, hiçbir şey silmedim.")
     if any(not e.id for e in v):
@@ -55,6 +57,51 @@ def _takvim_geri(_: str):
     from jarvis.modules import takvim_sil as ts
 
     return _say("takvim_sil", ts.geri())
+
+
+# ── Dosyayı adıyla silme ──
+_YER = r"(?:masa ?üstü(?:nde(?:ki)?|mdeki|mde|nden)?|indirilenler(?:de(?:ki)?|imdeki|den)?|belgeler(?:de(?:ki)?|imdeki|den)?)"
+_TUR = r"(?P<tur>kısa ?yol|dosya|klasör)(?:unu|sını|ünü|u|yı|ü)"
+_DOSYA = re.compile(rf"^(?:(?P<yer>{_YER}) (?:(?:olan|duran) )?(?P<a>.+?)(?: {_TUR})?|(?P<b>.+?) {_TUR.replace('tur', 'tur2')}) sil$")
+
+
+def _dosya_sil(t: str):
+    from jarvis.modules import dosya_sil as ds
+
+    m = _DOSYA.match(t)
+    ad, tur = m.group("a") or m.group("b"), (m.group("tur") or m.group("tur2") or "").replace("kısa yol", "kısayol")
+    if re.match(r"(?:bu|şu|o|bunu|şunu|onu|her şeyi|hepsini|tüm|bütün|geçici|seçili)\b", ad):
+        return None
+    yol, yakin = ds.bul(ad, (m.group("yer") or "").replace("masa üstü", "masaüstü"), tur if tur != "dosya" else "")
+    if not yol and not m.group("tur") and not m.group("tur2"):  # "masaüstündeki maskot güncelle'yi sil"
+        yol, yakin = ds.bul(re.sub(r"(?:yi|yı|yu|yü|i|ı|u|ü)$", "", ad), m.group("yer") or "", "")
+    if not yol:
+        return _say("dosya_sil", f"\"{ad}\" adında tek bir dosya bulamadım, hiçbir şey silmedim."
+                    + (" Şunlar benziyor: " + ", ".join(p.stem for p in yakin) + "." if yakin else ""))
+    return _onayla("dosya_sil", f"Sileyim mi: {yol.name}? Geri Dönüşüm Kutusu'na gider.", "dosya_sil", yol=str(yol))
+
+
+def _dosya_evet(d: dict):
+    from jarvis.modules import dosya_sil as ds
+
+    return _say("dosya_sil", ds.sil(d["yol"]))
+
+
+def _dosya_geri(_: str):
+    from jarvis.modules import dosya_sil as ds
+
+    return _say("dosya_sil", ds.geri())
+
+
+def _yanlis(_: str):
+    """"Yanlış dosyayı sildin": görevi durdur, son silinen benimse geri getir."""
+    from jarvis.agent import core
+    from jarvis.modules import dosya_sil as ds
+
+    if core.running():
+        core.stop()
+        return _say("dosya_sil", "Durdum. Ekrandan bir şey sildiysem Geri Dönüşüm Kutusu'ndadır, adını söyle bakayım.")
+    return _say("dosya_sil", ds.geri())
 
 
 # ── "Kapatır mısın": az önce açılan ──
@@ -94,21 +141,18 @@ def _kapat(_: str):
 
 
 # ── Spotify'ın kendi sesi ──
-_SES = re.compile(r"^(?:müziğin|müzik|şarkının|spotify|spotifyın|spotifydaki|spotifyda) ses(?:i|ini|ine)?(?: seviye(?:si|sini|sine))? "
+_SES = re.compile(r"^(?:müziğin|müzik|şarkının|spotify|spotifyın|spotifydaki|spotifyda) ses(?:i|ini|ine|inin)?(?: seviye(?:si|sini|sine))? "
                   r"(?:(?:yüzde )?(?P<n>\d{1,3})(?:e|a|ye|ya)? ?(?P<is>art[t]?ır|yükselt|aç|azalt|kıs|düşür|yap|olsun|getir|ayarla)?|(?P<yon>art[t]?ır|yükselt|aç|azalt|kıs|düşür))$")
 
 
 def _ses(t: str):
-    from jarvis.modules import pc
+    from jarvis.modules import spotify
 
     m = _SES.match(t)
-    n, is_ = int(m.group("n") or 15), m.group("is") or m.group("yon") or "yap"
+    n, is_ = int(m.group("n") or 20), m.group("is") or m.group("yon") or "yap"
     kis = is_ in ("azalt", "kıs", "düşür")
     kesin = m.group("n") and is_ in ("yap", "olsun", "getir", "ayarla")
-    y = pc.uygulama_sesi("spotify.exe", yuzde=n) if kesin else pc.uygulama_sesi("spotify.exe", fark=-n if kis else n)
-    if y is None:
-        return None  # Spotify kapalı/sessiz: eski yol (medya tuşu) denesin
-    return _say("muzik", f"Spotify'ın sesi yüzde {y}.")
+    return _say("muzik", (spotify.volume(n) if kesin else spotify.volume(delta=-n if kis else n)).text)
 
 
 # ── Okunuş öğretme: "learn kelimesini lörn diye oku" ──
@@ -136,19 +180,45 @@ def _oku(t: str):
     return _say("okunus", "Unuttum." if sil else f"Tamam, artık böyle okuyacağım: {m.group('b')}.")
 
 
+# ── Eğlence: müziğe laf ──
+def _muzik(ad: str):
+    def _(t: str):
+        from jarvis.modules import muzik_yorum as my
+
+        if ad in ("ac", "kapat"):
+            my.acik(ad == "ac")
+            return _say("muzik_yorum", "Tamam, arada laf atarım." if ad == "ac" else "Tamam, şarkılarına karışmıyorum.")
+        return _say("muzik_yorum", {"simdi": my.simdi, "puan": my.puanla, "kapis": my.kapis}[ad]())
+    return _
+
+
+_SARKI = r"(?:bu |çalan |şu an çalan |şu )?(?:şarkı|müzik|parça|beat)"
+
 INTENTS = [
+    ("muzik_yorum", re.compile(rf"^(?:{_SARKI}(?:yı|yi|ı|i)? (?:nasıl|nasıl buldun|sevdin mi|beğendin mi|hakkında ne düşünüyorsun|yorumla|güzel mi)"
+                               rf"|{_SARKI}(?:ya|ye|a|e) (?:laf at|yorum yap|ne diyorsun))$"), _muzik("simdi")),
+    ("muzik_yorum", re.compile(r"^(?:benim )?müzik zevkim(?:i|e)? (?:puanla|puan ver|nasıl|yorumla|kaç puan)$"), _muzik("puan")),
+    ("muzik_yorum", re.compile(r"^(?:(?:şarkı|müzik|bu şarkı) (?:için|hakkında|üzerine) )?(?:(?:jarvis|ultron) (?:ile|ve) (?:jarvis|ultron) )?(?:kapışın|kapışsın|atışın|tartışın)$"), _muzik("kapis")),
+    ("muzik_yorum", re.compile(r"^(?:şarkılar(?:ım)?a|müziğ(?:im)?e) (?:laf atma|karışma|yorum yapma)$|^müzik yorumlarını kapat$"), _muzik("kapat")),
+    ("muzik_yorum", re.compile(r"^(?:şarkılar(?:ım)?a|müziğ(?:im)?e) (?:(?:yine |arada )?laf at|karış|yorum yap)$|^müzik yorumlarını aç$"), _muzik("ac")),
     ("takvim_sil", _SIL, _takvim_sil),
     ("takvim_sil", re.compile(r"^(?:takvimi|takvimden sildiğini|sildiğin etkinliği|sildiğin etkinlikleri) geri (?:al|getir|yükle)$"), _takvim_geri),
     ("uygulama", re.compile(r"^(?:(?:onu|bunu|şunu|geri|hemen|tamam|şimdi) )*kapat$"), _kapat),
+    ("dosya_sil", _DOSYA, _dosya_sil),
+    ("dosya_sil", re.compile(r"^(?:sildiğin(?:i| dosyayı| şeyi| kısayolu| klasörü)|son sildiğini) (?:geri (?:al|getir|yükle))$"), _dosya_geri),
+    ("dosya_sil", re.compile(r"^(?:hayır )?yanlış (?:dosyayı|şeyi|kısayolu|klasörü|şey|yeri) sil(?:din|dim|iyorsun|dik)$"), _yanlis),
     ("muzik_ses", _SES, _ses),
     ("okunus", _OKU, _oku),
     ("okunus", _OKUMA, _oku),
 ]
-EVET: dict = {"takvim_sil": _sil_evet}
+EVET: dict = {"takvim_sil": _sil_evet, "dosya_sil": _dosya_evet}
 
 
 def isler(s) -> None:
-    pass
+    from jarvis.modules import muzik_yorum
+    from jarvis.modules import school
+
+    s.add_job(lambda: school._safe(muzik_yorum.bak), "interval", seconds=10, id="muzik_yorum", coalesce=True, max_instances=1)
 
 
 def sonra(soru: str, cevap: str) -> None:

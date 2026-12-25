@@ -2,11 +2,12 @@
 #   spotify-ui.ps1 listeler        -> sol kitapliktaki listeler, her satir "LIST <ad>"
 #   spotify-ui.ps1 cal "<ad>"      -> o listenin "Cal" dugmesine basar -> "OK"
 #   spotify-ui.ps1 tus cal|duraklat|sonraki|onceki  -> oynatici dugmesi -> "OK" | "ALREADY"
+#   spotify-ui.ps1 ses 40 | a20 (artir) | e15 (eksilt) -> uygulamanin kendi ses cubugu -> "SES <yeni>" (Windows sesine dokunmaz)
 #   spotify-ui.ps1 durum           -> "PLAYING <sarki>" | "PAUSED <sarki>"
 # Hata: "ERR <neden>", cikis kodu 1. Fare kullanilmaz (UIA Invoke). Spotify kapaliysa acilir.
 # Dugme adlari Spotify'in dilinden gelir (Turkce + Ingilizce desteklenir).
 # Dosya bilerek ASCII: PS 5.1 BOM'suz UTF-8'i yanlis okur; Turkce harfler [char] ile yazilir.
-param([Parameter(Mandatory = $true)][ValidateSet('listeler', 'cal', 'tus', 'durum')][string]$Komut, [string]$Deger = '')
+param([Parameter(Mandatory = $true)][ValidateSet('listeler', 'cal', 'tus', 'durum', 'ses')][string]$Komut, [string]$Deger = '')
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -44,6 +45,7 @@ function Invoke-El($el) {
   $el.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
+if ($Komut -eq 'ses' -and -not (Get-Process Spotify -ErrorAction SilentlyContinue)) { Fail 'kapali' }  # ses icin Spotify acilmaz
 $win = Get-Window
 if (-not $win) { Fail 'Spotify penceresi yok' }
 # Kucultulmusse arayuz agaci bos gelebilir: geri yukle (one getirmeden)
@@ -51,6 +53,32 @@ try {
   $wp = $win.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern)
   if ($wp.Current.WindowVisualState -eq 'Minimized') { $wp.SetWindowVisualState('Normal'); Start-Sleep -Milliseconds 800 }
 } catch {}
+
+if ($Komut -eq 'ses') {
+  # Sag alttaki cubuk: 0-1 araligindaki tek kaydirici (adi dile gore degisir)
+  $sc = New-Object Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [Windows.Automation.ControlType]::Slider)
+  for ($i = 0; $i -lt 12; $i++) {
+    foreach ($s in $win.FindAll('Descendants', $sc)) {
+      try { $rv = $s.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern) } catch { continue }
+      if ($rv.Current.Maximum -ne 1 -or $rv.Current.Minimum -ne 0) { continue }
+      $v = [int]($Deger -replace '^[ae]', '')
+      if ($Deger[0] -eq 'e') { $v = -$v }
+      if ($Deger -match '^[ae]') {
+        # Cubuk 10'ar ilerler: ara deger yuvarlanip yerinde kalmasin, en az bir adim oynasin
+        $eski = [math]::Round($rv.Current.Value * 100)
+        $y = [math]::Round(($eski + $v) / 10) * 10
+        if ($y -eq $eski) { $y = $eski + 10 * [math]::Sign($v) }
+        $v = $y
+      }
+      $v = [math]::Max(0, [math]::Min(100, $v))
+      $rv.SetValue($v / 100)
+      for ($k = 0; $k -lt 8; $k++) { Start-Sleep -Milliseconds 40; $o = [math]::Round($rv.Current.Value * 100); if ([math]::Abs($o - $v) -le 5) { break } }
+      Write-Output "SES $o"; exit 0
+    }
+    Start-Sleep -Milliseconds 300
+  }
+  Fail 'ses cubugu bulunamadi'
+}
 
 # Chromium agaci ilk sorguda kurulur: bos gelirse biraz bekleyip tekrar dene
 $btns = $null

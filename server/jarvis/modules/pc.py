@@ -234,42 +234,6 @@ def _endpoint_volume():
 
 
 @real_effect(None)
-def uygulama_sesi(exe: str, yuzde: int | None = None, fark: int = 0) -> int | None:
-    """Tek programın Windows ses karıştırıcısındaki düzeyi (ör. spotify.exe). Yeni yüzde; program ses çıkarmıyorsa None."""
-    import uuid
-
-    from jarvis.voice.gorusme import surecler
-
-    pidler = {p for p, ad in surecler() if ad == exe}
-    if not pidler:
-        return None
-    guid = lambda s: (ctypes.c_byte * 16).from_buffer_copy(uuid.UUID(s).bytes_le)  # noqa: E731
-    P, sonuc = ctypes.c_void_p, None
-    try:
-        dev, call = _aygit()
-        man, enum, n = P(), P(), ctypes.c_int()
-        call(dev, 3, guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), 23, None, ctypes.byref(man), types=(P, ctypes.c_uint, P, P))
-        call(man, 5, ctypes.byref(enum), types=(P,))        # IAudioSessionManager2.GetSessionEnumerator
-        call(enum, 3, ctypes.byref(n), types=(P,))
-        for i in range(n.value):
-            s, s2, vol, pid, v = P(), P(), P(), wintypes.DWORD(), ctypes.c_float()
-            call(enum, 4, i, ctypes.byref(s), types=(ctypes.c_int, P))
-            call(s, 0, guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), ctypes.byref(s2), types=(P, P))
-            call(s2, 14, ctypes.byref(pid), types=(P,))     # IAudioSessionControl2.GetProcessId
-            if pid.value not in pidler:
-                continue
-            call(s, 0, guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), ctypes.byref(vol), types=(P, P))
-            call(vol, 4, ctypes.byref(v), types=(P,))       # ISimpleAudioVolume.GetMasterVolume
-            yeni = max(0, min(100, round(v.value * 100) + fark if yuzde is None else yuzde))
-            if yuzde is not None or fark:
-                call(vol, 3, yeni / 100, None, types=(ctypes.c_float, P))
-            sonuc = yeni
-    except OSError as e:
-        log.warning("Uygulama sesi ayarlanamadı: %s", e)
-    return sonuc
-
-
-@real_effect(None)
 def is_muted() -> bool | None:
     try:
         vol, call = _endpoint_volume()
@@ -382,6 +346,22 @@ def pick_monitor(name: str | None) -> dict | None:
     if name == "ana":
         return mons[0]
     return mons[1] if len(mons) > 1 else None
+
+
+def titles_of(exe: str) -> list[str]:
+    """Programın görünen pencerelerinin başlıkları."""
+    out: list[str] = []
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def cb(hwnd, _):
+        if user32.IsWindowVisible(hwnd) and (n := user32.GetWindowTextLengthW(hwnd)) and _exe_of(hwnd) == exe:
+            buf = ctypes.create_unicode_buffer(n + 1)
+            user32.GetWindowTextW(hwnd, buf, n + 1)
+            out.append(buf.value)
+        return True
+
+    user32.EnumWindows(proc(cb), 0)
+    return out
 
 
 def _exe_of(hwnd: int) -> str:

@@ -682,13 +682,7 @@ def _music(kind: str) -> Callable[[str], RouterReply | None]:
             r = spotify.shuffle(m.groupdict().get("s") != "kapat")
         elif kind == "ses":
             n, up = m.group("n"), (m.group("dir") or "") in ("aç", "yükselt", "artır")
-            if api:
-                r = spotify.volume(int(n)) if n else spotify.volume(delta=10 if up else -10)
-            elif n:
-                return _say("muzik", _SPOTIFY_YOK)
-            else:  # sistem sesi: her basış 2 birim
-                pc.media_key("volume_up" if up else "volume_down", 5)
-                return _say("muzik", "Sesi açtım." if up else "Sesi kıstım.")
+            r = spotify.volume(int(n)) if n else spotify.volume(delta=20 if up else -20)
         else:  # durdur | devam | sonraki | onceki
             if not api:
                 pc.media_key({"durdur": "play_pause", "devam": "play_pause", "sonraki": "next",
@@ -997,10 +991,29 @@ def _isik(t: str) -> RouterReply:
     return _say("isik", "Işığı kapattım." if lv == 0 else "Işığı açtım." if lv == 100 else f"Işık yüzde {lv}.")
 
 
-_SES = re.compile(r"^(bilgisayarın |pcnin )?sesi(ni)? (?P<amt>biraz |az |çok |sonuna kadar |tamamen |tam )?"
+_SES = re.compile(r"^(bilgisayarın |pcnin |windowsun |windows |sistemin |sistem )?sesi(ni)? (?P<amt>biraz |az |çok |sonuna kadar |tamamen |tam )?"
                   r"(?P<op>aç|yükselt|artır|kıs|azalt|düşür|kapat)$"
                   r"|^(bilgisayarı |pcyi )?(?P<mute>sessize al|sesi sustur|sessizden çıkar|sesi geri aç)$"
-                  r"|^(bilgisayarın |pcnin )?sesi(ni)? (yüzde )?(?P<n>\d{1,3})( yap| olsun)?$")
+                  r"|^(bilgisayarın |pcnin |windowsun |windows |sistemin |sistem )?sesi(ni)? (yüzde )?(?P<n>\d{1,3})( yap| olsun)?$")
+
+
+def _spotify_sesi(m: re.Match) -> RouterReply:
+    from jarvis.modules import pc, spotify
+
+    op, amt = m.group("op"), (m.group("amt") or "").strip()
+    up = op in ("aç", "yükselt", "artır")
+    if up and pc.is_muted():  # "sessize al" dedikten sonra "sesi aç"
+        pc.set_mute(False)
+    if m.group("n"):
+        r = spotify.volume(int(m.group("n")))
+    elif op == "kapat" or amt in ("sonuna kadar", "tamamen", "tam"):
+        r = spotify.volume(100 if up else 0)
+    else:
+        adim = {"biraz": 10, "az": 10, "çok": 30}.get(amt, 20)
+        r = spotify.volume(delta=adim if up else -adim)
+    if not r.ok and "açık değil" in r.text:
+        return _say("ses", "Spotify açık değil, Windows sesine de dokunmadım. Onu istersen \"bilgisayarın sesini kıs\" de.")
+    return _say("ses", r.text)
 
 
 def _ses(t: str) -> RouterReply:
@@ -1015,6 +1028,8 @@ def _ses(t: str) -> RouterReply:
         if r == "hata":
             return _say("ses", "Sesi değiştiremedim.")
         return _say("ses", "Sessize aldım." if on else "Sesi geri açtım.")
+    if not re.match(r"(bilgisayar|pc|windows|sistem)", t):  # Deniz Windows sesini hep en yüksekte tutar (25 Ara): çıplak "ses" = Spotify
+        return _spotify_sesi(m)
     if m.group("n"):
         n = max(0, min(100, int(m.group("n"))))
         commands.system_volume(percent=n)

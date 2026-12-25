@@ -10,7 +10,7 @@ os.environ["JARVIS_NO_SCHEDULER"] = "1"
 sys.stdout.reconfigure(encoding="utf-8")
 
 from jarvis.agent import core, gemini  # noqa: E402
-from jarvis.modules import calendar as cal, pc, takvim_sil as ts, ultron  # noqa: E402
+from jarvis.modules import calendar as cal, takvim_sil as ts, ultron  # noqa: E402
 from jarvis.router import intents, pending  # noqa: E402
 from jarvis.storage.db import Message, session  # noqa: E402
 from jarvis.voice import gorusme, wake  # noqa: E402
@@ -122,16 +122,6 @@ intents._match = lambda t: giden.append(t)
 ek_gunluk._kapat("kapat")
 ok("kapat = az önce açılan", giden == ["github desktop kapat"], giden)
 intents._match = eski
-
-# ── Spotify'ın kendi sesi ──
-ses, sesler = pc.uygulama_sesi, []
-pc.uygulama_sesi = lambda exe, yuzde=None, fark=0: sesler.append((yuzde, fark)) or 70
-for c, bek in [("Spotify ses seviyesine yüzde yirmi arttırır mısın", (None, 20)), ("müziğin sesini yüzde 30 kıs", (None, -30)),
-               ("spotify sesini yüzde 40 yap", (40, 0)), ("müziğin sesini kıs", (None, -15))]:
-    sesler.clear()
-    intents.route(c)
-    ok(f"ses: {c}", sesler == [bek], sesler)
-pc.uygulama_sesi = ses
 
 # ── Silme denetimi (ajan) ──
 run = core.Run(id="t", task="takvimden ingilizce testini sil") if hasattr(core, "Run") else None

@@ -143,7 +143,7 @@ class Ses:
         self.dur.set()
 
     @real_effect(None)
-    def soyle(self, metin: str, kart: dict | None = None) -> None:
+    def soyle(self, metin: str, kart: dict | None = None, kalin: bool | None = None) -> None:
         """Okur, bitene ya da kesilene kadar bekler."""
         import winsound
 
@@ -159,20 +159,28 @@ class Ses:
             if kart is not None:
                 kure.kart(**kart)
             try:
-                sp = tts.synthesize(metin)
-                pcm = decode_audio(io.BytesIO(sp.audio), sampling_rate=24000)
-                yol = Path(tempfile.gettempdir()) / f"jarvis-ses-{threading.get_ident()}.wav"
-                with wave.open(str(yol), "wb") as d:
-                    d.setnchannels(1)
-                    d.setsampwidth(2)
-                    d.setframerate(24000)
-                    d.writeframes((np.clip(pcm, -1, 1) * 32767).astype("<i2").tobytes())
-                kure.durum("speaking")
-                kure.seviye(tts.envelope(sp.audio))
-                winsound.PlaySound(str(yol), winsound.SND_FILENAME | winsound.SND_ASYNC)
-                self.dur.wait(len(pcm) / 24000 + 0.1)
-                winsound.PlaySound(None, 0)
-                yol.unlink(missing_ok=True)
+                parcalar = tts.parcala(metin)
+                for i, p in enumerate(parcalar):
+                    if i + 1 < len(parcalar):  # bu okunurken sıradaki cümle hazırlansın
+                        threading.Thread(target=tts.hazirla, args=(parcalar[i + 1], kalin), daemon=True, name="tts-sonraki").start()
+                    sp = tts.synthesize(p, kalin)
+                    if self.dur.is_set():
+                        break
+                    pcm = decode_audio(io.BytesIO(sp.audio), sampling_rate=24000)
+                    yol = Path(tempfile.gettempdir()) / f"jarvis-ses-{threading.get_ident()}.wav"
+                    with wave.open(str(yol), "wb") as d:
+                        d.setnchannels(1)
+                        d.setsampwidth(2)
+                        d.setframerate(24000)
+                        d.writeframes((np.clip(pcm, -1, 1) * 32767).astype("<i2").tobytes())
+                    kure.durum("speaking")
+                    kure.seviye(tts.envelope(sp.audio))
+                    winsound.PlaySound(str(yol), winsound.SND_FILENAME | winsound.SND_ASYNC)
+                    kesildi = self.dur.wait(len(pcm) / 24000 + 0.05)
+                    winsound.PlaySound(None, 0)
+                    yol.unlink(missing_ok=True)
+                    if kesildi:
+                        break
             except Exception:  # noqa: BLE001 - ses olmazsa cevap kartta yazılı kalır
                 log.exception("PC'de seslendirilemedi")
             finally:

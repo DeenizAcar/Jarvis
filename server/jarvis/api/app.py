@@ -398,7 +398,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
         return ChatOut(id=msg.id, ok=True, speak=r.speak, display=r.display, source="router",
                        intent=r.intent, created_at=msg.created_at)
 
-    from jarvis.modules import canli, kisisel, tarz
+    from jarvis.modules import canli, kisisel, muzik_yorum, tarz
 
     if not phone and canli.acik() and (g := await asyncio.to_thread(canli.sor, text)):  # canlı kamera: soru o anki kareyle
         ok, soz, yazi = g
@@ -416,7 +416,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
         sid = _brain_session()
         t1 = time.perf_counter()
         try:
-            reply = await bridge().ask(istem + await asyncio.to_thread(tarz.istem) + await asyncio.to_thread(mod_istemi) + (ADSIZ if adsiz else ""), sid)
+            reply = await bridge().ask(istem + await asyncio.to_thread(tarz.istem) + await asyncio.to_thread(mod_istemi) + await asyncio.to_thread(muzik_yorum.baglam) + (ADSIZ if adsiz else ""), sid)
         except Exception as e:  # noqa: BLE001 - claude.exe yok/bozuk: 500 yerine anlaşılır cevap
             logging.getLogger("jarvis.chat").exception("Claude köprüsü hatası")
             reply = BrainReply(ok=False, speak="Claude'a şu an ulaşamıyorum. Basit komutlar çalışıyor.",
@@ -667,6 +667,13 @@ async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0,
         raise
     if not heard.text:
         return {"addressed": False}
+    if device.id is None and kulak.ses.metin and not kes:  # PC hoparlörü konuşuyor (yorum, hatırlatma): kendi sesini komut sanma
+        ok, command = wake.kes(heard.text, kulak.ses.metin, not heard.unsure)
+        if ok:
+            kulak.ses.kes()
+        return {"addressed": bool(ok and command), "heard": heard.text if ok else "", "command": _hitapli(heard.text, command) if ok and command else ""}
+    if device.id is None and not follow and (kalan := kulak.kulak.takip_son - time.monotonic()) > 0:  # yoruma karşılık: "sana ne"
+        follow, gecen = True, max(1, int((kulak.TAKIP - kalan) * 1000))
     if kes:  # Jarvis o an bu mesajı okuyor: susturma sözü mü, kendi yankısı mı?
         with session() as s:
             msg = s.get(Message, kes)
@@ -688,7 +695,7 @@ async def api_voice_listen(request: Request, follow: bool = False, kes: int = 0,
 
 
 @app.get("/api/tts/{message_id}")
-async def api_tts(message_id: int, device: Device = Depends(require_device)) -> Response:
+async def api_tts(message_id: int, parca: int = -1, device: Device = Depends(require_device)) -> Response:
     """Jarvis'in bir cevabının sesli hali (speak alanı). Hangi motorun okuduğu X-Jarvis-TTS'te."""
     from jarvis.voice import tts
 
@@ -696,7 +703,16 @@ async def api_tts(message_id: int, device: Device = Depends(require_device)) -> 
         msg = s.get(Message, message_id)
     if msg is None or msg.role != "jarvis":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Mesaj bulunamadı.")
-    return await _speech_response(msg.speak or msg.text)
+    if parca < 0:
+        return await _speech_response(msg.speak or msg.text)
+    p = tts.parcala(msg.speak or msg.text)  # HUD cümle cümle çalar: ilk cümle hazır olunca konuşma başlar
+    if parca >= len(p):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Böyle bir parça yok.")
+    if parca + 1 < len(p):
+        threading.Thread(target=tts.hazirla, args=(p[parca + 1],), daemon=True, name="tts-sonraki").start()
+    r = await _speech_response(p[parca])
+    r.headers["X-Jarvis-Parca"] = str(len(p))
+    return r
 
 
 async def _speech_response(text: str) -> Response:

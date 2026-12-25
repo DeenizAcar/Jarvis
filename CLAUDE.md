@@ -79,7 +79,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   cevap ("evet"/"iptal") dışında HER cümle onu düşürür (eskiden "kapat" → "saat kaç" → "evet" PC'yi kapatıyordu).
   **Varyantlar (16 Ara):** cümle hiçbir kalıba uymazsa `_variants` sadeleştirir (kibar biçim "açar mısın"→"aç", "bi tık"→"biraz",
   yazıyla sayı→rakam, "yarım saat"/"1,5 saat"→dakika) ve yeniden dener; ", sonra" birleşik komut parçalara bölünür
-  (hepsi eşleşirse). Çıplak "sesi …" = sistem sesi; Spotify için "müziğin sesi". "Spotify'ı aç" uygulamayı açar.
+  (hepsi eşleşirse). Çıplak "sesi …" = Spotify'ın kendi sesi (25 Ara). "Spotify'ı aç" uygulamayı açar.
   Cümle deneme betiği: `scripts/olcum/run_corpus.py`.
   `_original` istek başına `ContextVar`. "ekranı kapat" = monitörü kapat (`pc.monitor_off`), PC'yi değil.
   Henüz yapılmamış modüller "Aşama X'te geliyor" der, Claude'a gitmez. Claude'a giden
@@ -455,7 +455,17 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Ultron yalnız ödemede sorar**, cümleyi Claude çevirmiş olsa da. Yeni onaylı işte `_onayla` kullan; ödeme riski ise doğrudan `pending.ask`.
 - **Takvimden silme** `modules/takvim_sil.py` + telefonda `TakvimSil.kt`: ajanla ASLA. Sınav, adı söylenmeden silinmez; tekrarlayana dokunulmaz; "takvimi geri al".
 - **Ajan:** öğe sınırı 420 (açılan pencere listenin SONUNDA olur), silmeden önce `_silme_denetimi` (modele ikinci bakış, Deniz'e sormaz), `_liste_gec_doldu`; Gemini 15 sn'de bırakılır.
-- "kapat/kapatır mısın" = son 5 dakikada açılan (`router/ek_gunluk.py`). "Spotify'ın sesi" yalnız Spotify'ı değiştirir (`pc.uygulama_sesi`).
+- "kapat/kapatır mısın" = son 5 dakikada açılan (`router/ek_gunluk.py`).
+
+## 25 Ara gece turu (test `tests/test_rapor25c.py`)
+- **Windows sesine dokunma:** Deniz onu hep en yüksekte tutar, uygulama sesini uygulamanın içinden yönetir. "sesi kıs" = `spotify.volume` (kendi çubuğu, 10'ar ilerler, `spotify-ui.ps1 ses`).
+  Windows sesi yalnız "bilgisayarın sesini …" denirse; Spotify kapalıysa ona düşülmez.
+- **Dosya silme** `modules/dosya_sil.py`: adıyla, Masaüstü/İndirilenler/Belgeler'in en üst düzeyi, Geri Dönüşüm Kutusu, "sildiğini geri getir". Belirsizse silmez. **Ajan dosya silemez**, hiçbir yerde
+  tahminî noktaya basarak silemez (`_silme_denetimi`).
+- **Takvim silme** önce telefondan taze liste ister (`takvim_sil.bul_taze`): yeni eklenen etkinlik listede olmuyordu. Telefon uykudaysa cevap gecikebilir. Gün seçimi etkinliğin BAŞLADIĞI güne göre.
+- **Cümle cümle ses:** `tts.parcala`; HUD `/api/tts/{id}?parca=n`, `kulak.ses.soyle` sıradakini önceden hazırlar. İlk cümle ~0,5 sn (tamamı 1,2).
+- **Müziğe laf** `modules/muzik_yorum.py`: şarkı adı pencere başlığından, ritim `voice/dongu.py` (WASAPI loopback, yalnız sayılar), sözler lrclib.net (yalnız şarkı adı gider), Claude'a `tek` ile.
+  Ultron iğneler, Jarvis nazik. Kendiliğinden günde en çok 12, arada 12/20 dk; görüşmede, tam ekranda, gece susar. Sözden 4 kelimeden uzun alıntı yok.
 
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,

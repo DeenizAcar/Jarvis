@@ -111,23 +111,23 @@ isik|odayı aydınlat|('light'
 isik|ışık açık mı
 isik|ışıklar kapalı mı
 # ---- ses
-ses|sesi aç|volume_up
-ses|sesi kıs|volume_down
-ses|sesi biraz kıs|volume_down
-ses|sesi kısar mısın|volume_down
-ses|sesi çok aç|volume_up
+ses|sesi aç|vol
+ses|sesi kıs|vol
+ses|sesi biraz kıs|vol
+ses|sesi kısar mısın|vol
+ses|sesi çok aç|vol
 ses|sesi yüzde otuz yap|volume_up', 15
 ses|sesi 50 yap|volume_up', 25
 ses|sesi kapat|volume_down', 50
 ses|sessize al|mute
 ses|sessize alır mısın|mute
-ses|sesi arttır|volume_up
-ses|sesi yükseltsene|volume_up
-ses|ya sesi kıs biraz|volume_down
-ses|sesi azaltalım|volume_down
-ses|bilgisayarın sesini kapat|volume_down
-ses|sesi fulle|volume_up
-ses|ses çok yüksek kıs şunu|volume_down
+ses|sesi arttır|vol
+ses|sesi yükseltsene|vol
+ses|ya sesi kıs biraz|vol
+ses|sesi azaltalım|vol
+ses|bilgisayarın sesini kapat|vol
+ses|sesi fulle|vol
+ses|ses çok yüksek kıs şunu|vol
 ses|ses seviyesini yüzde 20 yap|volume_up', 10
 # ---- muzik
 muzik|müziği durdur|('pause',)
@@ -264,7 +264,7 @@ ajan|bana chrome'da geçmişin nerede olduğunu göster|teach
 ajan_durum,ajan|görev ne durumda
 # ---- compound
 isik|ışığı aç, sonra müziği aç|('resume',)
-isik|ışığı kapat ve sonra sesi kıs|volume_down
+isik|ışığı kapat ve sonra sesi kıs|vol
 isik|ışığı aç ve müziği aç|('resume',)
 isik|ışığı kapat ve bilgisayarı uyut|('power', 'uyut')
 isik|önce ışığı kapat sonra bilgisayarı kilitle|('power', 'kilitle')
@@ -568,15 +568,15 @@ muzik|Spotify'da Manifest çal|('play', 'manifest'
 muzik|lofi listesini aç|('play', 'lofi'
 muzik|gym listemi başlat|('play', 'gym'
 muzik|müzik sesini aç|('vol'
-ses|sesi biraz daha kıs|volume_down
-ses|sesi azıcık aç|volume_up
+ses|sesi biraz daha kıs|vol
+ses|sesi azıcık aç|vol
 ses|sesi sonuna kadar aç|volume_up', 50
 ses|sesi yarıya indir|volume_up', 25
 ses|sesi yüzde elli yap|volume_up', 25
 ses|sesi %30 yap|volume_up', 15
-ses|volume'u kıs|volume_down
-ses|sesi kıs biraz ya|volume_down
-ses|sesini kıs|volume_down
+ses|volume'u kıs|vol
+ses|sesi kıs biraz ya|vol
+ses|sesini kıs|vol
 ses|sessizden çık|mute
 youtube|youtube'u açsana|youtube.com
 youtube|youtube'a gir|youtube.com
@@ -630,8 +630,8 @@ isik|ışığı kapat ardından müziği durdur|('pause',)
 ses,muzik|sesi kıs ve müziği aç|('resume',)
 muzik|müziği durdur ve ışığı aç|('light', 100)
 isik|ışığı kapat ve 10 dakika sonra beni uyar|('timer'
-isik|ışığı aç, sesi kıs|volume_down
-youtube|youtube aç ve sesi aç|volume_up
+isik|ışığı aç, sesi kıs|vol
+youtube|youtube aç ve sesi aç|vol
 # ==== more negatives
 -|chrome'u kapatıp youtube açtım
 -|bilgisayarda oyun oynayacağım

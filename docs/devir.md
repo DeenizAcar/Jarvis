@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **25 Ara 18:35, ikinci deneme turu** (CLAUDE.md "25 Ara gece turu"; yalnız PC, APK 0.8.3 aynı): Spotify'ın kendi sesi, dosyayı adıyla silme, takvimde taze liste, cümle cümle ses, müziğe laf
+  atma. Canlı denendi: ses, dosya sil/geri getir, Claude'un şarkı yorumları (sessiz). Takvim silme emülatörde. **Denenmedi:** gerçek telefonda silme, müzik çalarken kendiliğinden yorum ve
+  kapışma sesi. Ajanın genel hızı aynı (adım başı 1,5-5 sn, Gemini). Sıradaki: Deniz'in geri bildirimi.
+
 - **25 Ara 18:00, Deniz'in denemesinden çıkanlar düzeltildi** (CLAUDE.md "25 Ara akşam turu"), APK 0.8.3 (26): adsız devam cümlesi, görüşme algısı, okunuş, Ultron'da onay yok, takvimden
   silme telefonla, ajanın yanlış tıklaması. Sentez sesle canlı denendi: 6 cümlenin 6'sında kime söylendiği doğru. **Denenmedi:** gerçek mikrofon, gerçek Discord görüşmesi, telefonda gerçek
   silme, takvimdeki "Kapat" penceresi (deneme sırasında Deniz Chrome'u kullanıyordu, sonuç belirsiz). Sıradaki: `docs/test-listesi.md` en baş; sonraki hız adımı cevabı cümle cümle okumak.

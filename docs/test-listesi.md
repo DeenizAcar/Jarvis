@@ -1,5 +1,13 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
+## 25 ARA GECE: en yeni
+- [ ] 1. "Ultron, spotify sesini kıs" → Spotify'ın kendi çubuğu inmeli, Windows sesi aynı kalmalı.
+- [ ] 2. "Ultron, takvimden denemeyi sil" → "takvimi geri al".
+- [ ] 3. "Ultron, takvimden 27 Aralık'taki İngilizceleri sil" → finaller durmalı.
+- [ ] 4. "Ultron, masaüstündeki maskot güncelle kısayolunu sil" → "sildiğini geri getir".
+- [ ] 5. Bir şarkı aç: "Ultron, bu şarkı nasıl" → "Jarvis, bu şarkı nasıl" → "şarkı için kapışın" → birkaç şarkı sonra "müzik zevkimi puanla".
+- [ ] 6. Müzik dinlemeye devam et: arada kendiliğinden laf atmalı. Sıkarsa "şarkılara laf atma".
+
 ## 25 ARA AKŞAMI: önce bunlar
 - [ ] 1. Telefonda **0.8.3**'ü kur ve Jarvis'i bir kez aç (takvimden silmek için şart).
 - [ ] 2. "Ultron, GitHub Desktop'ı aç" → 10-15 sn bekle → adını söylemeden "kapatır mısın" → kapanmalı. Bir de o konuşurken dene.

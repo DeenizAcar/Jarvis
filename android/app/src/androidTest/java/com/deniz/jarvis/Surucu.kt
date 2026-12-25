@@ -16,7 +16,18 @@ import com.deniz.jarvis.ui.MainViewModel
 class Surucu : Instrumentation() {
     private lateinit var args: Bundle
     override fun onCreate(a: Bundle) { args = a; start() }
+    /** -e takvim 1: takvimdeki "deneme" etkinliğini siler ve geri alır (yalnız emülatör). */
+    private fun takvim(): String {
+        val c = targetContext
+        fun var_() = com.deniz.jarvis.data.CalendarSync.read(c)!!.events.filter { it.title == "deneme" }
+        val e = var_().first()
+        val n = com.deniz.jarvis.data.TakvimSil.sil(c, listOf(e.id)); val sonra = var_().size
+        val g = com.deniz.jarvis.data.TakvimSil.geri(c); val y = var_()
+        return "silindi=$n kalan=$sonra geri=$g simdi=${y.size} ayniSaat=${y.firstOrNull()?.begin == e.begin}"
+    }
+
     override fun onStart() {
+        if (args.containsKey("takvim")) { finish(Activity.RESULT_OK, Bundle().apply { putString("sonuc", takvim()) }); return }
         val ac = Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val vm = ViewModelProvider(startActivitySync(ac) as MainActivity)[MainViewModel::class.java]
         Thread.sleep(args.getString("bekle", "4000").toLong())

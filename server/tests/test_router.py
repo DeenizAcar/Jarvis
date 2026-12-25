@@ -82,13 +82,13 @@ CASES = [
     ("ışığı %40'a getir", "isik", ("light", 40)),
     ("lambayı kıs", "isik", ("light", 15)),
     ("ışık açık mı", "isik", None),
-    ("sesi biraz kıs", "ses", ("key", "volume_down", 3)),
+    ("sesi biraz kıs", "ses", ("vol", None, -10)),
     ("bilgisayarın sesini yüzde 30 yap", "ses", ("key", "volume_up", 15)),
     ("sessize al", "ses", ("mute", True)),
     ("sessize al", "ses", None),             # zaten sessizde: tuş gibi geri açmaz
     ("sessizden çıkar", "ses", ("mute", False)),
     ("sessizden çıkar", "ses", None),
-    ("sesi kapat", "ses", ("key", "volume_down", 50)),
+    ("sesi kapat", "ses", ("vol", 0, 0)),
     ("YouTube'u aç", "youtube", ("url", "https://www.youtube.com")),
     ("Gmail'i aç", "site", ("url", "https://mail.google.com")),
     ("learne gir", "site", ("url", "https://learn.ieu.edu.tr")),
@@ -174,7 +174,7 @@ CASES = [
     ("sonraki şarkı", "muzik", ("skip", False)),
     ("şarkıyı geç", "muzik", ("skip", False)),
     ("önceki şarkıya dön", "muzik", ("skip", True)),
-    ("sesi yüzde 40 yap", "ses", ("key", "volume_up", 20)),   # 16 Ara: çıplak "sesi" = sistem sesi
+    ("sesi yüzde 40 yap", "ses", ("vol", 40, 0)),   # 25 Ara: çıplak "sesi" = Spotify, Windows sesine dokunulmaz
     ("müziğin sesini yüzde 40 yap", "muzik", ("vol", 40, 0)),
     # 16 Ara: test raporunda kaçırılan söyleyişler (varyant: kibar biçim, yazıyla sayı, süre)
     ("ışığı açar mısın", "isik", ("light", 100)),
@@ -182,8 +182,8 @@ CASES = [
     ("ışığı otuza getir", "isik", ("light", 30)),
     ("ışığı artırabilir misin", "isik", None),
     ("ışığı biraz daha aç", "isik", None),
-    ("sesi yüzde otuz yap", "ses", ("key", "volume_up", 15)),
-    ("ses seviyesini yüzde 50 yap", "ses", ("key", "volume_up", 25)),
+    ("sesi yüzde otuz yap", "ses", ("vol", 30, 0)),
+    ("ses seviyesini yüzde 50 yap", "ses", ("vol", 50, 0)),
     ("ses kapat", "ses", None),
     ("sesi bi tık kıs", "ses", None),
     ("müzik sesini kıs", "muzik", None),
@@ -215,8 +215,8 @@ CASES = [
     ("hava durumunu göster", None, None),       # ekran ajanını başlatmaz
     ("şarkı sözlerini göster", None, None),
     ("telefonumu çal", None, None),
-    ("sesi kıs", "ses", ("key", "volume_down", 5)),
-    ("müziğin sesini aç", "muzik", ("vol", None, 10)),
+    ("sesi kıs", "ses", ("vol", None, -20)),
+    ("müziğin sesini aç", "muzik", ("vol", None, 20)),
     ("karıştırmayı kapat", "muzik", ("shuffle", False)),
     ("ne çalıyor", "muzik", ("now",)),
     ("müziği telefona al", "muzik", ("transfer", "telefon")),
