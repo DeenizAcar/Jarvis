@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **25 Ara gece, geliştirme planı (Deniz onayladı): 1. tur HIZ yapıldı** (adıyla tıklama, erken bitiş, Claude yazarken okuma). Testli, **gerçek ses ve gerçek tıklamayla denenmedi**. Sıradaki, Deniz denedikten sonra:
+  2. tur ANLAMA (sesi benzeyen komut "kız"→"kıs", Deniz'in 5 dk'lık deneme kaydıyla doğruluk ölçümü), 3. tur GÜZELLİK (HUD'da canlı yazı, ajan adımları kürenin yanında, "kendini göster" gösteri modu).
+
 - **25 Ara 22:20, ikinci gösterim (21:46) incelendi, üç düzeltme yapıldı:** kayarken "dost" = dur, kendi cümlesine cevap vermez, "bir sekme aç" yerel. Testli, **gerçek sesle denenmedi.** Deniz'in kararıyla
   dokunulmadı: "Chrome'de ödevim var mı?" karışıklığı (ses kaydı yok). Sıradaki: Deniz'in denemesi, deneme kaydı açıkken.
 

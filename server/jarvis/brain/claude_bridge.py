@@ -189,6 +189,21 @@ class _Dead(Exception):
     """Kalıcı süreç öldü ya da başlatılamadı: tek seferlik yola düşülür."""
 
 
+_SPEAK = re.compile(r'"speak"\s*:\s*"((?:[^"\\]|\\.)*)("?)', re.S)
+
+
+def kismi_speak(ham: str) -> tuple[str, bool]:
+    """Yarım JSON'dan okunacak metin → (şimdiye kadarki, bitti mi). Cevabın kalanı (display) 2-3 sn daha sürüyor (25 Ara)."""
+    m = _SPEAK.search(ham)
+    if not m:
+        return "", False
+    s = m.group(1) if m.group(2) else re.sub(r"\\u[0-9a-fA-F]{0,3}$", "", m.group(1))
+    try:
+        return json.loads(f'"{s}"', strict=False).encode("utf-16", "surrogatepass").decode("utf-16", "ignore"), bool(m.group(2))
+    except ValueError:
+        return "", False
+
+
 class _Live:
     """Kalıcı `claude -p --input-format stream-json` süreci (16 Ara): her soruda süreç başlatma (~2 sn) yok.
 
@@ -226,8 +241,8 @@ class _Live:
     def alive(self) -> bool:
         return self.proc.poll() is None
 
-    def ask(self, prompt: str, timeout: float) -> dict:
-        """Cevabın "result" olayı. Süreç ölürse _Dead, süre dolarsa TimeoutError."""
+    def ask(self, prompt: str, timeout: float, akis=None) -> dict:
+        """Cevabın "result" olayı; akis(metin, bitti) okunacak metin uzadıkça çağrılır. Süreç ölürse _Dead, süre dolarsa TimeoutError."""
         while not self.q.empty():  # önceki sorudan kalanlar
             if self.q.get_nowait() is self._EOF:
                 raise _Dead(self.stderr_tail.strip() or "süreç kapandı")
@@ -237,7 +252,7 @@ class _Live:
             self.proc.stdin.flush()
         except OSError as e:
             raise _Dead(str(e)) from e
-        deadline = time.monotonic() + timeout
+        deadline, ham, son = time.monotonic() + timeout, "", ("", False)
         while True:
             left = deadline - time.monotonic()
             if left <= 0:
@@ -248,6 +263,16 @@ class _Live:
                 raise TimeoutError from None
             if d is self._EOF:
                 raise _Dead(self.stderr_tail.strip() or "süreç kapandı")
+            if akis and isinstance(d, dict) and d.get("type") == "stream_event":
+                e = d.get("event") or {}
+                ham = "" if e.get("type") == "message_start" else ham + str((e.get("delta") or {}).get("partial_json") or "")
+                if not son[1] and (yeni := kismi_speak(ham)) != son and yeni[0]:
+                    son = yeni
+                    try:
+                        akis(*yeni)
+                    except Exception:  # noqa: BLE001 - erken okunamazsa cevap sonunda okunur
+                        log.exception("Akan cevap okunamadı")
+                        akis = None
             if isinstance(d, dict) and d.get("type") == "result":
                 self.turns += 1
                 self.session_id = d.get("session_id") or self.session_id
@@ -297,15 +322,16 @@ class ClaudeBridge:
             args += ["--resume", resume]
         return args
 
-    def ask_sync(self, prompt: str, session_id: str | None = None) -> BrainReply:
+    def ask_sync(self, prompt: str, session_id: str | None = None, akis=None) -> BrainReply:
         global _active_key
         order = _token_order() or [(None, None)]
         reply = None
         for i, (key, token) in enumerate(order):
-            reply = self._run(prompt, session_id, token)
+            ek = {"akis": akis} if akis else {}
+            reply = self._run(prompt, session_id, token, **ek)
             # Saklanan oturum artık yoksa yeni oturumla bir kez daha dene.
             if session_id and reply.error == "failed" and reply.usage and reply.usage.get("_no_session"):
-                reply = self._run(prompt, None, token)
+                reply = self._run(prompt, None, token, **ek)
             if reply.ok:
                 if key and key != _active_key:
                     if _active_key is not None:
@@ -378,13 +404,13 @@ class ClaudeBridge:
                 return r
         return self._error(stderr, None, elapsed, status=None)
 
-    async def ask(self, prompt: str, session_id: str | None = None) -> BrainReply:
-        return await asyncio.to_thread(self.ask_sync, prompt, session_id)
+    async def ask(self, prompt: str, session_id: str | None = None, akis=None) -> BrainReply:
+        return await asyncio.to_thread(self.ask_sync, prompt, session_id, akis)
 
-    def _run(self, prompt: str, session_id: str | None, token: str | None = None) -> BrainReply:
+    def _run(self, prompt: str, session_id: str | None, token: str | None = None, akis=None) -> BrainReply:
         if self.cfg.persistent:
             try:
-                return self._run_live(prompt, session_id, token)
+                return self._run_live(prompt, session_id, token, akis)
             except _Dead as e:
                 log.warning("Kalıcı Claude süreci kullanılamadı (%s); tek seferlik çağrı.", str(e)[:200])
                 self._drop(token)
@@ -410,7 +436,7 @@ class ClaudeBridge:
         args = self._args(session_id)
         i = args.index("--output-format")
         args[i + 1] = "stream-json"
-        args[i + 2:i + 2] = ["--input-format", "stream-json", "--verbose"]
+        args[i + 2:i + 2] = ["--input-format", "stream-json", "--verbose", "--include-partial-messages"]
         live = _Live(args, _child_env(token), self.workdir, session_id, sig)
         self._live[token or ""] = live
         return live
@@ -430,11 +456,11 @@ class ClaudeBridge:
         if any(live.turns for live in list(self._live.values())):
             self.prewarm(None)
 
-    def _run_live(self, prompt: str, session_id: str | None, token: str | None) -> BrainReply:
+    def _run_live(self, prompt: str, session_id: str | None, token: str | None, akis=None) -> BrainReply:
         started = time.monotonic()
         live = self._live_for(session_id, token)
         try:
-            data = live.ask(prompt, self.cfg.timeout_seconds)
+            data = live.ask(prompt, self.cfg.timeout_seconds, **({"akis": akis} if akis else {}))
         except TimeoutError:
             self._drop(token)  # yarım kalan cevap bir sonrakine karışmasın
             return BrainReply(False, MSG_TIMEOUT, MSG_TIMEOUT, session_id, "timeout",

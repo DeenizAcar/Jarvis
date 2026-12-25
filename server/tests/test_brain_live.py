@@ -65,6 +65,15 @@ check("zaman aşımında süreç atılır", "" not in bridge._live)
 r10 = bridge.ask_sync("uyandın mı", r8.session_id)
 check("zaman aşımından sonra yeni süreç", r10.ok and pid(r10) != pid(r8))
 
+gel = []
+r12 = bridge.ask_sync("akıt", r10.session_id, lambda m, b: gel.append((m, b)))
+check("cevap yazılırken okunacak metin akar, sonuç aynı", r12.ok and gel[-1] == ('Birinci "cümle" ğ.\nİkinci cümle.', True) and len(gel) > 3 and "akıt" in r12.speak, gel[-2:])
+gel.clear()
+r13 = bridge.ask_sync("akıt", r12.session_id)
+check("akış istenmezse aynı süreç, sessiz", r13.ok and not gel and pid(r13) == pid(r12))
+r14 = bridge.ask_sync("akıt", r13.session_id, lambda m, b: 1 / 0)
+check("okuma hatası cevabı bozmaz", r14.ok)
+
 bridge.cfg = BrainConfig(timeout_seconds=3, persistent=False)
 once.clear()
 r11 = bridge.ask_sync("eski yol", None)

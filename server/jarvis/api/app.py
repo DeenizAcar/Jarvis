@@ -47,7 +47,8 @@ async def lifespan(_app: FastAPI):
         from jarvis.agent import apps
         threading.Thread(target=apps.start_apps, daemon=True, name="apps-warmup").start()
         _wol()
-        from jarvis.modules import kure
+        from jarvis.modules import kisayol, kure
+        threading.Thread(target=kisayol.isit, daemon=True, name="uia-warmup").start()
         from jarvis.voice import kulak
         kulak.baslat(asyncio.get_running_loop())
         threading.Thread(target=kure.acilis, daemon=True, name="kure-acilis").start()
@@ -429,8 +430,8 @@ def _gorev_baglami() -> str:
     return f"\n\n[Şu an bir bilgisayar görevi sürüyor: \"{r.task[:200]}\". Söz ona düzeltmeyse goreve_ekle; ayrı bir istekse görevden bağımsız cevapla.]" if r else ""
 
 
-async def _answer(text: str, device: Device) -> ChatOut:
-    """Yazılı ve sesli komutların ortak yolu: yönlendirici, eşleşmezse Claude."""
+async def _answer(text: str, device: Device, akis=None) -> ChatOut:
+    """Yazılı ve sesli komutların ortak yolu: yönlendirici, eşleşmezse Claude. akis(metin, bitti): Claude yazarken okunacak metin."""
     from jarvis.modules import geri
     from jarvis.router import liste
     from jarvis.voice import wake
@@ -473,11 +474,13 @@ async def _answer(text: str, device: Device) -> ChatOut:
                        created_at=msg.created_at)
 
     # Talimat değiştiyse, 30 dk konuşulmadıysa ya da 20 tur olduysa eski oturum sürdürülmez
+    if akis and (adsiz or await asyncio.to_thread(kisisel.misafir)):  # belki bana değildi / misafir varken sesli okunmaz: cevabın tamamını bekle
+        akis = None
     async with _brain_lock:
         sid = _brain_session()
         t1 = time.perf_counter()
         try:
-            reply = await bridge().ask(istem + await asyncio.to_thread(tarz.istem) + await asyncio.to_thread(mod_istemi) + await asyncio.to_thread(muzik_yorum.baglam) + _gorev_baglami() + (ADSIZ if adsiz else ""), sid)
+            reply = await bridge().ask(istem + await asyncio.to_thread(tarz.istem) + await asyncio.to_thread(mod_istemi) + await asyncio.to_thread(muzik_yorum.baglam) + _gorev_baglami() + (ADSIZ if adsiz else ""), sid, **({"akis": akis} if akis else {}))
         except Exception as e:  # noqa: BLE001 - claude.exe yok/bozuk: 500 yerine anlaşılır cevap
             logging.getLogger("jarvis.chat").exception("Claude köprüsü hatası")
             reply = BrainReply(ok=False, speak="Claude'a şu an ulaşamıyorum. Basit komutlar çalışıyor.",

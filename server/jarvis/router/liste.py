@@ -49,6 +49,7 @@ K: dict[str, tuple[str, str, str]] = {
     "google_ara": ("tarayıcıda a araması aç, yalnız 'google'la/ara' denirse", "google'da {a} ara", "kedi"),
     "site_ac": ("a: site (youtube, gmail, whatsapp, learn, obs, github, netflix…) ya da alan adı", "{a} aç", "gmail"),
     "adres_ac": ("belli bir sayfa ya da bir sitenin İÇİNDE arama (Trendyol'da kulaklık, Maps'te yol, GitHub deposu): a = tam https adresi, arama sonuç sayfasını kendin kur", "", "https://www.trendyol.com/sr?q=kulaklik"),
+    "ekranda_tikla": ("ekranda GÖRÜNEN, adı söylenen videoyu/bağlantıyı aç ya da düğmeye tıkla (computer_task yerine); a: yalnız üstündeki yazı, YouTube videosunun açıklaması için 'açıklama'", "ekrandaki {a} yazısına tıkla", "abone"),
     "sekme_kapat": ("tarayıcıda sekmeyi kapat", "sekmeyi kapat", ""),
     "sekme_geri_ac": ("kapanan sekmeyi geri aç", "kapanan sekmeyi aç", ""),
     "sekme_yeni": ("yeni sekme", "yeni sekme aç", ""),
@@ -121,7 +122,7 @@ K: dict[str, tuple[str, str, str]] = {
 }
 # Deniz'in o anki sözüne bağlı ya da sonucu ağır olanlar: ezberlenmez
 _EZBERSIZ = {"takvim_sil", "takvim_geri", "masaustu_sil", "indirilen_sil", "dosya_geri", "geri_al", "secili_tasi", "pc_kapat", "pc_yeniden", "pc_uyut", "pc_kilitle",
-             "ekrana_bak", "mail_oku", "arastir", "ders_notu_sor"}
+             "ekrana_bak", "ekranda_tikla", "mail_oku", "arastir", "ders_notu_sor"}
 _BAGLI = re.compile(r"\b(?:bu|şu|o|bunu|şunu|onu|bunlar\w*|onlar\w*|şunlar\w*|öbür\w*|diğer\w*|aynı\w*|tekrar|yine|yeniden|gene|az önce\w*|demin\w*|dediğim\w*)\b")
 EZBER, EN_COK = "komut_ezber", 300
 _kilit = threading.Lock()

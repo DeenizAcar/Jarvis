@@ -322,6 +322,27 @@ def _video_ac(t: str):
     return _say("video", soz) if soz else None
 
 
+# Ekranda görünene adıyla tıklama (modules/tikla.py). Bulunamazsa: Deniz söylediyse Claude'a kalır, Claude seçtiyse ajan yapar
+_TIKLA = re.compile(r"^(?P<ac>(?:(?:bu |şu )?videonun )?açıklama(?:s[ıi]n[ıi]|lar[ıi]n[ıi]|lar[ıi]|y[ıi]) (?:aç|göster)(?: videonun| videomu)?)$"
+                    r"|^(?P<v>.{3,80}?) (?:(?:başlıklı|adlı|isimli|yazan|diye)(?: bir)?(?: tane)? video(?:yu|ya|su|sunu)?|videosu(?:nu|na)) (?:aç|oynat|izle|tıkla|gir)$"
+                    r"|^(?P<t>.{3,80}?) tıkla$|^(?P<b>.{3,60}? (?:düğmesine|butonuna)) bas$")
+
+
+def _tikla(t: str):
+    from jarvis.modules import tikla
+    from jarvis.router import intents
+
+    m = _TIKLA.match(t)
+    x = m.group("v") or m.group("t") or m.group("b") or ""
+    if re.search(r"\b(?:sağ|çift|iki kez|kere|sonra)\b", x):
+        return None
+    aciklama = bool(m.group("ac")) or bool(re.match(r"^(?:ekrandaki )?(?:video\w* )?açıklama\w*(?: yazısına)?$", x))
+    soz = tikla.tikla(x, bool(m.group("v")), aciklama) or (tikla.tikla(x, True) if intents._original["model"] and not aciklama else None)
+    if soz:
+        return _say("tikla", soz)
+    return intents._ajan(f"bilgisayarda {t}") if intents._original["model"] else None
+
+
 _NO = {"ilk": 1, "birinci": 1, "ikinci": 2, "üçüncü": 3, "dördüncü": 4, "beşinci": 5, "altıncı": 6, "yedinci": 7, "sekizinci": 8, "son": 9, "en son": 9}
 
 
@@ -375,6 +396,7 @@ INTENTS: list = [
     ("video", re.compile(r"^(?:bu |şu )?(?:videoyu|videoya|video) (?P<f>durdur|duraklat|devam et|devam ettir|oynat|başlat)$|^(?:durdur|duraklat|oynat) (?:bu |şu )?videoyu$"), _video),
     ("video", _SAR, _sar),
     ("video", re.compile(r"^(?=.*\b(?:video\w*|bir tanesin[ie]|birini|birine)\b).+ (?:aç|oynat|tıkla|seç|izle)(?: artık| lütfen)?$"), _video_ac),
+    ("tikla", _TIKLA, _tikla),
     ("kisayol", _SEKME_NO, _sekme_no),
     ("pencereye", _PENCERE, _pencereye),
     ("ajan_ek", re.compile(r"^göreve ekle .+$"), _gorev_ek),

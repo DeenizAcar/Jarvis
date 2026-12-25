@@ -515,6 +515,13 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **21:46 gösterimi:** kaydırma/görev sürerken tek sözcük "dost, tur, dür…" = dur (`wake._DUR_GIBI`; Jarvis konuşurkenki "dur" kuralı aynı). Jarvis susunca 1 sn içinde başlayan parça son
   cümlesinin aynısıysa yankıdır, atılır (`wake.yanki`, `kulak.YANKI`); tek sözcük ("evet") yankı sayılmaz.
 
+## Hız turu (25 Ara gece, test `tests/test_hiz.py`)
+- **Ekrandakine adıyla tıklama** `modules/tikla.py`: UIA öğe adlarıyla, modelsiz. Tek ve zararsız aday yoksa (iki aday, riskli düğme, hassas sayfa, üstü örtülü) hiçbir şeye basmaz → Claude/ajan.
+  Claude listeden `ekranda_tikla` seçer; bulunamazsa aynı iş ajana gider (Jarvis sorar, Ultron başlar).
+- **Erken bitiş** `kulak._tam_komut`: yazıya çevirme 0,25 sn sessizlikte başlar, söz `_TAM_IS`'teki belli bir komutsa 0,4'te biter (öbürleri 0,75). Peşine söz eklenebilen işleri ("ışığı aç, …", "saat kaç", "X'i aç") ekleme.
+- **Claude yazarken okuma** `kulak.Akis` + `claude_bridge.kismi_speak`: 70 karakterden uzun cevabın ilk cümlesi hemen okunur. Kısa cevap iş olabilir, beklenir; adsız sözde ve misafir varken akış kapalıdır
+  (`not_for_me` ve "Ekrana yazdım" sonda belli oluyor). `_answer`'da cevabı sonradan değiştiren yeni bir kural eklersen akışı da kapat. Süre ölçümü: günlükte "Söz sonundan sese".
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

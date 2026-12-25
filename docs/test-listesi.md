@@ -1,5 +1,12 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
+## HIZ DENEMESİ (25 Ara gece): YouTube ana sayfası açıkken, ~2 dakika
+- [ ] 1. "Ultron, <ekranda gördüğün videonun adından iki üç kelime> videosunu aç" → 1-2 sn'de açılmalı.
+- [ ] 2. "Açıklamayı aç".
+- [ ] 3. "Videoyu durdur" → eskisinden çabuk durmalı.
+- [ ] 4. "Ultron, kara delik nasıl oluşur?" → cevap daha erken başlamalı, cümleler arasında takılma ya da tekrar olmamalı.
+- [ ] 5. Cevabın ortasında "dur" → susmalı, kalanını okumamalı.
+
 ## KISA DENEME (25 Ara, 20:25): YouTube açıkken, ad söylemeden, ~2 dakika
 - [ ] 1. "Bir tane video aç" → hemen açılmalı.
 - [ ] 2. "Otuz saniye ileri al".

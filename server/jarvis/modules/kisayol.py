@@ -200,6 +200,14 @@ def _ogeler() -> dict:
     return _ui.snapshot()
 
 
+def isit() -> None:
+    """Açılışta: PowerShell süreci hazır olsun, ilk tıklama 1 sn beklemesin."""
+    try:
+        _ogeler()
+    except Exception:  # noqa: BLE001 - ısınamazsa ilk tıklama biraz geç olur
+        pass
+
+
 @real_effect(None)
 def _tikla(x: int, y: int) -> None:
     from jarvis.agent import winio
