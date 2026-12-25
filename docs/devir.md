@@ -35,6 +35,7 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
   - **Denenmedi:** Deniz'in sesiyle son sürüm (3 maddelik liste `docs/test-listesi.md` en baş), gerçek tarayıcıda "3. sekmeye geç", gerçek Discord görüşmesi, telefonda 0.8.4.
   - **Bilinen sorunlar:** şarkı yorumu 8-9 sn; "genelci" (= "geri aç") gibi bozuk duyma bir kez oldu, sebebi bilinmiyor; hoparlörde çok kısa "dur" kaçabilir; ekran ajanı adım başı 2-5 sn;
     20:03'te servis bir kez çöküp kendi açıldı (büyük ihtimalle GPU'da aynı anda 3 Whisper ölçümü: en çok 2 çalıştır).
+  - **25 Ara 20:51:** servis açıkken `uv run` `.venv\Scripts` içindeki jarvis-server/pair/notify/school başlatıcılarını sildi (servis etkilenmedi). Onarım: servisi durdur, `uv sync`, baslat.
   - **Deniz'den beklenen:** lambanın markası/modeli (SmartThings yerine ev ağından kontrol), Gmail uygulama şifresi (`docs/kurulum.md`).
   - **Sıradaki:** Deniz'in geri bildirimi. Gelmezse: `agent_runs` ve `message` tablosunda ajana ya da Claude'a giden sık işleri bulup doğrudan yapılır hale getirmek (şarkı yorumu süresi de aday).
   - Claude hesabı: köprü iki token'ı kendisi değiştiriyor (19:13'te birincinin kotası dolmuş, ikinciye geçmiş); Deniz'in Claude Code hesabı değişince Jarvis'te bir şey yapmak gerekmez.

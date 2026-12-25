@@ -1,10 +1,10 @@
 """TikTok hesap kurulumu ve elle deneme.
 
-    uv run python -m jarvis.tiktok_cli giris secim_sende   # düz Chrome penceresi: Deniz girer, pencereyi kapatır
-    uv run python -m jarvis.tiktok_cli giris nedenmis
-    uv run python -m jarvis.tiktok_cli durum               # bağlı hesaplar + son video (Studio'dan okur)
-    uv run python -m jarvis.tiktok_cli oy secim_sende      # son videonun A/B sayımı (sadece TikTok yorumları)
-    uv run python -m jarvis.tiktok_cli kesfet <hesap>      # geliştirme: Studio'nun JSON isteklerini dosyaya yazar
+    uv run --no-sync python -m jarvis.tiktok_cli giris secim_sende   # düz Chrome penceresi: Deniz girer, pencereyi kapatır
+    uv run --no-sync python -m jarvis.tiktok_cli giris nedenmis
+    uv run --no-sync python -m jarvis.tiktok_cli durum               # bağlı hesaplar + son video (Studio'dan okur)
+    uv run --no-sync python -m jarvis.tiktok_cli oy secim_sende      # son videonun A/B sayımı (sadece TikTok yorumları)
+    uv run --no-sync python -m jarvis.tiktok_cli kesfet <hesap>      # geliştirme: Studio'nun JSON isteklerini dosyaya yazar
 """
 
 from __future__ import annotations

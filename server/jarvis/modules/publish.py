@@ -9,11 +9,11 @@ Durum KV `publish_jobs`: bekliyor → paylasiliyor → bitti | kismen | hata | i
 {status: bekliyor|yukleniyor|bitti|hata|atlandi, id, url, error, comment}. Bir platform "bitti" ise asla tekrar
 yüklenmez; yükleme ortasında servis ölürse o platform "hata (yüklenmiş olabilir)" olur ve kendiliğinden denenmez.
 
-    uv run python -m jarvis.modules.publish kuru [<klasör>|<üretim-işi>]   # ne paylaşılırdı (ağ yok)
-    uv run python -m jarvis.modules.publish durum
-    uv run python -m jarvis.modules.publish prova-tiktok <hesap> <klasör>  # Studio'da doldurur, Paylaş'a BASMAZ
-    uv run python -m jarvis.modules.publish paylas <hesap> <klasör> --platform youtube|tiktok --gercek
-    uv run python -m jarvis.modules.publish iptal
+    uv run --no-sync python -m jarvis.modules.publish kuru [<klasör>|<üretim-işi>]   # ne paylaşılırdı (ağ yok)
+    uv run --no-sync python -m jarvis.modules.publish durum
+    uv run --no-sync python -m jarvis.modules.publish prova-tiktok <hesap> <klasör>  # Studio'da doldurur, Paylaş'a BASMAZ
+    uv run --no-sync python -m jarvis.modules.publish paylas <hesap> <klasör> --platform youtube|tiktok --gercek
+    uv run --no-sync python -m jarvis.modules.publish iptal
 """
 
 from __future__ import annotations

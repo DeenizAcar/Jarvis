@@ -1,8 +1,8 @@
 """Gizli bilgileri bir kere girip keyring'e kaydetme aracı.
 
 Kullanım:
-    uv run python -m jarvis.setup_credentials                          # menü, elle gir
-    uv run python -m jarvis.setup_credentials claude_oauth_token --pano  # panodan oku
+    uv run --no-sync python -m jarvis.setup_credentials                          # menü, elle gir
+    uv run --no-sync python -m jarvis.setup_credentials claude_oauth_token --pano  # panodan oku
 
 Elle girişte yazılanlar ekranda görünmez (getpass).
 --pano ile değer panodan okunur, kaydedilince pano temizlenir.

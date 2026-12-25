@@ -15,10 +15,10 @@ Akış (SecimliTiktok `docs/JARVIS_BRIEF.md` §3, `docs/WORKFLOW.md` §1):
    Bitince "sosyal", başarısızsa "sistem" bildirimi. `[publish] enabled` ise bitmiş bölüm V5 paylaşımına gider
    (`publish.py`: "15 dk sonra paylaşılacak · İptal", sonra YouTube + TikTok).
 
-    uv run python -m jarvis.modules.production kuru [hesap]     # ne yapılacağını gösterir, Claude çağrılmaz
-    uv run python -m jarvis.modules.production durum
-    uv run python -m jarvis.modules.production izin-testi       # haiku ile izinlerin tuttuğunu dener (az kota)
-    uv run python -m jarvis.modules.production baslat <hesap> --gercek
+    uv run --no-sync python -m jarvis.modules.production kuru [hesap]     # ne yapılacağını gösterir, Claude çağrılmaz
+    uv run --no-sync python -m jarvis.modules.production durum
+    uv run --no-sync python -m jarvis.modules.production izin-testi       # haiku ile izinlerin tuttuğunu dener (az kota)
+    uv run --no-sync python -m jarvis.modules.production baslat <hesap> --gercek
 """
 
 from __future__ import annotations

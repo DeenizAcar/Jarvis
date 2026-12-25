@@ -2,7 +2,7 @@
 
 TikTok'un açık bir okuma API'si yok → TikTok Studio, Playwright + hesap başına KALICI tarayıcı profili
 (`%LOCALAPPDATA%\\Jarvis\\tiktok_profiles\\<hesap>`), sistem Chrome'u (`[tiktok] channel`, indirme yok).
-- Giriş (Deniz yapar): `uv run python -m jarvis.tiktok_cli giris <hesap>` → otomasyonsuz, düz bir Chrome penceresi
+- Giriş (Deniz yapar): `uv run --no-sync python -m jarvis.tiktok_cli giris <hesap>` → otomasyonsuz, düz bir Chrome penceresi
   açılır (Google/TikTok otomasyonlu tarayıcıda girişi engelleyebiliyor), Deniz girer ve pencereyi kapatır.
   Şifre/CAPTCHA'yı Jarvis ASLA girmez/çözmez. Oturum çerezleri profilde kalır.
 - Okuma: Studio sayfaları açılır, sayfanın kendi yaptığı JSON istekleri dinlenir (DOM'dan daha sağlam).

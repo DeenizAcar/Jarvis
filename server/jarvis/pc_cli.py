@@ -1,11 +1,11 @@
 """PC kontrolü için elle çalıştırılan komutlar (Aşama 5).
 
-    uv run python -m jarvis.pc_cli spotify-durum     # çalma listeleri + şu an çalan (arayüzden okur)
-    uv run python -m jarvis.pc_cli profil            # Control Center'da seçili profil
-    uv run python -m jarvis.pc_cli profil quiet      # performance | entertainment | quiet
-    uv run python -m jarvis.pc_cli mod oyun          # bir modu çalıştır
-    uv run python -m jarvis.pc_cli sor "youtube dost kayaoğlu"   # yönlendiriciyi dene (komut ÇALIŞIR)
-    uv run python -m jarvis.pc_cli wol               # telefonun kullanacağı MAC + yayın adresi
+    uv run --no-sync python -m jarvis.pc_cli spotify-durum     # çalma listeleri + şu an çalan (arayüzden okur)
+    uv run --no-sync python -m jarvis.pc_cli profil            # Control Center'da seçili profil
+    uv run --no-sync python -m jarvis.pc_cli profil quiet      # performance | entertainment | quiet
+    uv run --no-sync python -m jarvis.pc_cli mod oyun          # bir modu çalıştır
+    uv run --no-sync python -m jarvis.pc_cli sor "youtube dost kayaoğlu"   # yönlendiriciyi dene (komut ÇALIŞIR)
+    uv run --no-sync python -m jarvis.pc_cli wol               # telefonun kullanacağı MAC + yayın adresi
 """
 
 from __future__ import annotations

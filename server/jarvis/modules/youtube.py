@@ -4,7 +4,7 @@ Data API v3, OAuth "masaüstü uygulaması" akışı (PKCE + 127.0.0.1 geri dön
 - İstemci dosyası: Google Cloud → Kimlik bilgileri → OAuth istemcisi (Masaüstü) JSON'u →
   `%LOCALAPPDATA%\\Jarvis\\secrets\\youtube-client.json` (`[youtube] client_file`).
 - Hesap başına giriş (Deniz yapar, tarayıcıda kanalı seçer):
-  `uv run python -m jarvis.youtube_cli giris secim_sende`. Yenileme token'ı keyring'de `youtube_token_<hesap>`.
+  `uv run --no-sync python -m jarvis.youtube_cli giris secim_sende`. Yenileme token'ı keyring'de `youtube_token_<hesap>`.
 - Google Cloud'da uygulama "Testing" durumundaysa yenileme token'ı 7 günde ölür → "In production"a alınmalı
   (doğrulama gerekmez; giriş ekranında "Google bu uygulamayı doğrulamadı" uyarısı çıkar, Deniz geçer).
 

@@ -26,7 +26,7 @@ süresi 4 Kasım 2026'da dolmuş. Jarvis için uzun ömürlü ayrı bir token al
    PowerShell geçmiş dosyasına yazılır).
 3. Komutu elle yaz:
    ```powershell
-   uv run python -m jarvis.setup_credentials claude_oauth_token --pano
+   uv run --no-sync python -m jarvis.setup_credentials claude_oauth_token --pano
    ```
    Araç token'ı panodan alır (fazladan satır seçildiyse token'ı içinden bulur), uzunluğunu ve
    `sk-ant-` ile başladığını kontrol eder, keyring'e kaydeder ve panoyu temizler.
@@ -117,7 +117,7 @@ uv run jarvis-notify "Başlık" "Metin" --kanal okul   # okul / takvim / sosyal 
 ### Okul bilgileri (bir kere, Windows Terminal'de, elle yazarak)
 ```powershell
 cd C:\GitHub\Jarvis\server
-uv run python -m jarvis.setup_credentials learn_email learn_password obs_student_no obs_password
+uv run --no-sync python -m jarvis.setup_credentials learn_email learn_password obs_student_no obs_password
 ```
 `learn_email` = EkoID (kullanıcı adı) veya e-posta.
 
@@ -158,7 +158,7 @@ uv run jarvis-school reminders        # teslim hatırlatmalarını şimdi çalı
 3. Windows Terminal'de elle yaz:
    ```powershell
    cd C:\GitHub\Jarvis\server
-   uv run python -m jarvis.setup_credentials elevenlabs_api_key --pano
+   uv run --no-sync python -m jarvis.setup_credentials elevenlabs_api_key --pano
    ```
    `uv run` çalışan servise takılırsa: `.\.venv\Scripts\python.exe -m jarvis.setup_credentials elevenlabs_api_key --pano`
 4. Servisi yeniden başlatmak gerekmez; bir sonraki cevap ElevenLabs'ten gelir.
@@ -226,7 +226,7 @@ Konumdaki tüm ışıklar ("Deniz Oda"). Oturum kilitliyken çalışmaz.
 betik tepsi simgesine sağ tıklayıp satırı tıklar (fare ~1 sn oynar), seçili profili onay işaretinden okur.
 Fan eğrisine dokunmaz. **Oturum kilitliyken çalışmaz** (telefondan "iyi geceler" dersen PC kilitliyse
 profil değişmez; log'da uyarı olur). Kapatmak için `[pc] control_center = false`.
-Elle: `uv run python -m jarvis.pc_cli profil quiet`, `... mod oyun`, `... sor "youtube lofi"`.
+Elle: `uv run --no-sync python -m jarvis.pc_cli profil quiet`, `... mod oyun`, `... sor "youtube lofi"`.
 
 ### PC'yi telefondan uyandırma (Wake-on-LAN)
 - PC'ye ulaşılamayınca uygulamanın üstünde **"PC'yi uyandır"** şeridi çıkar (0.5.0+). Telefon, PC açıkken
@@ -264,12 +264,12 @@ Ek paket yok (urllib); para harcanmaz (Data API ücretsiz kota: günde 10.000 bi
    `%LOCALAPPDATA%\Jarvis\secrets\youtube-client.json` (Firebase anahtarının yanına; git'e girmez).
 4. Windows Terminal'de (server klasöründe), hesap başına bir kez:
    ```powershell
-   uv run python -m jarvis.youtube_cli giris secim_sende
-   uv run python -m jarvis.youtube_cli giris nedenmis
+   uv run --no-sync python -m jarvis.youtube_cli giris secim_sende
+   uv run --no-sync python -m jarvis.youtube_cli giris nedenmis
    ```
    Tarayıcı açılır → Google hesabını seç → **kanal seçiminde doğru kanalı seç** → izinleri onayla. Komut bağlanan
    kanal adını yazar; adı farklıysa uyarır (`cikis` + `giris` ile düzelt). Token keyring'de (`youtube_token_<hesap>`).
-5. Dene: `uv run python -m jarvis.youtube_cli durum` ve `... oy secim_sende`. Servisi yeniden başlatmak gerekmez.
+5. Dene: `uv run --no-sync python -m jarvis.youtube_cli durum` ve `... oy secim_sende`. Servisi yeniden başlatmak gerekmez.
 
 Hesap adları/sırası `config.toml`'da değiştirilebilir:
 ```toml
@@ -298,8 +298,8 @@ gelince brief §2.3 ve CLAUDE.md güncellenip public açılacak.
 
 ## Gmail (24 Ara 2026, bir kere, Deniz yapar)
 1. Google hesabında iki adımlı doğrulama açık olmalı. https://myaccount.google.com/apppasswords → ad: Jarvis → 16 harfli şifre çıkar.
-2. **Windows Terminal**'de `cd C:\GitHub\Jarvis\server`, sonra adresini kopyala ve `uv run python -m jarvis.setup_credentials gmail_address --pano`
-3. 16 harfli şifreyi kopyala ve `uv run python -m jarvis.setup_credentials gmail_app_password --pano`
+2. **Windows Terminal**'de `cd C:\GitHub\Jarvis\server`, sonra `uv run --no-sync python -m jarvis.setup_credentials gmail_address --pano` komutunu yapıştır (Enter yok), kendi Gmail adresini kopyala, Enter'a bas
+3. Aynı sırayla: `uv run --no-sync python -m jarvis.setup_credentials gmail_app_password --pano` komutunu yapıştır, 16 harfli şifreyi kopyala, Enter'a bas
 
 Dene: "maillerime bak". İptal: aynı Google sayfasından Jarvis şifresini sil. Jarvis yalnız okur ve taslak kaydeder, göndermez.
 

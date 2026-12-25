@@ -48,7 +48,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 
 ## Güvenlik (brief §8'e ek, deneyerek öğrenildi)
 - Gizli bilgiyi (şifre, token) sohbette, ekran görüntüsünde, dosyada, log'da isteme. Deniz
-  **Windows Terminal**'de girer: `uv run python -m jarvis.setup_credentials <anahtar> --pano`
+  **Windows Terminal**'de girer: `uv run --no-sync python -m jarvis.setup_credentials <anahtar> --pano`
   (değeri kopyalar, **yapıştırmaz**; araç panodan alıp keyring'e yazar ve panoyu temizler).
   Komut satırına yapıştırılan değer PowerShell geçmişine düşer. Eski konsol (conhost)
   penceresinde kopyala/yapıştır güvenilir değil.
@@ -68,7 +68,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Uzun süre çalışacak diğer süreçleri **Terminal panelinde** başlat; Bash arka plan işi
   Claude Code oturumu yeniden başlayınca ölüyor.
 - `server/config.toml` git'e girmez; `[brain] model = "sonnet"` (16 Ara, Deniz: Opus yerine hız için; ilk ölçüm 3,6–5,5 sn).
-- Servis çalışırken `uv sync` başarısız olur (exe kilitli): önce `scripts\jarvis-servis.ps1 durdur`.
+- Servis çalışırken `uv sync` başarısız olur (exe kilitli): önce `scripts\jarvis-servis.ps1 durdur`. Çıplak `uv run` da eşitlemeye kalkabilir: `uv run --no-sync` kullan.
 - venv'deki `python.exe`/`pythonw.exe` de uv başlatıcısıdır (asıl yorumlayıcıyı alt süreç olarak açar);
   uv başlatıcısının Job'u torunları kapsamaz, o yüzden gözetmen kendi Job nesnesini kurar.
 - Veritabanı `server/data/jarvis.db`. Testlerde `JARVIS_DATA_DIR` ile geçici klasör kullan.
@@ -124,7 +124,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   `CLAUDE_CODE_OAUTH_TOKEN` olarak verilir. ANTHROPIC_* değişkenleri alt sürece geçirilmez.
 - **İki hesap (16 Ara):** `claude_oauth_token_2` = Deniz'in ikinci hesabı. Limit (429/quota) ya da giriş hatasında köprü
   öbür token'la dener, çalışan hesapta kalır (`TOKEN_KEYS`, `_active_key`, log "Claude hesabı değişti"). Token'ı Deniz
-  alır: o hesapla `claude setup-token` → `uv run python -m jarvis.setup_credentials claude_oauth_token_2 --pano`.
+  alır: o hesapla `claude setup-token` → `uv run --no-sync python -m jarvis.setup_credentials claude_oauth_token_2 --pano`.
   Test: `tests/test_brain_accounts.py`.
 - **Kalıcı süreç (16 Ara):** `[brain] persistent = true` (varsayılan) → `_Live`: hesap (token) başına sürekli açık
   `claude -p --input-format stream-json --output-format stream-json`; cevap "result" olayı. Oturum/argüman/token
@@ -196,13 +196,13 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   alanına +2 puan). Amaç/öğüt/rahatsızlık soruları (`_BAD`) ve yapılmış bölümün konu alanı elenir. Deniz'in sevdiği
   tarz: gündelik somut olay + bilimsel sebep (süt kesilir, hapşırma, köpek ulur, deniz tuzlu).
 - KV sadece metin tutar: sözlükleri `json.dumps` ile yaz.
-- Elle deneme: `uv run python -m jarvis.pc_cli profil|mod <ad>|sor "<komut>"|spotify-giris|spotify-durum|wol|monitor`
+- Elle deneme: `uv run --no-sync python -m jarvis.pc_cli profil|mod <ad>|sor "<komut>"|spotify-giris|spotify-durum|wol|monitor`
   (yeni `[project.scripts]` girişi eklemek `uv sync` ister, o da servisi durdurmayı; bu yüzden `-m`).
 
 ## YouTube + oy (`jarvis/modules/youtube.py`, `votes.py`; Aşama 6 / V1–V2)
 - Ek paket yok: OAuth masaüstü akışı (PKCE, 127.0.0.1 geri dönüş) ve Data API urllib ile. İstemci JSON'u
   `%LOCALAPPDATA%\Jarvis\secrets\youtube-client.json`; hesap başına yenileme token'ı keyring `youtube_token_<hesap>`
-  (`uv run python -m jarvis.youtube_cli giris <hesap>`, Deniz yapar). Hesaplar `[youtube.accounts.<kısa_ad>]`.
+  (`uv run --no-sync python -m jarvis.youtube_cli giris <hesap>`, Deniz yapar). Hesaplar `[youtube.accounts.<kısa_ad>]`.
 - KV `youtube_stats`; zamanlayıcı `[youtube] check_hours` dakika 40, `school.checked("youtube")` ile tek bildirim.
   Bağlı hesap yoksa hiçbir şey yapmaz; özet satırı da çıkmaz.
 - Son video = son **public** video. Oy: her hesap tek oy (son yorumu), A+B birlikte geçen yorum sayılmaz; kanal
@@ -215,7 +215,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Açık API yok → TikTok Studio, Playwright (`uv add playwright`), **sistem Chrome'u** (`channel="chrome"`, indirme yok),
   hesap başına kalıcı profil `%LOCALAPPDATA%\Jarvis\tiktok_profiles\<hesap>`. Kısa adlar `[youtube.accounts]`'la aynı
   (`[tiktok] accounts` boşsa onları kullanır). Şifre/CAPTCHA'yı Claude ASLA girmez; giriş e-postaları repoya/loga yazılmaz.
-- Giriş: `uv run python -m jarvis.tiktok_cli giris <hesap>` → OTOMASYONSUZ düz Chrome penceresi (Playwright'lı pencerede
+- Giriş: `uv run --no-sync python -m jarvis.tiktok_cli giris <hesap>` → OTOMASYONSUZ düz Chrome penceresi (Playwright'lı pencerede
   giriş engellenebilir), Deniz girer (QR en kolayı) ve kapatır; komut Studio'yu açıp doğrular (KV `tiktok_connected`).
   Deniz'in normal Chrome'undaki oturum bu profile geçmez; ana profili otomasyonla açmak Chrome'da yasak.
 - Okuma: `/tiktokstudio/content` açılır, sayfanın kendi `item_list/v1` yanıtı (imzalı, biz yapmayız) dinlenir → son

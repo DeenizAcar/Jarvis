@@ -1,10 +1,10 @@
 """YouTube hesap kurulumu ve elle deneme.
 
-    uv run python -m jarvis.youtube_cli giris secim_sende   # tarayıcıda Google izni (Deniz yapar)
-    uv run python -m jarvis.youtube_cli giris nedenmis
-    uv run python -m jarvis.youtube_cli durum               # bağlı hesaplar + son video + oy (tazeler)
-    uv run python -m jarvis.youtube_cli oy secim_sende      # son videonun A/B sayımı, ayrıntılı
-    uv run python -m jarvis.youtube_cli cikis <hesap>       # keyring'deki token'ı siler
+    uv run --no-sync python -m jarvis.youtube_cli giris secim_sende   # tarayıcıda Google izni (Deniz yapar)
+    uv run --no-sync python -m jarvis.youtube_cli giris nedenmis
+    uv run --no-sync python -m jarvis.youtube_cli durum               # bağlı hesaplar + son video + oy (tazeler)
+    uv run --no-sync python -m jarvis.youtube_cli oy secim_sende      # son videonun A/B sayımı, ayrıntılı
+    uv run --no-sync python -m jarvis.youtube_cli cikis <hesap>       # keyring'deki token'ı siler
 
 Girişten sonra servis yeniden başlatılmadan çalışır (token keyring'den okunur).
 """

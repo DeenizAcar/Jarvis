@@ -6,7 +6,7 @@ SecimliTiktok brief §2: konu ARAMA KALIBINA göre seçilir. YouTube ve Google'�
 Sonuç `Masaüstü\\Jarvis\\konular-<tarih>.md`; Deniz numara söyleyerek seçer (onay akışı V3'ün devamı).
 Claude çağrılmaz (kota); sıralama: kaç farklı aramada çıktığı + YouTube'da çıkıp çıkmadığı.
 
-    uv run python -m jarvis.modules.topics
+    uv run --no-sync python -m jarvis.modules.topics
 """
 
 from __future__ import annotations

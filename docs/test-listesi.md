@@ -94,7 +94,7 @@ olmadan "son videom kaç izlendi" → "YouTube hesapların henüz bağlı değil
       Nedenmiş 1.254 izlenme · 16 beğeni · 0 yorum.
 - [ ] Sayılar YouTube Studio ile tutuyor mu? (Seçim Sende 1.293/9/4, Nedenmiş 1.254/16/0, 14 Kas ~10:00)
       (YouTube Studio ile karşılaştır.)
-- [ ] `uv run python -m jarvis.youtube_cli oy secim_sende` → oy sayısı senin sayımınla tutuyor mu?
+- [ ] `uv run --no-sync python -m jarvis.youtube_cli oy secim_sende` → oy sayısı senin sayımınla tutuyor mu?
 - [ ] Sesle: "son videom kaç izlendi", "oylar ne durumda".
 - [ ] "YouTube Dost Kayaoğlu" → hesap bağlıyken artık arama sayfası değil **ilk video** açılmalı.
 - [ ] Ertesi sabah özetinde selamdan sonra "Seçim Sende: YouTube son videosu …" satırı.
@@ -104,13 +104,13 @@ olmadan "son videom kaç izlendi" → "YouTube hesapların henüz bağlı değil
 ## 6b. TikTok (14 Kas: kod öğlen, iki hesap akşam bağlandı)
 Studio'nun kendi istekleri Deniz'in Chrome'unda incelendi (video listesi `item_list`, yorumlar `commentsV2`, 50'şer).
 Kod `server/jarvis/modules/tiktok.py` + `social.py` (iki platform birleşik rapor/oy), test `tests/test_tiktok.py`.
-- [x] Giriş: `uv run python -m jarvis.tiktok_cli giris secim_sende|nedenmis` (Jarvis'in kendi Chrome profili; Deniz PC
+- [x] Giriş: `uv run --no-sync python -m jarvis.tiktok_cli giris secim_sende|nedenmis` (Jarvis'in kendi Chrome profili; Deniz PC
       başında girdi, uzak masaüstünden tutmamıştı). Doğrulama gizli (headless) Chrome'la, engelsiz.
 - [x] `tiktok_cli durum` gerçek veri (14 Kas akşam): Seçim Sende 17.141 izlenme · 261 beğeni · 50 yorum, oy A 30 · B 3;
       Nedenmiş 678 · 16 · 0.
 - [x] `youtube_cli durum` → hesap başına YouTube + TikTok satırı, oy "A 31 · B 3 · YouTube + TikTok" (aynı bölüm).
 - [ ] Sayılar TikTok Studio'yla tutuyor mu? (yukarıdaki rakamlar, 14 Kas akşam)
-- [ ] Oy sayısı senin sayımınla tutuyor mu? `uv run python -m jarvis.tiktok_cli oy secim_sende` (sadece TikTok yorumları)
+- [ ] Oy sayısı senin sayımınla tutuyor mu? `uv run --no-sync python -m jarvis.tiktok_cli oy secim_sende` (sadece TikTok yorumları)
 - [ ] Ertesi sabah özetinde "…; TikTok son videosu …" (kontrol 7:20 ve 17:20, dakika 20).
 - Girişler kalıcı profilde; düşerse 3 başarısız kontrolden sonra "TikTok kontrol edilemiyor" bildirimi → `giris` tekrar.
 
@@ -129,10 +129,10 @@ Kod `server/jarvis/modules/tiktok.py` + `social.py` (iki platform birleşik rapo
 - [ ] ~50. sn'de altyazı karakterlerin üstüne biniyor (okunuyor ama sıkışık); HUD sürekliliği (gün 6, sipariş 38, ★4,9).
 - [ ] Beğenmezsen düzeltme SecimliTiktok'taki yönetici oturumunda; bu bölüm yüklenmedi (paylaşım V5).
 
-Önce kuru çalıştırma (Claude çağrılmaz): `uv run python -m jarvis.modules.production kuru`.
-- [x] **İzin testi** (haiku, az kota; Terminal panelinde): `uv run python -m jarvis.modules.production izin-testi` →
+Önce kuru çalıştırma (Claude çağrılmaz): `uv run --no-sync python -m jarvis.modules.production kuru`.
+- [x] **İzin testi** (haiku, az kota; Terminal panelinde): `uv run --no-sync python -m jarvis.modules.production izin-testi` →
       1 (validate) ve 2 (episodes'a yazma) izinli, 3–7 (src'ye yazma, push, curl, .env, commit) reddedilmiş olmalı.
-- [x] **İlk gerçek üretim** (Sonnet, ~10–30 dk, Pro kotası): `uv run python -m jarvis.modules.production baslat secim_sende --gercek`
+- [x] **İlk gerçek üretim** (Sonnet, ~10–30 dk, Pro kotası): `uv run --no-sync python -m jarvis.modules.production baslat secim_sende --gercek`
       (ya da `nedenmis`). Bitince `durum`. Çıktı `<Dizi>-Bölümler/E<n>/`, commit SecimliTiktok'ta Jarvis'ten ("Jarvis otomatik
       üretim"), push yok. Videoyu izle: HUD sürekliliği, "Siz seçtiniz" ekranı, yorumlar gerçek mi.
 - [x] `server/config.toml`'a `[production] enabled = true`, servis yeniden başlatıldı (14 Kas 20:20). Denenecek:
@@ -149,7 +149,7 @@ Kuru çalıştırma (ağ yok) Mutfak 4 için doğru: başlık 94/100, açıklama
 - [x] **İlk gerçek paylaşım, YouTube** (14 Kas 20:41, Deniz'in onayıyla): https://youtube.com/shorts/01mB-e7rNl8 · public, işlendi,
       1:37, kapak yüklendi, ilk yorum yazıldı (API'den doğrulandı). İş kaydı `20261114-204049-secim_sende` ("elle", TikTok bekliyor).
 - [x] İlk yorumu YouTube uygulamasından sabitle (14 Kas, Deniz).
-- TikTok'u Mutfak 4 için sonra: `uv run python -m jarvis.modules.publish prova-tiktok secim_sende 20261114-201100-secim_sende`,
+- TikTok'u Mutfak 4 için sonra: `uv run --no-sync python -m jarvis.modules.publish prova-tiktok secim_sende 20261114-201100-secim_sende`,
   sonra `paylas secim_sende 20261114-201100-secim_sende --platform tiktok --gercek` (aynı iş kaydını kullanır, YouTube'u tekrar yüklemez).
 - [x] **TikTok provası** (14 Kas 23:29 geçti; tanıtım turu kapatma, "Kapak yükleyin", "AI ile oluşturulmuş içerik" düzeltildi) (Paylaş'a basmaz): pencere açılır, video yüklenir, açıklama yazılır, kapak + AI etiketi; ekran görüntüsü
       `%LOCALAPPDATA%\Jarvis\debug\tiktok\*-upload-hazir-prova.png`. Seçiciler tutmazsa `tiktok_upload.UP` düzeltilir.
