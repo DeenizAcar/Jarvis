@@ -213,13 +213,26 @@ def _muzik(ad: str):
 
 _SARKI = r"(?:bu |çalan |şu an çalan |şu )?(?:şarkı|müzik|parça|beat)"
 
-def _geri_al(_: str):
+def _geri_al(t: str):
     from jarvis.modules import geri
 
-    return _say("geri_al", geri.al())
+    return _say("geri_al", geri.al("aç" if t.endswith("geri aç") else ""))
+
+
+def _deneme(t: str):
+    from jarvis.router import intents
+    from jarvis.voice import deneme
+
+    if intents._ctx.get()["model"]:  # kayıt yalnız Deniz'in ağzından başlar ya da silinir
+        return None
+    if t.endswith("sil"):
+        n = deneme.var()
+        return _onayla("deneme", f"{n} deneme kaydını sileyim mi?", "deneme_sil") if n else _say("deneme", "Deneme kaydı yok.")
+    return _say("deneme", deneme.baslat() if t.endswith(("başlat", "aç", "başla")) else deneme.bitir())
 
 
 INTENTS = [
+    ("deneme", re.compile(r"^(?:deneme|test) kay(?:dını|dı|ıtlarını|ıtları|dına|ıdını) (?:başlat|başla|aç|bitir|kapat|durdur|sil)$"), _deneme),
     ("geri_al", re.compile(r"^(?:(?:hayır|yok|öyle değil|yanlış|yanlış oldu|yanlış yaptın|olmadı) )?(?:(?:bunu|onu|şunu|hepsini|yaptığını|son yaptığını|az önce(?:ki)?(?:ni| yaptığını| işi)?|son işi) )?"
                            r"(?:geri al|eski haline (?:getir|döndür)|eskisi gibi yap)$|^(?:öyle değil|yanlış yaptın|yanlış oldu)$|^(?:hayır )?(?:onu |bunu |tekrar |yeniden )*geri (?:aç|getir)$"), _geri_al),
     ("muzik_yorum", re.compile(rf"^(?:{_SARKI}(?:yı|yi|ı|i)? (?:nasıl|nasıl buldun|sevdin mi|beğendin mi|hakkında ne düşünüyorsun|yorumla|güzel mi)"
@@ -239,13 +252,21 @@ INTENTS = [
     ("okunus", _OKU, _oku),
     ("okunus", _OKUMA, _oku),
 ]
-EVET: dict = {"takvim_sil": _sil_evet, "dosya_sil": _dosya_evet}
+EVET: dict = {"takvim_sil": _sil_evet, "dosya_sil": _dosya_evet, "deneme_sil": lambda _: _deneme_sil()}
+
+
+def _deneme_sil():
+    from jarvis.voice import deneme
+
+    return _say("deneme", deneme.sil())
 
 
 def isler(s) -> None:
+    from jarvis.voice import deneme
     from jarvis.modules import muzik_yorum
     from jarvis.modules import school
 
+    s.add_job(lambda: school._safe(deneme.eskiyi_sil), "interval", hours=6, id="deneme_sil", coalesce=True, max_instances=1)
     s.add_job(lambda: school._safe(muzik_yorum.bak), "interval", seconds=10, id="muzik_yorum", coalesce=True, max_instances=1)
 
 

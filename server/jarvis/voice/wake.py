@@ -161,7 +161,7 @@ def dur_mu(text: str) -> bool:
 def yankida_dur(text: str, okunan: str) -> bool:
     """Jarvis konuşurken alınan son 1,5 sn: kendi sesinin yankısı + "dur". Yankı sözcükleri atılınca geriye yalnız "dur" kalmalı."""
     t, soz = normalize(text).split(), set(normalize(okunan).split())
-    son = [w for w in t if w not in soz]
+    son = [w for w in t if not any(o.startswith(w) for o in soz)]  # "Durum…" sözünün yarısı "dur" değildir
     return bool(son) and dur_mu(" ".join(son))
 
 

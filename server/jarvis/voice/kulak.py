@@ -140,6 +140,7 @@ class Ses:
 
     def __init__(self):
         self.kilit, self.dur, self.metin = threading.Lock(), threading.Event(), ""
+        self.basladi = 0.0  # hoparlörden ses ne zaman çıkmaya başladı (0: daha çıkmadı)
 
     def kes(self) -> None:
         self.dur.set()
@@ -157,7 +158,7 @@ class Ses:
 
         with self.kilit:
             self.dur.clear()
-            self.metin = metin
+            self.basladi, self.metin = 0.0, metin
             if kart is not None:
                 kure.kart(**kart)
             try:
@@ -177,6 +178,7 @@ class Ses:
                         d.writeframes((np.clip(pcm, -1, 1) * 32767).astype("<i2").tobytes())
                     kure.durum("speaking")
                     kure.seviye(tts.envelope(sp.audio))
+                    self.basladi = self.basladi or time.monotonic()
                     winsound.PlaySound(str(yol), winsound.SND_FILENAME | winsound.SND_ASYNC)
                     kesildi = self.dur.wait(len(pcm) / 24000 + 0.05)
                     winsound.PlaySound(None, 0)
@@ -211,7 +213,7 @@ class Kulak:
         self.cevapla = cevapla or _cevapla       # komut → (söylenecek, gösterilecek)
         self.yaz = yaz or _yaz                   # wav → metin, emin mi
         self.yaz_dur = yaz or _yaz_dur           # aynısı, yalnız "dur" arar
-        self.dur_say = 0                         # art arda kaç bakışta "dur" duyuldu
+        self.aygit = -1                          # hangi mikrofon (-1 varsayılan)
         self.on: list = []                       # ön kayıt
         self.parca: list | None = None
         self.sessiz = self.sesli = 0.0
@@ -341,6 +343,8 @@ class Kulak:
         if self.sessiz >= (0.35 if konusuyor else BITIS) or uzun > (2.8 if konusuyor else 15):
             p, self.parca, self.sesli = self.parca, None, 0.0
             hazir, self.erken = self.erken, None
+            if not belirgin:
+                self._kayit(np.concatenate(p), "", False, "kısa ya da kısık", False)
             if belirgin:
                 self._gonder(p, "kes" if konusuyor else self.takipte or "ad", ses.metin, hazir)
 
@@ -362,13 +366,14 @@ class Kulak:
         t = time.monotonic()
         if self.yokla is not None and self.yokla[0].done():
             (is_, okunan), self.yokla = self.yokla, None
-            metin, emin = ("", False) if is_.exception() else is_.result()
-            self.dur_say = self.dur_say + 1 if emin and wake.yankida_dur(metin, okunan) else 0
-            # Tek bakış yetmez: kendi "Dört…" sözünün başını "Dur" sanıyor. İkinci bakış ya da ardından gelen sessizlik doğrular.
-            if self.dur_say >= 2 or self.dur_say and self.sessiz >= 0.25:
-                self.dur_say = 0
+            metin, kesin = ("", False) if is_.exception() else is_.result()
+            # Yalnız kesin olan: "iki bakış" ve "ardından sessizlik" kuralları Jarvis'in kendi sesiyle 30 cümlenin 3'ünde yanlış durdurdu (25 Ara)
+            if kesin and wake.yankida_dur(metin, okunan):
+                self._kayit(np.concatenate(self.parca), metin, kesin, "dur", True)
                 self._durdur()
                 return True
+        if ses.metin and ses.basladi and t - ses.basladi < 1.0:  # ilk hecelerini "dur" sanıyor; Deniz de bu kadar erken kesmez
+            return False
         if self.yokla is None and t - self.yokla_t >= 0.3:
             self.yokla_t = t
             self.yokla = (self.havuz.submit(self.yaz_dur, _wav(np.concatenate(self.parca)[-int(1.5 * SR):])), ses.metin)
@@ -398,6 +403,14 @@ class Kulak:
             self.isci = threading.Thread(target=self._isle_hep, daemon=True, name="kulak-is")
             self.isci.start()
 
+    def _kayit(self, pcm, metin: str, emin: bool, tur: str, kabul: bool) -> None:
+        """Yalnız Deniz deneme kaydını açtıysa (voice/deneme.py)."""
+        from jarvis.voice import deneme
+
+        if deneme.acik():
+            deneme.yaz(_wav(pcm), duyulan=metin, emin=emin, tur=tur, kabul=kabul, aygit=self.aygit, taban=round(self.taban, 5),
+                       tepe=round(float(abs(pcm).max()), 4) if len(pcm) else 0, okunan=ses.metin[:80])
+
     def _kes_isle(self, pcm, okunan: str) -> None:
         try:
             self.isle(pcm, "kes", okunan)
@@ -425,6 +438,7 @@ class Kulak:
         metin, emin = hazir.result() if hazir else self.yaz(_wav(pcm))
         if tur == "tab":
             w = uydurma.temizle(self.wispr.al() or "")[0]
+            self._kayit(pcm, metin, emin, f"tab, Wispr: {w}", bool(w or metin and emin))
             if w:  # Wispr daha iyi duyuyor; Whisper'ın farkı düzeltme sözlüğüne aday olur
                 from jarvis.modules import sozluk
 
@@ -438,6 +452,7 @@ class Kulak:
             komut = metin
         elif tur == "kes":
             tamam, komut = wake.kes(metin, okunan, emin)
+            self._kayit(pcm, metin, emin, "konuşurken", tamam)
             if not tamam:
                 return None
             if self.mesgul and not ses.metin and not wake.dur_mu(metin):  # düşünürken yalnız açık "dur"; yeni istek üstüne başlatılmaz
@@ -449,8 +464,10 @@ class Kulak:
             komut = _hitapli(metin, komut)
         else:
             if not metin:
+                self._kayit(pcm, "", False, tur, False)
                 return None
             tamam, komut = wake.takip(metin, tur == "takip") if emin and tur in ("takip", "takip2") else wake.addressed(metin)
+            self._kayit(pcm, metin, emin, tur, tamam)
             if not tamam or self.hud_dinliyor():
                 return None
             komut = _hitapli(metin, komut)
@@ -511,6 +528,7 @@ class Kulak:
                     continue
                 if mik is None:
                     mik = Mikrofon().ac(sec.no)
+                    self.aygit = sec.no
                     sec.acildi(time.monotonic())
                     self.gecmis = []
                 k = mik.kareler()

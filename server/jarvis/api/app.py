@@ -447,7 +447,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
     if r is not None:
         _ogren(text, r.intent not in ("anlamadim", "bos"))
         _timing.info("yönlendirici %s: %d ms", r.intent, (time.perf_counter() - t0) * 1000)
-        geri.bitti(r.intent)
+        geri.bitti(r.intent, r.speak)
         if r.action == "reset_session":
             kv_set(BRAIN_SESSION_KEY, None)
         if r.urls and device.id is None and load_config().school.open_homework_on_pc:
@@ -555,7 +555,7 @@ async def _answer(text: str, device: Device) -> ChatOut:
 def _is_cevabi(r, device: Device, kaynak: str) -> ChatOut:
     from jarvis.modules import geri
 
-    geri.bitti(r.intent)
+    geri.bitti(r.intent, r.speak)
     msg = _save(Message(device_id=device.id, role="jarvis", text=r.display, speak=r.speak, source=kaynak, intent=r.intent))
     return ChatOut(id=msg.id, ok=True, speak=r.speak, display=r.display, source=kaynak, intent=r.intent, created_at=msg.created_at)
 

@@ -93,8 +93,8 @@ bak("konuşurken dur: işçi meşgulken ve ses sürerken de keser", akis(k, 0.4,
 bekle(k); K.ses.metin = UZUN; K.ses.dur.clear()
 k = yeni(); metin[0] = "yavrularını sütle besler"
 bak("kendi yankısı kesmez (akış)", not akis(k, 4, 0.03))
-sira = iter(["Dur."]); k = yeni(); k.yaz_dur = lambda w: (next(sira, "Dört odacıklı"), True)
-bak("bir anlık 'Dört' → 'Dur' yanılması kesmez", not akis(k, 0.5, 0.0008) and not akis(k, 3, 0.03))
+k = yeni(); k.yaz_dur = lambda w: ("Tamam, dur.", False); metin[0] = "yavrularını sütle"
+bak("ipucusuz dinleme doğrulamazsa kesmez", not akis(k, 0.5, 0.0008) and not akis(k, 3, 0.03))
 K.ses.metin = ""; K.ses.soyle = _soyle
 k = yeni(); k.cevapla = lambda c: (time.sleep(1.2), ("uzun cevap", "uzun cevap"))[1]; metin[0] = "Jarvis, bana memelileri anlat"
 ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); t = time.time()
@@ -105,7 +105,27 @@ kisayol._kay["acik"] = True
 bak("kaydırırken çıplak dur, süre geçse de", wake.addressed("Dur.")[0] and wake.takip("dur artık", False)[0])
 kisayol._kay["acik"] = False
 bak("iş yokken odadaki dur alınmaz", not wake.addressed("Dur.")[0])
+bak("'Durum' sözünün yarısı dur değildir", not wake.yankida_dur("açık dur", "Ultron tam ekran açık. Durum düşünüyorum"))
 bak("yankı + dur", wake.yankida_dur("sütle besler dur", UZUN) and not wake.yankida_dur("sütle besler kedi", UZUN))
+
+# ── Deneme kaydı: yalnız Deniz açınca ──
+from jarvis.router import intents as I  # noqa: E402
+from jarvis.voice import deneme, gorusme  # noqa: E402
+k = yeni(); metin[0] = "anne yemek hazır mı"
+def konus(): ver(k, 3, 0.0008); ver(k, 1.2, 0.03); ver(k, 1, 0.0008); bekle(k)
+konus(); bak("kapalıyken hiçbir şey yazılmaz", deneme.var() == 0)
+I._ctx.set({"phone": False, "model": True, "text": ""})
+bak("Claude kaydı başlatamaz", (I.tek_komut("deneme kaydını başlat"), deneme.acik())[1] is False)
+r = I.route("Jarvis, deneme kaydını başlat"); bak("Deniz başlatır", r and r.intent == "deneme" and deneme.acik(), r)
+konus(); s = (deneme.klasor() / "kayit.jsonl").read_text("utf-8") if deneme.var() else ""
+bak("işlenmeyen söz de sebebiyle yazılır", deneme.var() == 1 and "anne yemek" in s and '"kabul": false' in s, s)
+_g, gorusme.var = gorusme.var, lambda: True; deneme.yaz(b"x"); gorusme.var = _g
+bak("görüşmede yazılmaz", deneme.var() == 1)
+from datetime import datetime, timedelta  # noqa: E402
+deneme.eskiyi_sil(datetime.now() + timedelta(days=9)); bak("bir haftada silinir", deneme.var() == 0 and not (deneme.klasor() / "kayit.jsonl").read_text("utf-8"))
+r = I.route("deneme kaydını bitir"); bak("biter", not deneme.acik() and "bitirdim" in r.speak, r)
+deneme.baslat(); konus(); r = I.route("deneme kayıtlarını sil"); n = deneme.var(); I.route("evet")
+bak("silmeden önce sorar", "sileyim mi" in r.speak and n >= 1 and deneme.var() == 0, (r, n))
 
 # ── Mikrofon seçimi ──
 def dene(rmsler, sure, s=None, t=100.0):

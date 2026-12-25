@@ -59,18 +59,22 @@ def kaydet(ad: str, cumle: str | None) -> None:
         log.exception("Geri alma kaydı")
 
 
-def bitti(niyet: str | None) -> None:
+def bitti(niyet: str | None, soz: str = "") -> None:
     """İstek bitti: bir şey değiştiren ama tersini bırakmayan iş de sıraya girsin."""
+    if soz.startswith(("Durdum", "Görevi durdurdum", "Tamam, göreve")):  # durdurmak yeni bir iş değil: "geri aç" önceki sekmeyi bulsun
+        return
     if niyet in OLMAZ and not any(x["g"] == _istek.get() for x in _oku()):
         kaydet(OLMAZ[niyet], None)
 
 
-def al() -> str:
+def al(fiil: str = "") -> str:
+    """fiil "aç": en son KAPATILAN şey ("geri aç"), arada başka iş olsa da; yoksa son iş."""
     from jarvis.router import intents, liste
 
     with _kilit:
         v = [x for x in _oku() if time.time() - x["t"] < SURE]
-        son = [x for x in v if v and x["g"] == v[-1]["g"]]
+        hedef = next((x for x in reversed(v) if x["c"] and x["c"].endswith(f" {fiil}")), None) if fiil else None
+        son = [x for x in v if x["g"] == (hedef or v[-1])["g"]]
         _yaz([x for x in v if x not in son])
     if not son:
         return "Son on beş dakikada geri alacağım bir şey yapmadım."

@@ -137,7 +137,7 @@ def kaydir(yon: int, hiz: int = 1) -> str:
             _kay["acik"] = False
 
     threading.Thread(target=is_, daemon=True, name="kaydir").start()
-    return "Kaydırıyorum. Dur deyince dururum."
+    return "Kaydırıyorum."
 
 
 def kaydir_hiz(fark: int) -> str | None:

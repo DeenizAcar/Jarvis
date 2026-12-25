@@ -10,6 +10,7 @@ import importlib.util
 import io
 import logging
 import os
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -140,12 +141,21 @@ KISA = "Dur. Sus. Yeter. Jarvis, dur. Tamam, dur."
 
 
 def dur_duy(data: bytes) -> tuple[str, bool]:
-    """(metin, emin mi): 1,5 sn'lik parçada durdurma sözü aranır. Tek deneme, ~0,2 sn."""
+    """(metin, kesin mi): 1,5 sn'lik parçada durdurma sözü aranır. İpucu, Jarvis'in kendi sözlerini de "Dur" yaptırıyor (33 cümlenin 6'sı, 25 Ara):
+    ipucusuz ikinci dinleme de aynı sözü duyarsa kesindir (0/33)."""
     with _lock:
         model = _ensure()
-        s = list(model.transcribe(_decode(data)[0], language="tr", beam_size=5, vad_filter=False, condition_on_previous_text=False,
-                                  temperature=0.0, max_new_tokens=24, initial_prompt=KISA)[0])
-    return " ".join(x.text.strip() for x in s), bool(s) and s[0].avg_logprob > -0.9
+        pcm = _decode(data)[0]
+
+        def bak(**k):
+            s = list(model.transcribe(pcm, language="tr", beam_size=5, vad_filter=False, condition_on_previous_text=False,
+                                      temperature=0.0, max_new_tokens=24, **k)[0])
+            return " ".join(x.text.strip() for x in s) if s and s[0].avg_logprob > -0.9 else ""
+
+        metin = bak(initial_prompt=KISA)
+        if not re.search(r"\b(?:dur|sus|yeter)", metin.lower()):
+            return metin, False
+        return metin, bool(re.search(r"\b(?:dur|dursana|durdur|sus|yeter)\b", bak().lower()))
 
 
 def _run(model, pcm, vad: bool = True, komut: bool = False) -> tuple[str, float]:
@@ -199,7 +209,7 @@ def transcribe(data: bytes, vad: bool = True) -> Transcript:
         text, supheli = uydurma.temizle(text)
         if len(text) < ham:  # metin loglanmaz: hitap edilmeyen konuşma olabilir
             log.info("Uydurma/tekrar elendi: %d → %d karakter", ham, len(text))
-        text = sozluk.duzelt(text)
+        text = re.sub(r"^(\W*(?:Jarvis|Ultron)\W+(?:bana|bize)\b.*\banlat)tı(\W*)$", r"\1\2", sozluk.duzelt(text))  # "bana memelileri anlattı" (25 Ara)
 
         unsure = bool(text) and (supheli or conf < MIN_AVG_LOGPROB or any(h in tr_lower(text) for h in _HALLUCINATIONS))
         return Transcript(text, len(pcm) / 16000, int((time.monotonic() - started) * 1000), _device,

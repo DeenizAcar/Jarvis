@@ -246,16 +246,18 @@ def _kisayol(t: str):
 
 
 _SUREKLI = {"sürekli", "devamlı", "durmadan", "otomatik", "yavaş", "yavaşça", "hızlı", "hızlıca", "aşağı", "aşağıya", "yukarı", "yukarıya", "doğru", "kaydır", "kay",
-            "sayfayı", "sayfada", "ekranı", "şekilde", "bir", "biraz"}
+            "sayfayı", "sayfada", "ekranı", "şekilde", "bir", "biraz", "iki", "üç", "kat", "katı", "buçuk", "hızla", "hızlanarak", "yavaşlayarak", "kaydırma", "kaydırmaya", "devam", "et"}
 
 
 def _kaydir(t: str):
     from jarvis.modules import kisayol
 
     s = set(t.split())
-    if not s <= _SUREKLI or not s & {"sürekli", "devamlı", "durmadan", "otomatik", "yavaş", "yavaşça"}:
+    if s & {"kaydırma", "kaydırmaya"} and not {"devam", "et"} <= s:  # "aşağı kaydırma" = kaydırma!
         return None
-    return _say("kaydir", kisayol.kaydir(1 if s & {"yukarı", "yukarıya"} else -1, 0 if s & {"yavaş", "yavaşça"} else 3 if s & {"hızlı", "hızlıca"} else 1))
+    if not s <= _SUREKLI or not s & {"devam", "hızlı", "hızlıca", "hızla", "hızlanarak", "sürekli", "devamlı", "durmadan", "otomatik", "yavaş", "yavaşça"}:
+        return None
+    return _say("kaydir", kisayol.kaydir(1 if s & {"yukarı", "yukarıya"} else -1, 0 if s & {"yavaş", "yavaşça"} else 3 if s & {"hızlı", "hızlıca", "hızla", "hızlanarak"} else 1))
 
 
 def _kaydir_hiz(t: str):
@@ -304,7 +306,7 @@ def _pano(_: str):
 
 
 INTENTS: list = [
-    ("kaydir", re.compile(r"^(?=.*\b(?:kaydır|kay)$|.*\bkaydır\b)(?=.*\b(?:aşağı|yukarı)).+$"), _kaydir),
+    ("kaydir", re.compile(r"^(?=.*\b(?:kaydır|kay)$|.*\bkaydır\b|.*\bkaydırma(?:ya)? devam et$)(?=.*\b(?:aşağı|yukarı)).+$"), _kaydir),
     ("kaydir", re.compile(r"^(?:(?:biraz|daha|çok|iyice|şimdiki|şu anki|haline|halinin|halinden|hızını|hızının|kaydırmayı|onu|bunu|bir|iki|üç|dört|buçuk|\d(?:[.,]\d)?|kat|katı|katına|kadar) )*(?:hızlı|hızlan|hızlandır|yavaş|yavaşla|yavaşlat)(?: kaydır)?$"), _kaydir_hiz),
     ("kaydir", re.compile(r"^(?:tamam |artık )?(?:kaydırmayı (?:durdur|bırak|kes|kapat)|kaydırma)(?: artık)?$"), _kaydir_dur),
     ("ayni_sekme", _AYNI, _ayni),

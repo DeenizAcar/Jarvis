@@ -135,5 +135,11 @@ ok("kurama = Chrome", apps.ALIASES["kurama"] == "google chrome")
 for c in ("bilgisayarı kapattı", "Ultron, bilgisayarımı kapattı", "Ultron, bizim pcyi kapattı"):
     H.reset(); r = I.route(c)
     ok(f"anlatı bilgisayarı kapatmaz: {c}", not H.calls and (r is None or r.intent not in ("pc_guc", "pc_guc_onay")), r, H.calls)
+# ── 19:50 denemesi ──
+for c in ("Sürekli aşağı kaydırma devam et.", "Ultron, iki kat hızlanarak aşağıya kaydır.", "Aşağı kaydır yavaş yavaş."):
+    K._kay["acik"] = False; r = I.route(c); ok(f"ajansız: {c}", r and r.intent == "kaydir" and K._kay["acik"], r)
+K._kay["acik"] = False; r = I.route("aşağı kaydırma"); ok("'aşağı kaydırma' kaydırmaz", not K._kay["acik"], r)
+geri.yeni(); I.route("sekmeyi kapat"); geri.yeni(); geri.bitti("ajan", "Durdum."); geri.yeni(); geri.bitti("ajan", "Başlıyorum."); bas.clear(); r = I.route("geri aç")
+ok("araya görev ve dur girse de geri aç sekmeyi açar", bas == ["ctrl+shift+t"], bas, r)
 print("\nHATALI:", bad)
 sys.exit(bool(bad))

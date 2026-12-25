@@ -1,5 +1,8 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
+## DENEME KAYDI (25 Ara, 20:15)
+- [ ] "Jarvis, deneme kaydını başlat" → normal kullan (duymadıklarını tekrar et) → "deneme kaydını bitir" → Claude'a haber ver.
+
 ## KISA TEKRAR (25 Ara, 19:50): yalnız düzelenler, ~3 dakika
 - [ ] 1. "Ultron, GitHub Desktop'ı aç", "Ultron, yan monitörüme Claude'u aç" → doğru duymalı.
 - [ ] 2. "Yeni sekme aç" → "YouTube'a gir" → aynı sekmede açılmalı.
