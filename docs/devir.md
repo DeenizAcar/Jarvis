@@ -25,6 +25,10 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **26 Ara 03:30 gece işi, DOĞAL SÖYLEYİŞ** (yalnız PC, APK gerekmez): `message` tablosunda Claude'a giden 158 söz bugünkü kodla yeniden denendi; cevabı zaten Jarvis'te olanlar yerele alındı
+  (`router/ek_dogal.py`): "yarın dersim var mı", "sınav sonuçlarım açıklanmış mı", "devamsızlıktan kalır mıyım", "ışığı yüzde ona al", "iyi geceler, PC'yi kapat" (kapatmayı yine sorar). Yeni cevap: "mont giyeyim mi" (`commands.giyim`).
+  Ölçüm: doğru komut 356 → 366 / 382; 38 test dosyası geçti. **Denenmedi:** gerçek sesle. Servis yeniden başlatılmadı, yeni kod bilgisayar açılınca yüklenir. Sıradaki yine: Deniz'in `docs/test-listesi.md` en baştaki 11 maddesi.
+
 - **26 Ara gece, GitHub release 0.8.6 + PC kurulum dosyası** (Deniz istedi; CLAUDE.md "PC kurulum dosyası"). Release'te APK ve `Jarvis-Kurulum-0.8.6.exe`. Denendi (bu PC'de, sessiz kurulum, ayrı klasör):
   sıfırdan indirerek kurma (208 sn), sunucu ve ekran kartlı ses tanıma, kart yokmuş gibi kurma ve işlemcide ses tanıma, çalışırken güncelleme (hafıza ve ayar kaldı), kaldırma. **Denenmedi:** başka bir bilgisayar,
   sihirbazın pencereleri elle, kısayoldan servisi açıp konuşma (bu PC'de geliştirme servisi açık olduğu için ikinci servis başlamaz). Release'ler elle açılıyor.

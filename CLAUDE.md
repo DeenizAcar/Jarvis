@@ -545,6 +545,10 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - Kısayol `jarvis-service.exe --hud` (servisi gerekirse başlatır, HUD'u açar). Durdurma olayı bütün kopyalarda ortak: bu PC'de geliştirme servisi açıkken kurulu kopya ikinci servis başlatmaz.
 - Koda yeni sabit yol (`C:\GitHub\…`) yazma: `SERVER_DIR`'den türet. `server/data` ve `config.toml` dışında kurulu klasöre veri yazan bir şey eklersen `[InstallDelete]`'e bak.
 
+## Doğal söyleyiş (26 Ara gece, test `tests/test_dogal.py`)
+- `router/ek_dogal.py` yeni iş yapmaz, gündelik cümleyi var olan işe çevirir. Kalıp bütün cümleyi ister; yeni kalıpta aynı sözcükleri taşıyan ama komut olmayan cümleleri `YOK` listesine ekle.
+  "İzmir'de hava" yalnız ayardaki şehirse yereldir, başka şehir Claude'a gider.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

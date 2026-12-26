@@ -507,7 +507,7 @@ kisayol|yeni sekme aç
 -|masaüstü bilgisayar mı laptop mu
 -|yazıcı ayarları nasıl yapılır
 -|bu akşam ne yesek
--|yarın ne giysem
+hava|yarın ne giysem
 -|bugün çok yoruldum
 -|ne var ne yok
 -|chrome aç please
@@ -669,7 +669,7 @@ youtube|youtube aç ve sesi aç|vol
 -|ışık yandı
 -|ışıkları görüyor musun
 -|sesin çok güzel
--|sesimi duyuyor musun
+ping|sesimi duyuyor musun
 -|müzik çok güzel
 -|müzik dinlemeyi seviyorum
 -|bu oyunu açma sebebim sıkılmam

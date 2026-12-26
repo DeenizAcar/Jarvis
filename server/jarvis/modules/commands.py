@@ -475,6 +475,22 @@ def weather(day: int = 0) -> str:
     return f"Yarın {c.weather_city}'de {desc}; en yüksek {hi}, en düşük {lo} derece{rain_s}."
 
 
+def giyim(day: int = 0) -> str:
+    """"Mont giyeyim mi": önce karar, sonra dayandığı hava. Ölçü günün en yükseği ile en düşüğünün ortası."""
+    from jarvis.config import load_config
+
+    c = load_config().pc
+    d = _hava_al(c)
+    g = d["daily"]
+    hi, lo = round(g["temperature_2m_max"][day]), round(g["temperature_2m_min"][day])
+    yagis = (g.get("precipitation_probability_max") or [None, None])[day] or 0
+    orta = (hi + lo) / 2
+    ne = ("Kalın mont giy" if orta < 8 else "Mont giy" if orta < 14 else "Ceket ya da hırka yeter" if orta < 20 else
+          "Mont gerekmez, akşam için ince bir şey al" if orta < 25 else "Mont gerekmez, ince giyin")
+    return f"{ne}{', şemsiye de al' if yagis >= 50 else ''}. {'Yarın' if day else 'Bugün'} {c.weather_city}'de en yüksek {hi}, en düşük {lo} derece" \
+           + (f", yağış ihtimali yüzde {yagis}." if yagis >= 20 else ".")
+
+
 # --- Pencereler: açıksa öne getir, monitöre yerleştir (16 Ara, Deniz: "yan monitöre Spotify'ı aç") ---------------
 HUD_TITLE = "Jarvis"  # HUD penceresi (Edge --app) hiçbir zaman taşınmaz/öne getirilmez
 
