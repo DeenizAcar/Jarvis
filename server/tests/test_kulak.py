@@ -140,6 +140,48 @@ s, g, t = dene([0.001, 1e-5, 0.001], 60); bak("varsayılan çalışıyorsa deği
 s, g, t = dene([1e-5, 1e-5, 3e-5], 200); bak("hepsi sessizse dönüp durmaz", s.no == 1 and len(g) <= 3, g)
 s, g, t = dene([0.001, 0.001, 0.001], 400, (lambda s: (setattr(s, "no", 1), s)[1])(K.Secici(lambda: 2))); bak("5 dk sonra varsayılana döner", g == [-1], g)
 
+# ── Yedekteyken varsayılan uyanırsa (27 Ara: sessiz odada boğuk mikrofona geçip orada kaldı) ──
+import numpy as np
+_k = lambda g: np.full(K.KARE, g, np.float32)
+n = K.Nobetci(); bak("varsayılan sessizken yedekte kalır", all(n.kare(_k(0.0)) is None for _ in range(100)) and len(n.on) == n.SAKLA)
+bak("tek tıkırtı döndürmez", n.kare(_k(0.03)) is None and n.kare(_k(0.0)) is None)
+r = [n.kare(_k(0.03)) for _ in range(2)]; bak("ses verince sözün başıyla döner", r[0] is None and len(r[1]) == n.SAKLA, [x and len(x) for x in r])
+
+
+class _SahteMik:
+    """0-1: tam sıfır, varsayılan "söz" verilince konuşur; 1 her zaman gürültülü."""
+    acik, soz = [], []
+
+    def ac(self, no=-1): self.no = no; _SahteMik.acik.append(no); return self
+    def kareler(self):
+        if self.no == -1: return [_SahteMik.soz.pop(0)] if _SahteMik.soz else [_k(0.0)]
+        return [_k(0.0002 if self.no else 0.0)]
+    def kapat(self): _SahteMik.acik.remove(self.no)
+
+
+class _Bitti(BaseException): ...
+
+
+eski = K.Mikrofon, K.ctypes, K.time.sleep
+saat, adim = [1000.0], [0]
+def _uyu(sn):
+    adim[0] += 1
+    if adim[0] == 400: _SahteMik.soz[:] = [_k(0.0)] * 2 + [_k(0.03)] * 20 + [_k(0.0)] * 20
+    if adim[0] > 470: raise _Bitti
+from types import SimpleNamespace as _NS
+k = yeni(); metin[0] = "Jarvis, saat kaç?"; n0 = len(komut); K.acik(True)
+gordu = []; asil_besle = k.besle; k.besle = lambda f: (gordu.append((k.aygit, float(f.max()))), asil_besle(f))
+zaman = K.time
+K.Mikrofon, K.ctypes = _SahteMik, _NS(WinDLL=lambda _: _NS(waveInGetNumDevs=lambda: 2))
+K.time = _NS(monotonic=lambda: 1000 + zaman.monotonic() * 0 + adim[0] * 0.064, sleep=_uyu)
+try: k.calis()
+except _Bitti: pass
+finally: K.Mikrofon, K.ctypes, K.time = eski[0], eski[1], zaman
+bak("sessiz odada yedeğe geçmişti", any(a == 1 for a, _ in gordu), {a for a, _ in gordu})
+sozlu = [a for a, g in gordu if g > 0.02]
+bak("sözün tamamı varsayılandan alındı", len(sozlu) == 20 and set(sozlu) == {-1}, sozlu)
+bak("yalnız varsayılan açık kaldı", _SahteMik.acik == [-1], _SahteMik.acik)
+
 # ── Tab tuşu ──
 def tab(**k):
     o, g = [], []

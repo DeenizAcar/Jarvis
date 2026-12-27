@@ -128,6 +128,24 @@ class Secici:
         return degisti
 
 
+class Nobetci:
+    """Yedek mikrofondayken varsayılan da açık durur; ses verdiği an ona dönülür ve sözün başı ondan alınır.
+    27 Ara: Windows'un gürültü bastırması sessiz odada tam sıfır veriyor, `Secici` bunu kapalı kulaklık sanıp boğuk mikrofona geçti;
+    Deniz'in 20 cümlesinin neredeyse hiçbiri anlaşılmadı."""
+
+    SAKLA = 20  # kare, ~1,3 sn
+
+    def __init__(self):
+        self.on, self.sesli = [], 0
+
+    def kare(self, f) -> list | None:
+        """Varsayılan mikrofondan bir kare → uyandıysa biriken kareler."""
+        self.on = (self.on + [f])[-self.SAKLA:]
+        rms = math.sqrt(float((f * f).mean())) if len(f) else 0.0
+        self.sesli = self.sesli + 1 if rms > MIN_RMS else 0
+        return self.on if self.sesli >= 2 else None
+
+
 def _wav(pcm) -> bytes:
     import numpy as np
 
@@ -652,24 +670,64 @@ class Kulak:
 
                 kure.durum("thinking")
 
+    def asila_don(self, kareler: list) -> None:
+        """Varsayılan mikrofon ses verdi: yedekten alınan parça atılır, aynı sözün varsayılandan geleni işlenir."""
+        self.aygit, self.gecmis, self.on, self.erken = -1, [], [], None
+        self.parca, self.sessiz, self.sesli = ([] if self.tab is not None else None), 0.0, 0.0
+        self._canli_sil()
+        for f in kareler:
+            self.besle(f)
+
     # Sürekli çalışan döngü
     def calis(self) -> None:
-        mik = None
+        mik = asil = None  # asil: yedekteyken arkada açık duran varsayılan mikrofon
+        nobet, asil_t = Nobetci(), -1e9
+
+        def birak() -> None:
+            nonlocal asil
+            if asil:
+                asil.kapat()
+                asil = None
+
         sec = Secici(lambda: ctypes.WinDLL("winmm").waveInGetNumDevs())
         while True:
             try:
                 istenen = self.tab is not None or (self.dinlemeli() and not self.hud_dinliyor())
                 if not istenen:
+                    birak()
                     if mik:
                         mik.kapat()
                         mik = None
                     time.sleep(0.1)
                     continue
                 if mik is None:
+                    if sec.no == -1:
+                        birak()
                     mik = Mikrofon().ac(sec.no)
+                    if self.aygit != sec.no:
+                        log.info("Mikrofon değişti: %d → %d", self.aygit, sec.no)
                     self.aygit = sec.no
                     sec.acildi(time.monotonic())
                     self.gecmis = []
+                if sec.no != -1 and asil is None and time.monotonic() - asil_t > 10:
+                    asil_t, nobet = time.monotonic(), Nobetci()
+                    try:
+                        asil = Mikrofon().ac(-1)
+                    except OSError:
+                        asil = None
+                if asil:
+                    ka, uyandi = asil.kareler(), None
+                    if ka is None:
+                        birak()
+                    for f in ka or ():
+                        uyandi = nobet.kare(f) or uyandi
+                    if uyandi:
+                        log.info("Mikrofon değişti: %d → -1 (varsayılan ses verdi)", sec.no)
+                        mik.kapat()
+                        mik, asil, sec.no = asil, None, -1
+                        sec.acildi(time.monotonic())
+                        self.asila_don(uyandi)
+                        continue
                 k = mik.kareler()
                 if k is None:
                     mik.kapat()

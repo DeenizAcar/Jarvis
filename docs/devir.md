@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **27 Ara 06:14 Ultron denemesi: 31 parçanın hepsi BOĞUK mikrofondan (aygıt 1) alınmış, sonuçlar Ultron'u ölçmez.** Gürültü bastırma sessiz odada tam sıfır verince `Secici` iyi mikrofonu ölü sanıp geçmiş.
+  Düzeltme dalda (`kulak.Nobetci`): varsayılan ses verdiği an ona dönülür; PC'de DENENMEDİ, günlükte "Mikrofon değişti" yazar. Yanlış duyma yüzünden takvimden sınav silmeyi 3 kez denedi (silinen yok) ve ışığı kapattı.
+  Deniz'e sorulacak: Ultron silmeden önce sorsun mu?
 - **27 Ara 05:49 deneme kaydı incelendi, düzeltmeler dalda, PC'de DENENMEDİ** (`tests/test_rapor27.py`). Soru okunurken "evet/hayır" atılıyordu; "yeni sekme açtım" sonucu görmeden söyleniyordu (sekmenin neden açılmadığı
   kesin değil, günlükte artık "Yeni sekme (chrome.exe): açıldı/AÇILMADI" yazar); "YouTube'u kapat" YouTube'da "penceresine geç" aratıyordu. Chrome KAPATMA kayıtta hiç yok, 20 denemelik hedef hâlâ bekliyor.
 - **27 Ara, SAĞLAMLAŞTIRMA turu başladı (buluttan, dal `claude/practical-tesla-91l759`, main'de DEĞİL).** Deniz'in kararı: yeni özellik, yeni ses ve görünüm durdu; OpenUltron'a geçilmeyecek, Jarvis hayalindeki yere gelsin.

@@ -1,5 +1,8 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
+## BOĞUK MİKROFON (27 Ara): Ultron testinden ÖNCE, 1 dakika
+- [ ] Deneme kaydını başlat, 1 dakika hiç konuşma, sonra "Jarvis, saat kaç" ve "Jarvis, hava nasıl" → ikisini de ilk seferde anlamalı.
+
 ## 27 ARA KAYDININ DÜZELTMELERİ: 6 cümle, ~2 dakika
 - [ ] 1. Chrome açıkken "Jarvis, yeni sekme aç" (3 kez) → açılmalı; açılmazsa "açılmadı" DEMELİ, "açtım" değil.
 - [ ] 2. YouTube öndeyken "Jarvis, YouTube'u kapat" → sekmesi kapanmalı.
