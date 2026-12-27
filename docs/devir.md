@@ -25,6 +25,8 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **27 Ara 05:49 deneme kaydı incelendi, düzeltmeler dalda, PC'de DENENMEDİ** (`tests/test_rapor27.py`). Soru okunurken "evet/hayır" atılıyordu; "yeni sekme açtım" sonucu görmeden söyleniyordu (sekmenin neden açılmadığı
+  kesin değil, günlükte artık "Yeni sekme (chrome.exe): açıldı/AÇILMADI" yazar); "YouTube'u kapat" YouTube'da "penceresine geç" aratıyordu. Chrome KAPATMA kayıtta hiç yok, 20 denemelik hedef hâlâ bekliyor.
 - **27 Ara, SAĞLAMLAŞTIRMA turu başladı (buluttan, dal `claude/practical-tesla-91l759`, main'de DEĞİL).** Deniz'in kararı: yeni özellik, yeni ses ve görünüm durdu; OpenUltron'a geçilmeyecek, Jarvis hayalindeki yere gelsin.
   Yol: en çok kullandığı 10 komut sırayla, her biri PC'de 20 denemede en az 19 tutmadan sıradakine geçilmez. **1. komut: uygulama aç/kapat/öne getir**, kod yazıldı (CLAUDE.md "Sağlam aç/kapat").
   **Denenmedi:** gerçek Windows'ta hiç çalıştırılmadı (bulut Linux'tu, masaüstü sahteydi). Sıradaki: Deniz `docs/test-listesi.md` en baştaki denemeyi yapar; olmayan varsa `service.log` ve deneme kaydıyla

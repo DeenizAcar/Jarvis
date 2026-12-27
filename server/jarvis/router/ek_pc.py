@@ -232,10 +232,10 @@ def _sil_evet(_: dict):
 
 _KISA = re.compile(r"^(?:bu |şu |öndeki |açık )?(?:(?P<a>sekmeyi kapat|kapanan sekmeyi (?:geri )?aç|yeni sekme aç|sonraki sekme|önceki sekme|sayfayı yenile|önceki sayfa|sonraki sayfa|"
                    r"aşağı kaydır|yukarı kaydır|esc bas|pencereyi (?:büyüt|küçült|eski boyutuna getir))|(?P<e>sonraki sekmeye geç|önceki sekmeye geç|sayfayı aşağı kaydır|"
-                   r"sayfayı yukarı kaydır|tam ekran yap|esc ?(?:ye|e) bas|sekmeyi geri aç|"
+                   r"sayfayı yukarı kaydır|tam ekran yap|esc ?(?:ye|e) bas|sekmeyi geri aç|kapat sekmeyi|"
                    r"(?:(?:bana|bir|bi|tane|başka|boş|yeni) )+sekme aç))$")
 _ES = {"sonraki sekmeye geç": "sonraki sekme", "önceki sekmeye geç": "önceki sekme", "sayfayı aşağı kaydır": "aşağı kaydır", "sayfayı yukarı kaydır": "yukarı kaydır",
-       "tam ekran yap": "pencereyi büyüt", "sekmeyi geri aç": "kapanan sekmeyi aç"}
+       "tam ekran yap": "pencereyi büyüt", "sekmeyi geri aç": "kapanan sekmeyi aç", "kapat sekmeyi": "sekmeyi kapat"}
 
 
 def _kisayol(t: str):
@@ -363,6 +363,39 @@ _SEKME_NO = re.compile(r"^(?:(?:chrome|chromeun|chromeda|tarayıcının|tarayıc
 _PENCERE = re.compile(r"^(?P<x>.{2,30}?) (?:penceresine |uygulamasına )?(?:geri )?(?:gel|dön|geç)$")
 
 
+def _pencere_boyut(t: str):
+    """"Chrome'u küçült" (27 Ara: Claude'a gidip 8 sn sürmüştü)."""
+    from jarvis.modules import commands
+
+    m = _BOYUT.match(t)
+    ad = commands.pencere_boyut(m.group("x"), 6 if m.group("f") == "küçült" else 3)
+    return _say("pencere", f"{ad} penceresini {'küçülttüm' if m.group('f') == 'küçült' else 'büyüttüm'}.") if ad else None
+
+
+_BOYUT = re.compile(r"^(?!.*\b(?:pencere|yazı|sayfa|küre|ekran|resim|resmi)\w*)(?P<x>\S+(?: \S+){0,2}?[ıiuü]) (?P<f>küçült|büyüt)$")
+_SITE_KAPAT = re.compile(r"^(?P<x>youtube|netflix|twitch|reddit|instagram|gmail|trendyol|hepsiburada|linkedin)(?:yi|yı|yu|i|ı|u|ü)? kapat$")
+
+
+def _site_kapat(t: str):
+    from jarvis.modules import kisayol
+
+    x = _SITE_KAPAT.match(t).group("x")
+    return _say("kisayol", kisayol.site_kapat(x) or f"{'YouTube' if x == 'youtube' else x.capitalize()} şu an önde görünen bir sekmede değil. Sekmesine geçersen kapatırım.")
+
+
+_CIPLAK_MON = re.compile(r"^(?:(?:onu|bunu|şunu|şimdi|tamam) )*(?P<m>yan|ana|ön|öbür|diğer|sol|sağ|ikinci|birinci) (?:monitöre|monitörüme|ekrana|ekranıma) (?:taşı|al|at|geçir|götür)$")
+
+
+def _son_monitor(t: str):
+    """"Spotify'ı ön monitöre taşı" → "yan monitöre taşı": az önce sözü geçen uygulama (27 Ara: ekran görevi teklif ediyordu)."""
+    from jarvis.router import ek_gunluk, intents
+
+    niyet, metin = ek_gunluk._son_is()
+    x = re.match(r"(?:Açtım|Başlattım): (.+?)(?: ama .*|\.?)$|(.+?) zaten açıktı|(.+?) (?:ana|yan) monitörde\.$|(.+?) önde\.$", metin) if niyet in ("uygulama", "yerlesim") else None
+    ad = next((g for g in x.groups() if g), "") if x else ""
+    return intents._match(f"{intents.normalize(ad)} {_CIPLAK_MON.match(t).group('m')} monitöre taşı") if ad and "," not in ad else None
+
+
 def _onde(r) -> str:
     return f"{r.ad} önde." if r.durum == "onde" else f"{r.ad} açık ama öne getiremedim."
 
@@ -403,6 +436,9 @@ INTENTS: list = [
     ("tikla", _TIKLA, _tikla),
     ("kisayol", _SEKME_NO, _sekme_no),
     ("pencereye", _PENCERE, _pencereye),
+    ("pencere", _BOYUT, _pencere_boyut),
+    ("kisayol", _SITE_KAPAT, _site_kapat),
+    ("yerlesim", _CIPLAK_MON, _son_monitor),
     ("ajan_ek", re.compile(r"^göreve ekle .+$"), _gorev_ek),
     ("pano", re.compile(r"^(?:jarvis'?i?n? |ultron'?u?n? |senin )?(?:hud|hud'?u|panoyu|pano|panonu|panelini)(?: ekranını)? (?:aç|göster|getir)$"), _pano),
     ("kisayol", _KISA, _kisayol),

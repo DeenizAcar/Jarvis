@@ -245,6 +245,11 @@ def kes(text: str, okunan: str, emin: bool = False) -> tuple[bool, str]:
         return False, ""
     if dur:
         return True, ""
+    # Soru okunurken verilen cevap (27 Ara: "Evet" ve "Hayır" atılıyordu). Soruda bu sözcük geçiyorsa yukarıda yankı sayılıp elenir
+    if emin and t in ("evet", "hayır", "iptal", "vazgeç"):
+        from jarvis.router import pending
+
+        return (True, text.strip()) if pending.peek() else (False, "")
     ok, komut = addressed(text)
     if ok:
         return (True, komut) if komut and len(normalize(komut).split()) <= 25 else (False, "")
@@ -252,7 +257,7 @@ def kes(text: str, okunan: str, emin: bool = False) -> tuple[bool, str]:
     from jarvis.voice import gorusme
 
     w = t.split()
-    if emin and not gorusme.var() and sum(x in soz for x in w) * 2 < len(w) and istek_gibi(text):
+    if emin and (len(w) > 1 or t in _TEK) and not gorusme.var() and sum(x in soz for x in w) * 2 < len(w) and istek_gibi(text):
         return _adsiz_kabul(text)
     return False, ""
 

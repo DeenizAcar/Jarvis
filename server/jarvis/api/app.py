@@ -539,7 +539,7 @@ async def _answer(text: str, device: Device, akis=None) -> ChatOut:
             from jarvis.router import pending
 
             pending.ask("agent_task", task=reply.computer_task, phone=phone)
-            said = f"Bunu ekranda yapayım mı: {reply.computer_task}? Evet dersen başlarım."
+            said = f"Bunu ekranda yapayım mı: {reply.computer_task}?"
         msg = _save(Message(device_id=device.id, role="jarvis", text=said, speak=said, source="claude", intent="ajan"))
         return ChatOut(id=msg.id, ok=True, speak=said, display=said, source="claude", intent="ajan",
                        created_at=msg.created_at)

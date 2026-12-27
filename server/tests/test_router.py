@@ -202,7 +202,7 @@ CASES = [
     ("kaç testim var", "odev", None),
     ("bluetooth'u aç", "ayar", ("shell", "ms-settings:bluetooth")),
     ("Spotify'ı aç", "uygulama", ("app", "spotify")),
-    ("YouTube'u kapat", None, None),
+    ("YouTube'u kapat", "kisayol", None),  # 27 Ara: görünen sekmesini kapatır, YouTube AÇMAZ
     ("YouTube'da ne izleyebilirim", None, None),
     ("ışığı aç, sonra müziği çal", "isik", ("light", 100)),
     ("ışığı kapat ve sonra müziği durdur", "isik", ("pause",)),

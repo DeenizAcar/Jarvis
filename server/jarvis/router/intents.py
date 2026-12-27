@@ -571,7 +571,7 @@ def _yt_query(t: str) -> str | None:
     if not m or len(m.group("q").split()) > 5:
         return None
     q = m.group("q")
-    return None if _YT_DEGIL.search(q) or _YT_CUMLE.search(q) or _ANLATI.search(q) else q
+    return None if q in ("penceresine geç", "sekmesine geç") or _YT_DEGIL.search(q) or _YT_CUMLE.search(q) or _ANLATI.search(q) else q
 
 
 def _youtube(t: str) -> RouterReply | None:
@@ -920,7 +920,7 @@ def _ajan(t: str) -> RouterReply | None:
         from jarvis.router import pending
 
         pending.ask("agent_task", task=task, phone=False)
-        return _say("ajan", f"Bunu ekranda yapayım mı: {task}? Evet dersen başlarım.")
+        return _say("ajan", f"Bunu ekranda yapayım mı: {task}?")
     return _say("ajan", agent.start(task, from_phone=_original["phone"]))
 
 
@@ -1931,6 +1931,8 @@ def _variants(t: str) -> list[str]:
     if m := re.match(r"^(?!.*\b(?:bilgisayar|pc|laptop|sistem|makine))(.{3,40}(?:[ıiuü])) (kapat|başlat|azalt)tı$", t):
         # Whisper "kapat"ı böyle yazıyor: "geri bildirim merkezini kapattı". Güç hariç: "bilgisayarı kapattı" bir anlatı olabilir, Ultron onay sormaz
         out.append(f"{m.group(1)} {m.group(2)}")
+    if m := re.match(r"^(.{3,30}[ıiuü] (?:küçült|büyüt))tü$", t):  # "Chrome'u küçült" → "küçülttü" (27 Ara)
+        out.append(m.group(1))
     if m := re.match(r"^(.{4,}?) (?:diyorum|dedim)(?: sana)?$", t):  # "iki kat daha hızlandır diyorum sana"
         out += [m.group(1), *_simplify(m.group(1))]
     return [v for v in dict.fromkeys(x.strip() for x in out) if v and v != t]

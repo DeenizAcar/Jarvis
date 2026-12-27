@@ -290,7 +290,7 @@ isik|ışığı kapat ve iyi geceler|('light', 0)
 -|youtube'u açma
 -|youtube açma
 -|youtube'u açmasana
--|youtube'u kapat
+kisayol|youtube'u kapat
 -|spotify açma
 -|discord'u açma
 -|chrome'u kapatma

@@ -1,5 +1,13 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
+## 27 ARA KAYDININ DÜZELTMELERİ: 6 cümle, ~2 dakika
+- [ ] 1. Chrome açıkken "Jarvis, yeni sekme aç" (3 kez) → açılmalı; açılmazsa "açılmadı" DEMELİ, "açtım" değil.
+- [ ] 2. YouTube öndeyken "Jarvis, YouTube'u kapat" → sekmesi kapanmalı.
+- [ ] 3. "Jarvis, Chrome'u küçült" → hemen küçülmeli.
+- [ ] 4. "Jarvis, Spotify'ı ön monitöre taşı", sonra "yan monitöre taşı" → soru sormadan taşımalı.
+- [ ] 5. "Jarvis, bilgisayarda hesap makinesini aç ve 56 çarpı 96 yap"; soru sorarsa o konuşurken "Evet" → ikinci kez söyletmemeli.
+- [ ] 6. "Kaydı durdur" → deneme kaydı bitmeli.
+
 ## SAĞLAM AÇ/KAPAT (27 Ara): 20 deneme, ~5 dakika
 "Jarvis, deneme kaydını başlat" de, sonra şu dördünü sırayla 5 kez söyle. Her seferinde olduysa bir çentik at; hedef 20'de 19.
 - [ ] 1. "Jarvis, Chrome'u aç" (kapalıyken) → açılıp öne gelmeli.

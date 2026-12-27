@@ -553,6 +553,7 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - **Sonucu görmeden "yaptım" deme.** `apps.open_app` ve `commands.bring_existing` → `Acilis(ad, durum)` ("onde" | "arkada" | "yok"), `apps.close_app` → `Kapanis(ad, kapanan, kalan)`; cevap cümlesi `.soz()`.
   Kapatma en çok 4 sn beklenir; kapanmayan pencereye ikinci kez "kapan" denmez (kaydetme sorusunu yanıtlamış olabiliriz), öne getirilip söylenir.
 - `winio.bring_to_front` önce öndeki pencerenin girdisine bağlanır (Open Ultron'dan uyarlandı), Alt tuşu yalnız yedek; dönüşü gerçektir, kullan.
+- **27 Ara kaydı** (`tests/test_rapor27.py`): sorunun metnine "Evet dersen başlarım" gibi söz ekleme: Jarvis kendi sesini onay saymasın diye, soru okunurken söylenen gerçek "evet" de atılıyordu.
 - **Karar (Deniz):** yeni özellik durdu. Sık kullanılan 10 komut sırayla sağlamlaşır, her biri PC'de 20 denemede 19 tutmadan sıradakine geçilmez.
 
 ## Bilinen kararlar

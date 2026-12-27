@@ -68,8 +68,53 @@ def _arkadaki(tarayici: bool):
     return None
 
 
+@real_effect(None)
+def _sekme_acildi(h: int, onceki: str) -> bool | None:
+    """Ctrl+T'den sonra başlık değişti mi (en çok 1 sn). Zaten boş sekmedeyse başlık aynı kalır: None = bilinmiyor."""
+    import time
+
+    from jarvis.agent import winio
+
+    if re.match(r"(?:yeni sekme|new tab)\b", onceki.strip(), re.I):
+        return None
+    son = time.monotonic() + 1.0
+    while time.monotonic() < son:
+        fg, baslik = winio.foreground()
+        if fg != h or baslik != onceki:
+            return True if fg == h else None
+        time.sleep(0.05)
+    return False
+
+
+@real_effect(None)
+def _site_penceresi(site: str) -> int:
+    """Görünen sekmesi o site olan tarayıcı penceresini öne alır → hwnd (0: yok ya da öne gelmedi)."""
+    from jarvis.agent import winio
+
+    for p in winio.windows():
+        if p["process"].lower() in TARAYICI and not p["layered"] and not _benim(p["title"]) and re.search(rf"\b{site}\b", p["title"], re.I):
+            return p["hwnd"] if winio.bring_to_front(p["hwnd"]) else 0
+    return 0
+
+
+def site_kapat(site: str) -> str | None:
+    """Sitenin görünen sekmesini kapatır; siteler `ek_pc._SITE_KAPAT`ta (kendi uygulaması olabilen Claude, WhatsApp, GitHub bilerek yok). Görünmüyorsa None: başka bir sekmeyi yanlışlıkla kapatmaktansa hiçbir şeye basmaz."""
+    h = _site_penceresi(site)
+    if not h:
+        return None
+    on, baslik, _exe = _on()
+    if on != h or not re.search(rf"\b{site}\b", baslik, re.I):
+        return None
+    _bas("ctrl+w")
+    geri.kaydet("sayfa", "kapanan sekmeyi aç")
+    return f"{'YouTube' if site == 'youtube' else site.capitalize()} sekmesini kapattım."
+
+
 def yap(ad: str) -> str:
+    import time
+
     h, baslik, exe = _on()
+    ilk = h
     if ad in ("yeni sekme aç", "kapanan sekmeyi aç") and (_benim(baslik) or exe not in TARAYICI):  # zararsız: tarayıcıyı kendisi öne alır
         h, baslik, exe = _arkadaki(True) or (h, baslik, exe)
     elif h and _benim(baslik):
@@ -84,7 +129,14 @@ def yap(ad: str) -> str:
     tus, soz, ters, tar = TUS[ad]
     if tar and exe not in TARAYICI:
         return "Önde tarayıcı yok, bir şeye basmadım."
+    if h != ilk:
+        time.sleep(0.15)  # yeni öne gelen pencere odağını alsın, yoksa tuş boşa gidebilir
     _bas(tus)
+    if ad == "yeni sekme aç":  # 27 Ara: "açtım" dedi, Deniz "açmadın" dedi. Sonuca bakmadan söyleme
+        oldu = _sekme_acildi(h, baslik)
+        log.info("Yeni sekme (%s): %s", exe, {True: "açıldı", False: "AÇILMADI", None: "bilinmiyor"}[oldu])
+        if oldu is False:
+            return "Tuşa bastım ama yeni sekme açılmadı."
     geri.kaydet("sayfa", ters)
     return soz
 

@@ -523,6 +523,18 @@ def bring_existing(spoken: str):
     return apps.Acilis(w[0], "onde" if winio.bring_to_front(w[1]) else "arkada")
 
 
+@real_effect(None)
+def pencere_boyut(spoken: str, nasil: int) -> str | None:
+    """Adı söylenen pencereyi küçültür (6) ya da büyütür (3) → görünen ad; açık değilse None."""
+    from jarvis.agent import winio
+
+    w = find_window(spoken)
+    if not w:
+        return None
+    winio.user32.ShowWindow(w[1], nasil)
+    return w[0]
+
+
 def monitor_key(word: str) -> str | None:
     """Söylenen monitör → "ana" (birincil) | "yan"; tek monitör varsa None."""
     from jarvis.modules import pc
