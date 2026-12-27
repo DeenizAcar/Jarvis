@@ -1,7 +1,7 @@
 # OpenUltron karşılaştırması (24 Aralık 2026)
 
-Kaynak: https://github.com/codeWithNitish01/OpenUltron (Apache-2.0). Yalnız okundu, kurulmadı. PC tarafında kod
-alınmadı; telefondaki Pilot ve anında komutlar onların Kotlin kodundan uyarlandı (lisans notu: `android/UCUNCU-TARAF.md`).
+Kaynak: https://github.com/codeWithNitish01/OpenUltron (Apache-2.0). Yalnız okundu, kurulmadı. PC tarafında yalnız
+`ocr.ps1` ve pencereyi öne getirme uyarlandı; telefondaki Pilot ve anında komutlar onların Kotlin kodundan (lisans notu: `android/UCUNCU-TARAF.md`).
 
 Jarvis'te zaten olanlar: sesli konuşma ve uyandırma, ekranı görüp kullanan ajan, telefon uygulaması, takvim, okul,
 Spotify, ışık, zamanlayıcı, özetler, video üretimi/paylaşımı, onaylı riskli işlemler.

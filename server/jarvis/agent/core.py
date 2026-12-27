@@ -611,6 +611,11 @@ def _ilk_site(run: Run, overlay) -> bool:
     return True
 
 
+def _acildi(r) -> str:
+    """Modele giden sonuç: pencere öne gelmediyse açıldı sanmasın."""
+    return f"ok: {r.ad} açıldı" + {"arkada": " ama öne gelmedi", "yok": " ama penceresi henüz görünmedi"}.get(r.durum, "")
+
+
 def _ilk_uygulama(run: Run, overlay) -> None:
     """Görev "X'i aç …" diye başlıyorsa ve X kuruluysa, ekrana bakıp Gemini'ye sormadan açılır (4-6 sn kazanç)."""
     from jarvis.agent import apps
@@ -622,10 +627,11 @@ def _ilk_uygulama(run: Run, overlay) -> None:
     if not hit:
         return
     _simdi(run, overlay, f"{apps.display(hit[0])} açılıyor…")
-    ad = apps.open_app(hit[0])
-    if ad:
+    r = apps.open_app(hit[0])
+    if r:
+        ad = r.ad
         run.step = 1
-        run.history.append(f"1. open_app {ad!r} → ok: {ad} açıldı")
+        run.history.append(f"1. open_app {ad!r} → {_acildi(r)}")
         _adim(run, {"action": "open_app", "text": ad}, None)
         run.trace.append({"action": "open_app", "text": ad})
         _log(run, event="ilk_uygulama", ad=ad)
@@ -998,8 +1004,8 @@ def _do(act: dict, pt, mon, run: Run) -> str:
             x, y = (pt[0], pt[1]) if pt else (mon[0] + mon[2] // 2, mon[1] + mon[3] // 2)
             winio.scroll(x, y, max(-10, min(10, int(act.get("scroll") or -3))))
         elif a == "open_app":
-            name = apps.open_app(act.get("text") or "")
-            return f"ok: {name} açıldı" if name else "bulunamadı (başka ad dene ya da open_url)"
+            r = apps.open_app(act.get("text") or "")
+            return _acildi(r) if r else "bulunamadı (başka ad dene ya da open_url)"
         elif a == "open_url":
             url = (act.get("text") or "").strip()
             if not _host(url):

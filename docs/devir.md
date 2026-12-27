@@ -25,6 +25,12 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **27 Ara, SAĞLAMLAŞTIRMA turu başladı (buluttan, dal `claude/practical-tesla-91l759`, main'de DEĞİL).** Deniz'in kararı: yeni özellik, yeni ses ve görünüm durdu; OpenUltron'a geçilmeyecek, Jarvis hayalindeki yere gelsin.
+  Yol: en çok kullandığı 10 komut sırayla, her biri PC'de 20 denemede en az 19 tutmadan sıradakine geçilmez. **1. komut: uygulama aç/kapat/öne getir**, kod yazıldı (CLAUDE.md "Sağlam aç/kapat").
+  **Denenmedi:** gerçek Windows'ta hiç çalıştırılmadı (bulut Linux'tu, masaüstü sahteydi). Sıradaki: Deniz `docs/test-listesi.md` en baştaki denemeyi yapar; olmayan varsa `service.log` ve deneme kaydıyla
+  "duymadı mı, yapamadı mı" ayrılır. Öbür 9 komutu Deniz seçecek. Learn ve OBS mezun olunca çıkacak: onlara büyük yatırım yapma.
+  Ses: Deniz Jarvis'in kötü okuduğu kelimeleri not edip getirecek; ElevenLabs'te Creator paketi var (3 ay). Egemen sesini istemiyor. Ses şimdilik aynı kalıyor.
+
 - **26 Ara 03:30 gece işi, DOĞAL SÖYLEYİŞ** (yalnız PC, APK gerekmez): `message` tablosunda Claude'a giden 158 söz bugünkü kodla yeniden denendi; cevabı zaten Jarvis'te olanlar yerele alındı
   (`router/ek_dogal.py`): "yarın dersim var mı", "sınav sonuçlarım açıklanmış mı", "devamsızlıktan kalır mıyım", "ışığı yüzde ona al", "iyi geceler, PC'yi kapat" (kapatmayı yine sorar). Yeni cevap: "mont giyeyim mi" (`commands.giyim`).
   Ölçüm: doğru komut 356 → 366 / 382; 38 test dosyası geçti. **Denenmedi:** gerçek sesle. Servis yeniden başlatılmadı, yeni kod bilgisayar açılınca yüklenir. Sıradaki yine: Deniz'in `docs/test-listesi.md` en baştaki 11 maddesi.

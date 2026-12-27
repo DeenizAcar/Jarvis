@@ -57,7 +57,7 @@ yap = []
 intents._do_power, eski = (lambda a: yap.append(a) or intents._say("pc_guc", "Tamam, kapatıyorum.")), intents._do_power
 r = R("bilgisayarı kapat")
 bak("Ultron: kapatma sorulmaz", yap == ["kapat"] and r.speak == "Kapatıyorum.", (yap, r))
-apps.count_windows, apps.close_app = (lambda n: ("Chrome", 3)), (lambda n: ("Chrome", 3))
+apps.count_windows, apps.close_app = (lambda n: ("Chrome", 3)), (lambda n: apps.Kapanis("Chrome", 3))
 bak("Ultron: çok pencere sorulmadan kapanır", R("chrome kapat").speak.startswith("Kapattım"))
 kisisel.ekle("dolap kodu mavi klasörde")
 bak("Ultron: not sorulmadan silinir", R("dolap notunu sil").speak.startswith("Sildim") and not kisisel.notlar())

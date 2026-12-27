@@ -15,6 +15,7 @@ import re
 import subprocess
 import threading
 import time
+from typing import NamedTuple
 
 log = logging.getLogger("jarvis.agent")
 
@@ -35,6 +36,32 @@ NEVER_CLOSE = {"explorer.exe", "python.exe", "pythonw.exe", "jarvis-service.exe"
 _GENEL_SOZ = {"geri", "yeni", "ileri", "ses", "ekran", "sayfa", "sekme", "pencere", "bunu", "onu", "tekrar", "hızlı", "yavaş", "uygulama", "program"}
 _SUFFIXES = ("nı", "ni", "nu", "nü", "yı", "yi", "yu", "yü", "ı", "i", "u", "ü",  # "-(y/n)ı" belirtme eki
              "nın", "nin", "nun", "nün", "ye", "ya", "ne", "na", "e", "a")  # "balatronun", "learne git"
+
+KAPANMA_SN = 4.0  # "Kapattım" demeden önce pencerenin gerçekten kapanması beklenen süre
+
+
+class Acilis(NamedTuple):
+    """durum: "onde" | "arkada" (penceresi var, öne gelmedi) | "yok" (penceresi görülmedi) | "" (bakılmadı)."""
+    ad: str
+    durum: str = "onde"
+
+    def soz(self) -> str:
+        return {"arkada": f"Açtım: {self.ad} ama öne getiremedim, arkada kaldı.",
+                "yok": f"Başlattım: {self.ad} ama penceresini henüz görmüyorum."}.get(self.durum, f"Açtım: {self.ad}.")
+
+
+class Kapanis(NamedTuple):
+    """Gerçekten kapanan ve hâlâ açık duran pencere sayısı."""
+    ad: str
+    kapanan: int
+    kalan: int = 0
+
+    def soz(self) -> str:
+        if not self.kalan:
+            return f"Kapattım: {self.ad}." if self.kapanan < 2 else f"Kapattım: {self.kapanan} {self.ad} penceresi."
+        bas = f"{self.kapanan} {self.ad} penceresini kapattım, {self.kalan} tanesini" if self.kapanan else f"{self.ad} penceresini"
+        return f"{bas} kapatamadım. Kaydedeyim mi diye soruyor olabilir."
+
 
 _cache: dict = {"at": 0.0, "apps": {}, "names": {}}
 
@@ -124,8 +151,8 @@ def resolve(spoken: str) -> tuple[str, str] | None:
 
 
 @real_effect(None)
-def open_app(spoken: str, focus: bool = True) -> str | None:
-    """Açılan uygulamanın adı; bulunamazsa None. focus: penceresi gelince öne getir (servis arka planda
+def open_app(spoken: str, focus: bool = True) -> Acilis | None:
+    """Açılan uygulama ve penceresinin durumu; bulunamazsa None. focus: penceresi gelince öne getir (servis arka planda
     çalıştığı için Windows yeni pencereyi kendiliğinden öne almıyor)."""
     hit = resolve(spoken)
     if not hit:
@@ -142,8 +169,11 @@ def open_app(spoken: str, focus: bool = True) -> str | None:
     if focus:
         geri.kaydet("Açık olan başka pencereleri de kapatmamak için bunu" if not kapaliydi else "uygulama", f"{spoken} kapat" if kapaliydi else None)
     if focus:
-        focus_app(name, before)
-    return display(name)
+        durum = focus_app(name, before)
+        if durum != "onde":
+            log.warning("%s açıldı ama penceresi: %s", name, durum)
+        return Acilis(display(name), durum)
+    return Acilis(display(name), "")
 
 
 def _matches(name: str, title: str, exe: str) -> bool:
@@ -152,11 +182,11 @@ def _matches(name: str, title: str, exe: str) -> bool:
                            or (name == "google chrome" and stem == "chrome"))
 
 
-def focus_app(name: str, before: set[int] | None = None, timeout: float = 8) -> bool:
-    """Uygulamanın penceresini (yeni açılanı önce) bekleyip öne getirir."""
+def focus_app(name: str, before: set[int] | None = None, timeout: float = 8) -> str:
+    """Uygulamanın penceresini (yeni açılanı önce) bekleyip öne getirir: "onde" | "arkada" | "yok"."""
     from jarvis.agent import winio
 
-    deadline = time.monotonic() + timeout
+    deadline, deneme = time.monotonic() + timeout, 0
     while time.monotonic() < deadline:
         wins = _windows()
         new = [h for h, t, e in wins if before is not None and h not in before and e not in NEVER_CLOSE]
@@ -164,10 +194,15 @@ def focus_app(name: str, before: set[int] | None = None, timeout: float = 8) -> 
         target = next((h for h in new if h in same), None) or (same[0] if same else None)
         if target is None and new and time.monotonic() > deadline - timeout / 2:
             target = new[0]
-        if target and winio.bring_to_front(target):
-            return True
+        if target:
+            if winio.bring_to_front(target):
+                return "onde"
+            if any(h == target for h, _t, _e in _windows()):  # açılış resmi kapandıysa asıl pencere beklenir
+                deneme += 1
+                if deneme >= 3:
+                    return "arkada"
         time.sleep(0.2)
-    return False
+    return "arkada" if deneme else "yok"
 
 
 def _windows() -> list[tuple[int, str, str]]:
@@ -218,16 +253,30 @@ def count_windows(spoken: str) -> tuple[str, int] | None:
     return (shown, len(wins)) if wins else None
 
 
-def close_app(spoken: str) -> tuple[str, int] | None:
-    """Adı pencere başlığının sonunda ("… - Not Defteri") ya da exe adında geçen pencereleri kapatır.
-    (Görünen ad, kapatılan pencere sayısı); eşleşen pencere yoksa None."""
+def _post_close(hwnd: int) -> None:
     import ctypes
+
+    ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
+
+
+@real_effect(None)
+def close_app(spoken: str) -> Kapanis | None:
+    """Adı pencere başlığının sonunda ("… - Not Defteri") ya da exe adında geçen pencereleri kapatır ve kapandıklarına bakar.
+    Eşleşen pencere yoksa None. Kapanmayan pencereye ikinci kez "kapan" denmez: kaydetme sorusunu yanıtlamış olabilirdik."""
+    from jarvis.agent import winio
 
     shown, wins = _close_targets(spoken)
     if not wins:
         return None
     for hwnd in wins:
-        ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
-    log.info("Kapatılan pencere: %d (%s)", len(wins), shown)
-    geri.kaydet("uygulama", f"{spoken} aç")
-    return shown, len(wins)
+        _post_close(hwnd)
+    son = time.monotonic() + KAPANMA_SN
+    while (kalan := [h for h in wins if h in {w for w, _t, _e in _windows()}]) and time.monotonic() < son:
+        time.sleep(0.1)
+    kapanan = len(wins) - len(kalan)
+    log.info("Kapatılan pencere: %d, açık kalan: %d (%s)", kapanan, len(kalan), shown)
+    if kalan:
+        winio.bring_to_front(kalan[0])  # sorusu varsa Deniz görsün
+    if kapanan:
+        geri.kaydet("uygulama", f"{spoken} aç")
+    return Kapanis(shown, kapanan, len(kalan))

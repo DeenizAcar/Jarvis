@@ -46,9 +46,9 @@ spotify.transfer = lambda w: calls.append(("transfer", w)) or R(True, "akt")
 from jarvis.agent import apps, core as agent  # noqa: E402
 _KNOWN = {"not defteri": "not defteri", "chrome": "google chrome", "hesap makinesi": "hesap makinesi", "spotify": "spotify"}
 apps.resolve = lambda s: next(((v, "id") for c in apps._candidates(s) if (v := _KNOWN.get(c))), None)
-apps.open_app = lambda s: (r := apps.resolve(s)) and (calls.append(("app", r[0])) or r[0])
+apps.open_app = lambda s: (r := apps.resolve(s)) and (calls.append(("app", r[0])) or apps.Acilis(r[0]))
 _WINS = {"google chrome": 3}
-apps.close_app = lambda s: (r := apps.resolve(s)) and (calls.append(("close", r[0])) or (r[0], _WINS.get(r[0], 1)))
+apps.close_app = lambda s: (r := apps.resolve(s)) and (calls.append(("close", r[0])) or apps.Kapanis(r[0], _WINS.get(r[0], 1)))
 apps.count_windows = lambda s: (r := apps.resolve(s)) and (r[0], _WINS.get(r[0], 1))
 _running = {"on": False}
 agent.start = lambda task, from_phone=False, teach=False: calls.append(("agent", task) if not teach else ("teach", task)) or "Başlıyorum."
@@ -72,7 +72,7 @@ commands.monitor_key = lambda w: ("ana" if w in ("ana", "ön", "birinci", "1", "
                                   "diğer" if w in ("diğer", "öbür", "öteki") else "yan")
 commands.place = lambda a, m: calls.append(("place", a, m)) or (a.capitalize(), m)
 _open = {"google chrome"}
-commands.bring_existing = lambda s: next((apps.display(r[0]) for r in [apps.resolve(s)] if r and r[0] in _open), None)
+commands.bring_existing = lambda s: next((apps.Acilis(apps.display(r[0])) for r in [apps.resolve(s)] if r and r[0] in _open), None)
 
 CASES = [
     # (metin, beklenen niyet (None = Claude), beklenen çağrı ya da None)

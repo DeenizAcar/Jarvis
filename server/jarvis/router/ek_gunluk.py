@@ -134,7 +134,7 @@ def _kapat(_: str):
     from jarvis.router import intents
 
     niyet, metin = _son_is()
-    m = re.match(r"Açtım: (.+?)\.?$|(.+?) zaten açıktı", metin)
+    m = re.match(r"(?:Açtım|Başlattım): (.+?)(?: ama .*|\.?)$|(.+?) zaten açıktı", metin)
     if niyet == "uygulama" and m:
         return intents._match(f"{intents.normalize(m.group(1) or m.group(2))} kapat")
     if niyet == "yerlesim" and (y := re.match(r"(.+?) (?:ana|yan) monitörde\.$", metin)):

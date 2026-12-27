@@ -1,5 +1,14 @@
 # Test listesi (14 Kasım, Aşama 5 + Güzin modları + bakım + Aşama 6 YouTube → bölüm 6)
 
+## SAĞLAM AÇ/KAPAT (27 Ara): 20 deneme, ~5 dakika
+"Jarvis, deneme kaydını başlat" de, sonra şu dördünü sırayla 5 kez söyle. Her seferinde olduysa bir çentik at; hedef 20'de 19.
+- [ ] 1. "Jarvis, Chrome'u aç" (kapalıyken) → açılıp öne gelmeli.
+- [ ] 2. Başka bir pencereye tıkla, "Jarvis, Chrome'u aç" → yeni pencere açmadan öne gelmeli.
+- [ ] 3. Chrome'u küçült, "Jarvis, Chrome'u aç" → geri gelmeli.
+- [ ] 4. "Jarvis, Chrome'u kapat" → kapanmalı, "kapattım" ancak kapandıktan sonra.
+Bir kez de: Not Defteri'ne bir şey yaz, kaydetmeden "Jarvis, not defterini kapat" → pencere kapanmazsa "kapattım" DEMEMELİ.
+Sonunda "deneme kaydını bitir". Olmayanda ne dediğini yaz: "duymadı", "yanlış şey yaptı" ya da "açtım dedi ama açmadı".
+
 ## ÜÇ TUR BİRDEN (26 Ara): hız + anlama + güzellik, ~7 dakika, sırayla
 Olmayan maddenin numarasını yaz, yeter. Telefonda ayrıca bir şey denemen gerekmez.
 

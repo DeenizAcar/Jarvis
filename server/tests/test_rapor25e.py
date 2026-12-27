@@ -7,6 +7,7 @@ os.environ["JARVIS_DATA_DIR"], os.environ["JARVIS_NO_SCHEDULER"] = tempfile.mkdt
 sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "olcum"))
 import harness as H  # noqa: E402
+from jarvis.agent import apps  # noqa: E402
 from jarvis.agent import core, gemini as g  # noqa: E402
 from jarvis.modules import commands, kisayol as K, pc, ultron  # noqa: E402
 from jarvis.router import intents as I  # noqa: E402
@@ -25,7 +26,7 @@ gorusme.var = lambda: False
 bas, on = [], [1, "Bir Video - YouTube - Google Chrome", "chrome.exe"]
 K._on, K._bas, K._arkadaki = lambda: tuple(on), bas.append, lambda tar: None
 one = []
-commands.bring_existing = lambda x: (one.append(x), "Google Chrome" if x.startswith("chrome") else None)[1]
+commands.bring_existing = lambda x: (one.append(x), apps.Acilis("Google Chrome") if x.startswith("chrome") else None)[1]
 
 # ── Ad cümlenin ortasında ──
 for c in ("Vay be. Ultron videoyu durdur.", "Çok güzel oldu! Jarvis, videoyu durdur."):

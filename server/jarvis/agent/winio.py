@@ -31,6 +31,12 @@ for _f, _res, _args in [
     ("GetWindowTextW", ctypes.c_int, [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]),
     ("SetForegroundWindow", wintypes.BOOL, [wintypes.HWND]),
     ("IsIconic", wintypes.BOOL, [wintypes.HWND]),
+    ("IsWindow", wintypes.BOOL, [wintypes.HWND]),
+    ("IsHungAppWindow", wintypes.BOOL, [wintypes.HWND]),
+    ("BringWindowToTop", wintypes.BOOL, [wintypes.HWND]),
+    ("GetAncestor", wintypes.HWND, [wintypes.HWND, wintypes.UINT]),
+    ("GetLastActivePopup", wintypes.HWND, [wintypes.HWND]),
+    ("AttachThreadInput", wintypes.BOOL, [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]),
     ("ShowWindow", wintypes.BOOL, [wintypes.HWND, ctypes.c_int]),
     ("IsWindowVisible", wintypes.BOOL, [wintypes.HWND]),
     ("GetWindowRect", wintypes.BOOL, [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]),
@@ -380,17 +386,46 @@ def press(combo: str) -> None:
     _send(*[_key(v, up=True) for v in reversed(vks)])
 
 
+def _onde(hwnd: int, sn: float = 0.0) -> bool:
+    """Pencere (ya da onun açtığı "kaydedilsin mi?" gibi pencere) önde mi; en çok `sn` saniye beklenir."""
+    son = time.monotonic() + sn
+    while True:
+        fg = user32.GetForegroundWindow()
+        if fg and (fg == hwnd or user32.GetAncestor(fg, 3) == hwnd):  # GA_ROOTOWNER
+            return True
+        if time.monotonic() >= son:
+            return False
+        time.sleep(0.03)
+
+
 def bring_to_front(hwnd: int) -> bool:
-    """Pencereyi öne getirir. Windows arka plandaki süreçlerin odak almasını kısıtlar; Alt'a basıp bırakmak
-    (SendInput) bu süreci "son girdiyi veren" yapar, SetForegroundWindow ondan sonra izinli olur."""
-    if not hwnd:
+    """Pencereyi öne getirir; gerçekten öne geldiyse True. Windows arka plandaki süreçlerin odak almasını kısıtlar.
+    Önce öndeki pencerenin girdisine kısa süre bağlanılır (yöntem Open Ultron'dan uyarlandı, `desktop_control.focus`,
+    Apache-2.0, bkz. android/UCUNCU-TARAF.md); olmazsa Alt'a basıp bırakılır. Alt tek yol iken öndeki uygulamanın menüsünü açabiliyordu."""
+    if not hwnd or not user32.IsWindow(hwnd):
         return False
     if user32.IsIconic(hwnd):
         user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-    _send(_key(0x12), _key(0x12, up=True))  # Alt
-    user32.SetForegroundWindow(hwnd)
-    time.sleep(0.15)
-    return user32.GetForegroundWindow() == hwnd
+    if _onde(hwnd):
+        return True
+    hedef = user32.GetLastActivePopup(hwnd) or hwnd  # soru penceresi açıksa asıl pencere odak alamaz
+    fg = user32.GetForegroundWindow()
+    ben = ctypes.windll.kernel32.GetCurrentThreadId()
+    bagli = []
+    if not (fg and user32.IsHungAppWindow(fg)) and not user32.IsHungAppWindow(hwnd):  # donmuş pencereye bağlanmak bizi de dondurur
+        bagli = [t for t in {user32.GetWindowThreadProcessId(h, None) for h in (fg, hwnd) if h} - {0, ben}
+                 if user32.AttachThreadInput(ben, t, True)]
+    try:
+        user32.BringWindowToTop(hedef)
+        user32.SetForegroundWindow(hedef)
+    finally:
+        for t in bagli:
+            user32.AttachThreadInput(ben, t, False)
+    if _onde(hwnd, 0.3):
+        return True
+    _send(_key(0x12), _key(0x12, up=True))  # Alt: bu süreci "son girdiyi veren" yapar
+    user32.SetForegroundWindow(hedef)
+    return _onde(hwnd, 0.3)
 
 
 def type_text(text: str, stop=None) -> None:

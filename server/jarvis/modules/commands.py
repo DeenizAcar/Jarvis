@@ -513,15 +513,14 @@ def find_window(spoken: str) -> tuple[str, int] | None:
 
 
 @real_effect(None)
-def bring_existing(spoken: str) -> str | None:
-    """Uygulama zaten açıksa penceresini öne getirir (yeni pencere açmadan); adı ya da None."""
-    from jarvis.agent import winio
+def bring_existing(spoken: str):
+    """Uygulama zaten açıksa penceresini öne getirir (yeni pencere açmadan): `apps.Acilis` ("onde" | "arkada") ya da None."""
+    from jarvis.agent import apps, winio
 
     w = find_window(spoken)
     if not w:
         return None
-    winio.bring_to_front(w[1])
-    return w[0]
+    return apps.Acilis(w[0], "onde" if winio.bring_to_front(w[1]) else "arkada")
 
 
 def monitor_key(word: str) -> str | None:
@@ -559,7 +558,8 @@ def _monitor_of(hwnd: int) -> str:
 @real_effect(None)
 def place(spoken: str, monitor: str) -> tuple[str, str] | None:
     """Uygulamayı/siteyi o monitörde gösterir: açıksa penceresi taşınır, değilse açılıp taşınır.
-    monitor: "ana" | "yan" | "diğer" (penceresinin olmadığı monitör). (ad, monitör) ya da None."""
+    monitor: "ana" | "yan" | "diğer" (penceresinin olmadığı monitör). (ad, monitör) ya da None;
+    monitör boşsa uygulama başladı ama penceresi görülmedi."""
     from jarvis.agent import apps, winio
     from jarvis.modules import pc
 
@@ -573,9 +573,10 @@ def place(spoken: str, monitor: str) -> tuple[str, str] | None:
             return (c.capitalize(), monitor) if pc.open_url(SITES[c], monitor) else None
     if not w:
         before = {h for h, _t, _e in apps._windows()}
-        name = apps.open_app(spoken, focus=False)
-        if not name:
+        acilan = apps.open_app(spoken, focus=False)
+        if not acilan:
             return None
+        name = acilan.ad
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline and not (w := find_window(spoken)):
             time.sleep(0.4)
@@ -583,7 +584,7 @@ def place(spoken: str, monitor: str) -> tuple[str, str] | None:
             new = [h for h, _t, e in apps._windows() if h not in before and e not in apps.NEVER_CLOSE]
             w = (name, new[0]) if new else None
         if not w:
-            return name, monitor
+            return name, ""
         time.sleep(0.5)  # pencere kendi boyutunu ayarlasın
     if mon:
         pc.move_to_monitor(w[1], mon)

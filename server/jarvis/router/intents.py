@@ -445,7 +445,7 @@ def _onay(t: str) -> RouterReply | None:
         from jarvis.agent import apps
 
         r = apps.close_app(p["data"]["name"])
-        return _say("uygulama", f"Kapattım: {r[1]} {r[0]} penceresi." if r else "Kapatılacak pencere kalmamış.")
+        return _say("uygulama", r.soz() if r else "Kapatılacak pencere kalmamış.")
     if p["kind"] == "not_sil":
         if verb not in (None, "yap"):
             return _say("akil", "Notu silmeyi sormuştum; farklı bir şey söyledin, silmedim.")
@@ -952,7 +952,7 @@ def _app_kapat(t: str) -> RouterReply | None:
         pending.ask("close_app", name=name)
         return _say("uygulama", f"{n[1]} {n[0]} penceresi açık, hepsini kapatayım mı?")
     r = apps.close_app(name)
-    return _say("uygulama", f"Kapattım: {r[0]}.") if r else None
+    return _say("uygulama", r.soz()) if r else None
 
 
 # --- Günlük PC komutları (16 Ara): ışık, ses, siteler, oyunlar, klasörler, ayarlar, ekran, zamanlayıcı, hava ---
@@ -1094,12 +1094,12 @@ def _git(t: str) -> RouterReply | None:
         return None
     game = commands.find_game(x)
     if app and not (game and apps.norm(app[0]) not in cands):
-        name = commands.bring_existing(x)  # açıksa öne getir, yeni pencere açma
-        if name:
-            return _say("uygulama", f"{name} zaten açıktı, öne getirdim.")
-        name = apps.open_app(x)
-        if name:
-            return _say("uygulama", f"Açtım: {name}.")
+        r = commands.bring_existing(x)  # açıksa öne getir, yeni pencere açma
+        if r:
+            return _say("uygulama", f"{r.ad} zaten açıktı" + (", öne getirdim." if r.durum == "onde" else " ama öne getiremedim."))
+        r = apps.open_app(x)
+        if r:
+            return _say("uygulama", r.soz())
     if game:
         ok = commands.launch_game(game[1])
         return _say("oyun", f"{game[0]} açılıyor." if ok else f"{game[0]} açılamadı.")
@@ -1383,13 +1383,17 @@ def _yerlesim(t: str) -> RouterReply | None:
         if key is None:
             return _say("yerlesim", "Tek monitör görüyorum, taşıyacak yer yok.")
         name, where = commands.place(app, key) or (None, None)
-        (done.append(f"{name} {where} monitörde") if name else missing.append(app))
+        (done.append(_yerinde(name, where)) if name else missing.append(app))
     msg = (", ".join(done) + ".") if done else ""
     if missing and not done and not _original["model"]:
         return None  # adı yanlış duyulmuş olabilir: "kılavdu" (Claude) → Claude çözsün
     if missing:
         msg += f" {', '.join(missing)} bulamadım."
     return _say("yerlesim", msg.strip())
+
+
+def _yerinde(name: str, where: str) -> str:
+    return f"{name} {where} monitörde" if where else f"{name} başladı ama penceresini görmediğim için taşıyamadım"
 
 
 _ONE_GETIR = re.compile(r"^(?P<x>.{2,30}?) (önüme|öne|ön plana|buraya) (getir|getirir|al|getirsene)$"
@@ -1402,10 +1406,12 @@ def _one_getir(t: str) -> RouterReply | None:
     m = _ONE_GETIR.match(t)
     x, key = (m.group("x"), "ana") if m.group("x") else (m.group("y"), "diğer")
     if commands.monitor_key("yan") is None:  # tek monitör: sadece öne getir
-        name = commands.bring_existing(x)
-        return _say("yerlesim", f"{name} önde.") if name else None
+        from jarvis.router.ek_pc import _onde
+
+        r = commands.bring_existing(x)
+        return _say("yerlesim", _onde(r)) if r else None
     r = commands.place(x, key)
-    return _say("yerlesim", f"{r[0]} {r[1]} monitörde.") if r else None
+    return _say("yerlesim", _yerinde(*r) + ".") if r else None
 
 
 _YENI_PENCERE = re.compile(r"^yeni (?P<x>.{2,30}?) (penceresi|sekmesi) (aç|başlat)$|^(?P<y>.{2,30}?) yeni pencere(de)? aç$")
@@ -1415,8 +1421,8 @@ def _yeni_pencere(t: str) -> RouterReply | None:
     from jarvis.agent import apps
 
     m = _YENI_PENCERE.match(t)
-    name = apps.open_app(m.group("x") or m.group("y"))
-    return _say("uygulama", f"Yeni pencere açtım: {name}.") if name else None
+    r = apps.open_app(m.group("x") or m.group("y"))
+    return _say("uygulama", f"Yeni pencere açtım: {r.ad}." if r.durum == "onde" else r.soz()) if r else None
 
 
 # ── Akılda tutma, pano, PC bakımı, misafir modu (24 Ara) ──

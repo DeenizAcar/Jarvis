@@ -549,6 +549,12 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
 - `router/ek_dogal.py` yeni iş yapmaz, gündelik cümleyi var olan işe çevirir. Kalıp bütün cümleyi ister; yeni kalıpta aynı sözcükleri taşıyan ama komut olmayan cümleleri `YOK` listesine ekle.
   "İzmir'de hava" yalnız ayardaki şehirse yereldir, başka şehir Claude'a gider.
 
+## Sağlam aç/kapat (27 Ara, test `tests/test_ackapa.py`)
+- **Sonucu görmeden "yaptım" deme.** `apps.open_app` ve `commands.bring_existing` → `Acilis(ad, durum)` ("onde" | "arkada" | "yok"), `apps.close_app` → `Kapanis(ad, kapanan, kalan)`; cevap cümlesi `.soz()`.
+  Kapatma en çok 4 sn beklenir; kapanmayan pencereye ikinci kez "kapan" denmez (kaydetme sorusunu yanıtlamış olabiliriz), öne getirilip söylenir.
+- `winio.bring_to_front` önce öndeki pencerenin girdisine bağlanır (Open Ultron'dan uyarlandı), Alt tuşu yalnız yedek; dönüşü gerçektir, kullan.
+- **Karar (Deniz):** yeni özellik durdu. Sık kullanılan 10 komut sırayla sağlamlaşır, her biri PC'de 20 denemede 19 tutmadan sıradakine geçilmez.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

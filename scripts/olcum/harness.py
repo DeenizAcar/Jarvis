@@ -55,9 +55,9 @@ spotify.now_playing = lambda: calls.append(("now",)) or R(True, "np")
 spotify.transfer = lambda w: calls.append(("transfer", w)) or R(True, "akt")
 WINS = {"google chrome": 3, "spotify": 1, "discord": 1, "not defteri": 1}
 def _r(s): return apps.resolve(s)
-apps.open_app = lambda s, focus=True: (r := _r(s)) and (calls.append(("app", r[0])) or r[0])
+apps.open_app = lambda s, focus=True: (r := _r(s)) and (calls.append(("app", r[0])) or apps.Acilis(r[0]))
 apps.count_windows = lambda s: (r := _r(s)) and r[0] in WINS and (r[0], WINS[r[0]]) or None
-apps.close_app = lambda s: (r := _r(s)) and r[0] in WINS and (calls.append(("close", r[0])) or (r[0], WINS[r[0]])) or None
+apps.close_app = lambda s: (r := _r(s)) and r[0] in WINS and (calls.append(("close", r[0])) or apps.Kapanis(r[0], WINS[r[0]])) or None
 running = {"on": False, "confirm": None, "notes": []}
 agent.start = lambda task, from_phone=False, teach=False: calls.append(("teach" if teach else "agent", task)) or "Başlıyorum."
 agent.running = lambda: running["on"] or None
@@ -86,7 +86,7 @@ commands.weather = lambda day=0: calls.append(("weather", day)) or "Hava güzel.
 commands.monitor_key = lambda w: ("ana" if w in ("ana", "ön", "birinci", "1", "önümdeki", "öndeki") else
                                   "diğer" if w in ("diğer", "öbür", "öteki") else "yan")
 commands.place = lambda a, m: calls.append(("place", a, m)) or (a.capitalize(), m)
-commands.bring_existing = lambda s: next((r[0] for r in [_r(s)] if r and r[0] in WINS), None)
+commands.bring_existing = lambda s: next((apps.Acilis(r[0]) for r in [_r(s)] if r and r[0] in WINS), None)
 
 def reset():
     calls.clear(); muted[0] = False; light["lv"] = 50

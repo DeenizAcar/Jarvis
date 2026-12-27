@@ -26,8 +26,8 @@ def check(ad, ok, bilgi=""):
 
 KNOWN = {"chrome": "google chrome", "discord": "discord", "spotify": "spotify", "not defteri": "not defteri"}
 apps.resolve = lambda s: next(((v, "id") for c in apps._candidates(s) if (v := KNOWN.get(c))), None)
-apps.open_app = lambda s: (r := apps.resolve(s)) and (calls.append(("app", r[0])) or r[0])
-apps.close_app = lambda s: (r := apps.resolve(s)) and (calls.append(("close", r[0])) or (r[0], 1))
+apps.open_app = lambda s: (r := apps.resolve(s)) and (calls.append(("app", r[0])) or apps.Acilis(r[0]))
+apps.close_app = lambda s: (r := apps.resolve(s)) and (calls.append(("close", r[0])) or apps.Kapanis(r[0], 1))
 apps.count_windows = lambda s: (r := apps.resolve(s)) and (r[0], 3 if r[0] == "google chrome" else 1)
 agent.start = lambda *a, **k: calls.append(("agent",)) or "Başlıyorum."
 agent.running = lambda: False

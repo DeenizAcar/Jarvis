@@ -28,7 +28,7 @@ winio.cursor = lambda: _cursor[0]
 winio.type_text = lambda text, stop=None: did.append(("type", text))
 winio.press = lambda combo: did.append(("key", combo))
 winio.scroll = lambda x, y, n: did.append(("scroll", x, y, n))
-apps.open_app = lambda name: did.append(("app", name)) or "Not Defteri"
+apps.open_app = lambda name: did.append(("app", name)) or apps.Acilis("Not Defteri")
 fcm.send = lambda *a, **k: did.append(("fcm",))
 fcm.send_data = lambda d: did.append(("fcm_data", d["action"]))
 

@@ -363,6 +363,10 @@ _SEKME_NO = re.compile(r"^(?:(?:chrome|chromeun|chromeda|tarayıcının|tarayıc
 _PENCERE = re.compile(r"^(?P<x>.{2,30}?) (?:penceresine |uygulamasına )?(?:geri )?(?:gel|dön|geç)$")
 
 
+def _onde(r) -> str:
+    return f"{r.ad} önde." if r.durum == "onde" else f"{r.ad} açık ama öne getiremedim."
+
+
 def _pencereye(t: str):
     from jarvis.modules import commands
 
@@ -370,7 +374,7 @@ def _pencereye(t: str):
     if len(x.split()) > 3 or re.search(r"\b(?:sekme|sayfa|monitör|ekran|mod|şarkı|video|jarvis|ultron)\w*", x):
         return None
     ad = commands.bring_existing(x)
-    return _say("uygulama", f"{ad} önde.") if ad else None
+    return _say("uygulama", _onde(ad)) if ad else None
 
 
 def _gorev_ek(t: str):

@@ -9,6 +9,7 @@ Uyarlanan dosyalar (hepsi değiştirildi: Türkçe, beyin PC'de, ek güvenlik ku
 - `pilot/PilotService.kt`, `res/xml/pilot.xml` ← `PilotService.kt`, `pilot.xml`
 - `phone/Gemma.kt` ← `BrainPlugin.kt` (yalnız Gemma bölümü); model Google'ın Gemma 4 E2B'si (Apache 2.0), telefona Deniz indirir
 - `scripts/ocr.ps1` ← `ocr.ps1`
+- `server/jarvis/agent/winio.py` `bring_to_front` ← `desktop_control.py` `focus`
 - `phone/Telefon.kt` ← `CommandPlugin.kt` (Vikas Kashyap'ın telefon uygulamasından, https://github.com/vikas-kashyap97)
 
 ## OpenPhoneUse (MIT)

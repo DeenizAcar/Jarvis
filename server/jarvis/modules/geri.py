@@ -93,7 +93,7 @@ def al(fiil: str = "") -> str:
                 soz.append("Kurduğum zamanlayıcıyı kaldırdım." if commands.timer_kaldir(x["c"][7:]) else "O zamanlayıcı zaten bitmiş.")
                 continue
             r = intents.tek_komut(x["c"])
-            olmadi = r and re.search(r"\b(?:yapamadım|ulaşamıyorum|ayarlayamadım|dokunamadım|açamadım|bulamadım)\b", r.speak)  # olmayan işe "geri aldım" deme
+            olmadi = r and re.search(r"\b(?:yapamadım|ulaşamıyorum|ayarlayamadım|dokunamadım|açamadım|kapatamadım|bulamadım)\b", r.speak)  # olmayan işe "geri aldım" deme
             soz.append(f"Geri aldım. {r.speak}" if r and not soz and not olmadi else r.speak if r else f"{x['ad']} geri alınamadı.")
     finally:
         _kapali.reset(izin)
