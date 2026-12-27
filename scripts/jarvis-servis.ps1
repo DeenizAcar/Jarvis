@@ -39,6 +39,19 @@ function Get-JarvisProcesses {
     })
 }
 
+function Wait-Server([int]$Seconds) {
+    # Sunucu cevap verene kadar bekler; servis hic calismiyorsa beklemez.
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while ($true) {
+        try {
+            Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 'http://127.0.0.1:8765/health' | Out-Null
+            return $true
+        } catch { }
+        if ((Get-Supervisor).Count -eq 0 -or (Get-Date) -ge $deadline) { return $false }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
 function Require-Exe {
     if (-not (Test-Path $Exe)) {
         throw "Bulunamadi: $Exe  ->  once: cd $ServerDir ; uv sync"
@@ -126,6 +139,8 @@ switch ($Komut) {
         $hudProfile = Join-Path $env:LOCALAPPDATA 'Jarvis\hud_profile'
         $url = 'http://127.0.0.1:8765/hud'
         if ($Komut -eq 'acilis') { $url += '#greet' }
+        # Servis yeni basladiysa sunucu ~25 sn sonra hazir olur; beklemeden acilan pencere hata sayfasi gosterir.
+        if (-not (Wait-Server 90)) { Write-Host "Sunucu cevap vermiyor, HUD acilmadi. Once: baslat. Log: $LogFile"; break }
         Start-Process 'msedge.exe' -ArgumentList "--app=$url", "--user-data-dir=`"$hudProfile`"", `
             '--window-size=1360,860', '--start-maximized', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check'
     }
