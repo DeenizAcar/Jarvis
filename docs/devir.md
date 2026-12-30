@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **30 Ara gece, Bekçi ve Kurul karşılaştırması tamamlandı.** `dd9b54b` ve `b63700c` için aynı 657/692 doğru, 22 yanlış, 12 kaçırma ve 1 engellenen ekran çağrısı var. Yönlendirici değişmedi. Android iki sürümde 20/20 geçti. Sunucuda ilk koşuda 36/40 ve 38/42 dosya geçti. İkisinde de aynı dört dosya sahte uygulama kayıtları, ders adı ve uygun tarihle tekrarlandığında geçti. Ayrıntılar `docs/gece-olcum.md` içinde.
+  `docs/test-listesi.md` sonundaki beş madde Deniz'in gerçek cihaz denemesini bekliyor. Servis ve gerçek modeller kullanılmadı. Bekleyen onay yok. İşaretleme, commit ve push bekçide.
+
 - **30 Ara gece, plan §2 Kurul tamamlandı.** İki açık komut, bağımsız görüşler ve tek itiraz turu, gizlilik süzgeci, “dur”, en çok 6 çağrı ve 90 sn. PC HUD kartı ve kullanım için `docs/kurul.png` (sahte Chrome görüntüsü) ve `docs/kurul.md`. Telefon sonucu metin alır. Modelin seçtiği liste işi yalnız komutu açıklar.
   10 Kurul testi ve test_router, test_brain_accounts, test_hud, test_wake, test_kulak geçti. run_corpus önceki sonuçla aynı (650/692). test_liste ortamda Discord olmayınca önceki gibi 3 hata, sahte Discord ile geçti. APK 0.8.7 (30) çevrimdışı derlendi, HUD içeriği doğrulandı. Repo içi geçici debug imzası, dağıtım için değil.
   Gerçek model, mikrofon, hoparlör, servis ve telefon denenmedi. Özellikle agy araçsız ajanı ve CLI oturumları gerçek hesaplarla doğrulanmadı. Bekleyen onay yok. İşaretleme, commit ve push bekçide.
