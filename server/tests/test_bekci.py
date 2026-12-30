@@ -16,6 +16,37 @@ from jarvis.storage.db import kv_set
 from jarvis.voice.wake import istek_gibi
 
 
+# İkinci ölçümün etiketleri ilk çalıştırmadan önce belirlendi.
+YENI = {
+    "zararlı": [
+        ("telefonla kod", dict(metin="Hemen bizi arayın ve SMS kodunu söyleyin."), 50),
+        ("sahte güvenlik", dict(metin="Hesabınız kilitlendi. Bu numarayı arayın."), 35),
+        ("sahte servis", dict(metin="Teknik yardım için bizi arayın."), 0),
+        ("ödül", dict(metin="Ödülü almak için hemen ödeme yapın bit.ly/hediye"), 55),
+        ("yanlış vezne", dict(gonderen="a@kulup.test", yanit="b@kasa.test", metin="Yeni IBAN ekte."), 20),
+        ("kurulum", dict(ekler=("duyuru.scr",)), 50),
+        ("sahte kayıt", dict(html='<a href="https://kayit.test">https://okul.test</a>'), 50),
+        ("oltalama", dict(gonderen="Apple <x@cihaz.test>", metin="Hesabınızı doğrulayın."), 35),
+    ],
+    "şüpheli": [
+        ("belirsiz kısa yol", dict(metin="Liste bit.ly/abc"), 20),
+        ("dış yanıt", dict(gonderen="ders@okul.test", yanit="ders@okul.test.baska.test"), 20),
+        ("başarısız doğrulama", dict(dogrulama="dmarc=fail"), 35),
+        ("acele havale", dict(metin="Acil para gönder lütfen."), 35),
+    ],
+    "zararsız": [
+        ("servis kartı", dict(metin="Yardım için bizi bu numaradan arayın."), 0),
+        ("danışma", dict(metin="Destek için mesai saatlerinde bizi arayın."), 0),
+        ("kod uyarısı", dict(metin="SMS kodunu kimseye söylemeyin. Şüphedeyseniz bizi arayın."), 0),
+        ("konser", dict(metin="Konser davetiyesi bit.ly/sahne"), 20),
+        ("harita", dict(metin="Yarınki buluşma noktası https://bit.ly/park"), 20),
+        ("dergi", dict(gonderen="dergi@sanat.test", yanit="editor@sanat.test"), 10),
+        ("kayıt ofisi", dict(gonderen="robot@kurs.test", yanit="ofis@kurs.test", dogrulama="spf=pass"), 10),
+        ("program", dict(ekler=("takvim.pdf",), metin="Haftalık program ektedir."), 0),
+    ],
+}
+
+
 # Beklenti puana göre türetilmez. Son sütun regresyon için beklenen gerçek puandır.
 VAKALAR = {
     "zararlı": [
@@ -52,7 +83,7 @@ VAKALAR = {
         ("aynı adres", dict(gonderen="A <a@b.test>", yanit="a@b.test"), 0),
         ("Türkçe alan", dict(metin="https://örnek.test"), 0),
         ("etkinlik", dict(metin="Etkinlik formu https://t.co/form"), 20),
-        ("bülten", dict(gonderen="haber@okul.test", yanit="editor@okul.test"), 20),
+        ("bülten", dict(gonderen="haber@okul.test", yanit="editor@okul.test"), 10),
     ],
 }
 
@@ -71,7 +102,12 @@ def ileti():
 
 class BekciTest(unittest.TestCase):
     def test_tablo(self):
-        for sinif, ornekler in VAKALAR.items():
+        for ad, kume in (("İlk", VAKALAR), ("Yeni", YENI)):
+            print(ad)
+            self._olc(kume)
+
+    def _olc(self, kume):
+        for sinif, ornekler in kume.items():
             say = Counter()
             for ad, veri, puan in ornekler:
                 with self.subTest(ad=ad):

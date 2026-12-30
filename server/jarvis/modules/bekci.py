@@ -18,6 +18,11 @@ _URL = re.compile(r"""(?i)\b(?:https?://|www\.)[^\s<>"']+|(?<![\w@.-])(?:[\w-]+\
 _EK = re.compile(r"\.(exe|scr|bat|cmd|com|js|jse|vbs|vbe|ps1|hta|lnk|msi|iso|img|docm|xlsm|jar|reg|wsf|pif)$", re.I)
 _ACIL = re.compile(r"\b(acil|hemen|derhal|son (?:şans|uyarı|gün)|bugün|urgent|immediately|within \d+ hours|\d+ saat içinde)\b", re.I)
 _ODE = re.compile(r"\b(öde(?:yin|yiniz|me yap\w*|meniz\w*|meyi tamamla\w*)?|para (?:gönder|aktar)\w*|havale yap\w*|pay now|send money)\b", re.I)
+_ARA = re.compile(r"\b(?:bizi|beni|numarayı|numaradan|hattını|merkezini) ara(?:yın(?:ız)?)?\b", re.I)
+_BASKI = re.compile(r"\b(?:acil|hemen|derhal|(?:hesabınız|kartınız) (?:kilitlendi|kapatılacak|askıya alındı))\b", re.I)
+_KOD_ISTE = re.compile(
+    r"\b(?:sms|doğrulama|onay|tek kullanımlık) kodunu(?:zu)? (?:bize |bana )?"
+    r"(?:söyle(?:yin)?|ilet(?:in)?|paylaş(?:ın)?|ver(?:in)?)\b", re.I)
 _ESIK = 20
 
 
@@ -93,8 +98,13 @@ def puanla(metin: str, *, gonderen: str = "", yanit: str = "", dogrulama: str = 
     alanlar.discard("")
     ad, adres = parseaddr(gonderen)
     kaynak = _alan(adres.rsplit("@", 1)[1]) if "@" in adres else ""
-    if yanit and adres and parseaddr(yanit)[1].casefold() != adres.casefold():
-        neden["Yanıt adresi (Reply-To) gönderenden farklı."] = 20
+    cevap = parseaddr(yanit)[1] if yanit else ""
+    if yanit and adres and cevap.casefold() != adres.casefold():
+        # Yalnız posta kutusu değişiyorsa işareti koru, tek başına alarm verme.
+        if kaynak and "@" in cevap and cevap.rsplit("@", 1)[1].lower() == adres.rsplit("@", 1)[1].lower():
+            neden["Yanıt adresi aynı alan adında farklı bir posta kutusu."] = 10
+        else:
+            neden["Yanıt adresi (Reply-To) gönderenden farklı."] = 20
     if any(_taklit(x) for x in alanlar | {kaynak}):
         neden["Alan adında benzer harfler veya karışık alfabe var."] = 50
     for marka, kok in _MARKA.items():
@@ -108,6 +118,10 @@ def puanla(metin: str, *, gonderen: str = "", yanit: str = "", dogrulama: str = 
     if any(_resmi(x, k) for x in alanlar for k in _KISA):
         neden["Kısaltılmış bağlantı son hedefi gizliyor."] = 20
     metin = " ".join(metin.split())
+    if _KOD_ISTE.search(metin):
+        neden["Doğrulama kodunu paylaşmanız isteniyor."] = 50
+    elif _ARA.search(metin) and _BASKI.search(metin):
+        neden["Baskı kuran bir ifadeyle birlikte telefonla arama isteği var."] = 35
     if _ACIL.search(metin) and _ODE.search(metin):
         neden["Acele ettiren bir ödeme isteği var."] = 35
     for tur, puan in (("spf", 20), ("dkim", 20), ("dmarc", 35)):

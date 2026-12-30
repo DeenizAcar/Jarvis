@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **30 Ara gece, Bekçi yeniden ölçüldü.** Önce 20 yeni örnek etiketlendi. Aynı alan adında farklı yanıt kutusu 10 puana indi. Kod isteyen veya baskıyla aramaya yönlendiren iletiler için işaretler eklendi. İlk 30 ve yeni 20 örneğin önce/sonra tablosu `docs/bekci.md` içinde. İki sade sahte destek çağrısı kaçıyor, üç kısa bağlantı yanlış alarm veriyor.
+  test_bekci ve test_router geçti. Aynı ortamda HEAD ve yeni Bekçi ile run_corpus 650/692. Gerçek posta ve servis kullanılmadı. Bekleyen onay yok. İşaretleme, commit ve push bekçide.
+
 - **30 Ara gece, Bekçi ve Kurul karşılaştırması tamamlandı.** `dd9b54b` ve `b63700c` için aynı 657/692 doğru, 22 yanlış, 12 kaçırma ve 1 engellenen ekran çağrısı var. Yönlendirici değişmedi. Android iki sürümde 20/20 geçti. Sunucuda ilk koşuda 36/40 ve 38/42 dosya geçti. İkisinde de aynı dört dosya sahte uygulama kayıtları, ders adı ve uygun tarihle tekrarlandığında geçti. Ayrıntılar `docs/gece-olcum.md` içinde.
   `docs/test-listesi.md` sonundaki beş madde Deniz'in gerçek cihaz denemesini bekliyor. Servis ve gerçek modeller kullanılmadı. Bekleyen onay yok. İşaretleme, commit ve push bekçide.
 
