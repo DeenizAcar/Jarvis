@@ -25,6 +25,15 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **31 Ara 01:00, bütün inceleme yazıldı: `docs/inceleme-3112.md`** (Fable; kod değişmedi, yalnız `docs/`). Çalışan Jarvis'e dışarıdan bakıldı (süreç, günlük, veritabanı salt okunur), durdurulmadı, komut gönderilmedi.
+  Bulgular: (1) 3,7 GB özel bellek RAM değil (RAM'de 248 MB): 2,2 GB ekran kartındaki Whisper'ın karşılığı, 0,5 GB numpy/OpenBLAS tamponları, 1,0 GB CUDA. `OPENBLAS_NUM_THREADS=1` + boşta model boşaltma ile boşta 1,2 GB,
+  ekran kartı 2,1 GB → 0,1 GB; ölçümler ve adımlar raporun §3'ünde, ölçüm betiği raporda gömülü (çalıştırılıp doğrulandı). (2) Sabah özeti son 8 günün 3'ünde gitti (PC sabah kapalı). (3) OBS denetimi 26 Ara 23:12'den beri duruyor
+  (oturum düşmüş, tek bildirim). (4) Haber canlıda yarım: NTV görselsiz ve bölüm akışları boş, Habertürk sertifika hatası verdi, "Galatasaray haberleri" 0 kart. (5) Jarvis günde 1-3 cümle kullanılıyor; sürekli dinleme ve küre kapalı.
+  43 test dosyasının 41'i geçti (`test_rapor25b/c` tarihe ve yerel ayara bağlı). **Sıradaki:** `docs/gorevler.md`'deki `[claude] [zor]` satırı raporun §3'ünü ve K1-K3'ü uygular; sonraki beş görev satırı raporun §4'ünde hazır.
+  **Dikkat:** çalışan repo `claude/practical-tesla-91l759` dalında, `origin`'e göre 10 commit ileride, `main` 14 geride. Telefon 26 Ara'dan beri APK indirmedi (0.8.8 bekliyor, imzası doğru). Bellek ölçümü için ikinci sunucu açma
+  (gerçek bildirim ve mikrofon başlar); `jarvis.voice.stt`'yi ayrı süreçte ölç. Habertürk hatası benim `curl` denememden sonra geçti (Windows kök sertifikayı indirmiş olabilir), nedeni kesin değil.
+  **Deniz'e kalanlar** raporun §5'inde: 27 Ara kararı sürüyor mu, konuşma yolu (küre/Tab/pano), OBS güvenlik kodu, telefonda 0.8.8, özet öğleden sonra da gelsin mi. Bekleyen onay yok. İşaretleme, commit ve push bekçide.
+
 - **30 Ara gece, haber sahnesi tamamlandı.** TRT Haber, Habertürk, NTV için komutla RSS/Atom, en çok beş kart, sesli ve HUD üzerinden gezinme, günaydın sahnesi. Açılışta yerel önbellek kullanılır. Eski haber alışkanlıkları kendiliğinden bülten başlatmaz. Deneme ve üç sahte kare `docs/haber.md` içinde.
   Telefonun fotoğraf alanı yalnız giden yönde çalıştığından Android alıcısı eklendi. FCM genel bildirim ve kayıt kimliği taşır. Yalnız tek kayıtlı eşleşmiş telefon, 15 dk, en çok beş kart. Ekran yalnız doğrudan PC komutu ve mevcut gizlilik kapısından geçerek alınır.
   Yedi çevrimdışı haber testi, test_router (246), test_hud, test_wake, test_kulak, test_ultron2, test_ogren geçti. run_corpus aynı ortamda yine 650/692. Android 20 test geçti, APK 0.8.8 (31) çevrimdışı derlendi ve HUD içeriği doğrulandı. Repo içi debug imzası dağıtım için değil.
