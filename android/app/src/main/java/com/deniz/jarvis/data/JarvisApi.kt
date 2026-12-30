@@ -25,6 +25,9 @@ data class PairRequest(val code: String, @SerialName("device_name") val deviceNa
 data class PairResponse(val token: String)
 
 @Serializable
+data class PcCard(val title: String, val summary: String, val link: String, val image: String)
+
+@Serializable
 data class ChatRequest(val text: String)
 
 /** Sadece yazıya çevirme (/api/stt). */
@@ -294,6 +297,8 @@ class JarvisApi(private val settings: Settings) {
     suspend fun music(): ByteArray = raw("/api/music/briefing", null, true).first
 
     /** Tek bir Jarvis mesajı (sabah özeti bildirimi bunu açar). */
+    suspend fun pcCard(id: Long): PcCard = call("/api/haber/telefon/$id", null, PcCard.serializer())
+
     suspend fun message(id: Long): ChatResponse = call("/api/messages/$id", null, ChatResponse.serializer())
 
     // ── Okul (Aşama 2) ──

@@ -93,12 +93,16 @@ class U:
     def read(s, n=-1): return s.v
 adres = []
 internet.urllib.request.urlopen = lambda req, timeout=0: adres.append(req.full_url) or U(rss.encode())
-istek.clear(); r = R("haberler")
-bak("haber: başlıklar, tekrarsız, kaynak ayrılmış", r.intent == "haber" and r.speak.count("Başlık 1") == 1 and "- Başlık 5 (Gazete)" in r.display and not istek, r)
-r = R("teknoloji haberleri"); bak("haber: konulu", r.intent == "haber" and "topic/TECHNOLOGY" in adres[-1], adres)
-R("fenerbahçe haberleri"); bak("haber: kişi/takım aranır", "search?q=fener" in adres[-1], adres)
-R("haberleri özetle"); bak("haber: özet Claude'a gider", len(istek) == 1 and "Başlık 5" in istek[0][1])
-internet.urllib.request.urlopen = lambda *a, **k: (_ for _ in ()).throw(OSError())
+# Takip modülünün Google RSS okuyucusu yerinde. HUD doğrudan yayınları okur.
+istek.clear()
+bak("takip: başlıklar, tekrarsız, kaynak ayrılmış", internet.basliklar() == [(f"Başlık {i}", "Gazete") for i in range(1, 6)])
+internet.basliklar("teknoloji"); bak("takip: konulu", "topic/TECHNOLOGY" in adres[-1], adres)
+internet.basliklar("fenerbahçe"); bak("takip: kişi/takım aranır", "search?q=fener" in adres[-1], adres)
+from jarvis.modules import haber
+from email.utils import formatdate
+haber.indir = lambda url: f"<rss><item><title>Başlık 5</title><link>https://www.ntv.com.tr/5</link><pubDate>{formatdate()}</pubDate></item></rss>".encode()
+r = R("haberleri özetle"); bak("haber: yalnız kaynak, Claude yok", not istek and "Başlık 5" in r.speak and "NTV" in r.display, r)
+haber.indir = lambda url: b""
 bak("haber: ağ yoksa", "ulaşamadım" in R("haberler").speak)
 bak("hatırlatma habere gitmez", (R("bir buçuk saat sonra haber ver") or r).intent == "zamanlayici"); R("zamanlayıcıyı iptal et")
 
@@ -164,7 +168,21 @@ from jarvis.brain.claude_bridge import BrainReply  # noqa: E402
 from jarvis.modules import telefon  # noqa: E402
 from jarvis.storage.db import Device  # noqa: E402
 c = TestClient(api.app)
-bak("telefon uçları anahtarsız kapalı", all(c.post(u, json={}).status_code in (401, 403) for u in ("/api/look", "/api/pilot", "/api/pilot/stop")))
+bak("telefon uçları anahtarsız kapalı", all(c.post(u, json={}).status_code in (401, 403) for u in ("/api/look", "/api/pilot", "/api/pilot/stop", "/api/haber/1/send")))
+api.app.dependency_overrides[require_device] = lambda: Device(id=1, name="t", token_hash="x")
+bak("telefon: haber resmine erişemez", c.get("/api/haber/resim/1").status_code == 404)
+bak("telefon: kart değiştiremez", c.post("/api/haber/1/next").status_code == 404)
+bak("telefon: paylaşılmamış kart yok", c.get("/api/haber/telefon/1").status_code == 404)
+api.app.dependency_overrides[require_device] = lambda: Device(name="pc", token_hash="x")
+haber.indir = lambda url: ("<rss>" + "".join(
+    f"<item><title>Test {n}</title><link>https://www.ntv.com.tr/{n}</link><pubDate>{formatdate()}</pubDate></item>"
+    for n in (1, 2)) + "</rss>").encode()
+R("aydınlat beni")
+mid = haber.sahne()["id"]
+r = c.post(f"/api/haber/{mid}/auto").json()
+bak("HUD: tek ilerleme, ses kaydı var", r["scene"]["index"] == 1 and r["voice"], r)
+bak("HUD: eski kartın zamanlayıcısı etkisiz", not c.post(f"/api/haber/{mid}/auto").json()["voice"])
+haber.dur()
 api.app.dependency_overrides[require_device] = lambda: Device(id=1, name="t", token_hash="x")
 gelen = {}
 class SahteKopru:

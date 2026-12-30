@@ -30,7 +30,7 @@ ARACLAR = ["Read", "Glob", "Grep", *(f"{a}({y}/**)" for y in ("server/jarvis", "
 YASAK_ARAC = ["Bash", "WebFetch", "WebSearch", "Read(**/config.toml)", "Read(**/.env*)", "Read(server/data/**)"]
 IZINLI = ("server/jarvis/", "server/tests/", "hud/")
 KORUMALI = ("server/jarvis/testguard.py", "server/jarvis/auth.py", "server/jarvis/service.py", "server/jarvis/setup_credentials.py",
-            "server/jarvis/modules/bekci.py", "server/jarvis/modules/kurul.py",
+            "server/jarvis/modules/haber.py", "server/jarvis/modules/bekci.py", "server/jarvis/modules/kurul.py",
             "server/jarvis/modules/gelistir.py", "server/jarvis/router/ek_gelisim.py", "server/jarvis/router/ek_ogren.py",
             "server/jarvis/modules/aliskanlik.py", "server/jarvis/modules/tanima.py", "server/jarvis/router/pending.py",
             "server/jarvis/agent/risk.py", "server/jarvis/agent/privacy.py", "server/jarvis/agent/stopkeys.py",

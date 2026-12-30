@@ -105,6 +105,9 @@ def addressed(text: str, follow: bool = False) -> tuple[bool, str]:
     m = _END.match(t)
     if m and not _ABOUT_END.search(m.group("rest")):
         return True, _strip_original(text, m.group("rest"))
+    from jarvis.modules import haber
+    if haber.aktif() and t in haber.KOMUT and time.monotonic() >= _sus:
+        return _adsiz_kabul(text)
     if _DUR.match(t) and durdurulacak():  # "Dur deyince dururum": üstünden ne kadar geçerse geçsin ad gerekmez
         return True, text.strip()
     if follow and time.monotonic() < _sus:
@@ -215,9 +218,9 @@ _DUR = re.compile(r"^(?:(?:tamam|hey|ya|hop|artık|lütfen) )*(?:dur|durdur|durs
 
 def durdurulacak() -> bool:
     """Süren bir iş var mı (ekran görevi, sürekli kaydırma, gösteri)?"""
-    from jarvis.modules import gosteri, kisayol, kurul
+    from jarvis.modules import gosteri, haber, kisayol, kurul
 
-    return kurul.suruyor() or _is_var() or gosteri.suruyor() or kisayol._kay["acik"]
+    return haber.suruyor() or kurul.suruyor() or _is_var() or gosteri.suruyor() or kisayol._kay["acik"]
 
 
 def dur_mu(text: str) -> bool:

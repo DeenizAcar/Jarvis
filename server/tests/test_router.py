@@ -31,7 +31,8 @@ R = spotify.Result
 from jarvis.modules import ekran as _ekran, internet as _internet, posta as _posta  # noqa: E402
 _ekran.bak = lambda q: ("ekran", "ekran")
 _internet.arastir = lambda q: calls.append(("web", q)) or ("web", "web")
-_internet.haberler = lambda k="", ozet=False: ("haber", "haber")
+from jarvis.modules import haber as _haber
+_haber.basla = lambda k="", phone=False: ("haber", "haber")
 _posta.get_secret = lambda k: None
 spotify.configured = lambda: True
 spotify.play = lambda q, where=None, playlist_only=False: calls.append(("play", q, where, playlist_only)) or R(True, f"çal:{q}")
@@ -91,6 +92,9 @@ CASES = [
     ("sesi kapat", "ses", ("vol", 0, 0)),
     ("YouTube'u aç", "youtube", ("url", "https://www.youtube.com")),
     ("Gmail'i aç", "site", ("url", "https://mail.google.com")),
+    ("Jarvis, aydınlat beni", "haber", None),
+    ("gündemde ne var", "haber", None),
+    ("Galatasaray haberleri", "haber", None),
     ("Kurula sor: şifrem nasıl?", "kurul", None),
     ("Üçünüz ne dersiniz: önce çalış, sonra ışığı aç", "kurul", None),
     ("Bu mail güvenli mi?", "bekci", None),

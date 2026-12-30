@@ -138,6 +138,32 @@
   #karar { margin:6px 0 18px; padding:16px 20px; border-left:3px solid rgb(var(--ana)); background:rgba(var(--ana),.07); }
   #kurul footer { font-size:14px; }
   @media(max-width:720px) { #gorusler { grid-template-columns:1fr; gap:0; } #kurul { width:80vw; } }
+  body:has(#bulten:not([hidden])) :is(#text,#pano,#ust,#yazma,#hizli,.sutun,#hint) { visibility:hidden; }
+  #bulten { position:fixed; inset:0; z-index:10; background:linear-gradient(105deg,#020a16 5%,#031322 47%,#0c223b);
+    color:#f3f8ff; overflow:auto; overflow-x:hidden; scrollbar-width:none; font-family:var(--sayi); }
+  #bulten img, #bulten svg { position:absolute; right:0; top:0; width:74%; height:100%; object-fit:cover; z-index:-1;
+    mask-image:linear-gradient(90deg,transparent,#000 92%); opacity:.84; }
+  #bulten article { box-sizing:border-box; min-height:100%; padding:8vh 7vw; display:flex; flex-direction:column;
+    justify-content:center; align-items:flex-start; background:linear-gradient(0deg,#010915ed,transparent 80%); }
+  #bulten small { color:rgb(var(--ana)); letter-spacing:.16em; font-size:clamp(13px,1.3vw,20px); }
+  #bulten h1 { max-width:min(22ch,85vw); font-size:clamp(27px,4.2vw,76px); line-height:1.09; font-weight:500;
+    margin:.45em 0; text-wrap:balance; overflow-wrap:anywhere; }
+  #bulten p { max-width:54ch; font:400 clamp(16px,1.55vw,26px)/1.46 system-ui; margin:0 0 1em; color:#ccdae8; white-space:pre-line; }
+  #bulten strong { color:#ffd99b; font-size:clamp(32px,4vw,72px); margin-top:.4em; }
+  #bulten svg { pointer-events:none; }
+  #bulten img { mask-image:linear-gradient(90deg,transparent,#000 69%); }
+  #bulten nav { display:flex; gap:1em; flex-wrap:wrap; margin-top:3vh; }
+  #bulten button { cursor:pointer; color:inherit; background:#08192bdd; padding:.6em .9em; font:inherit;
+    border:1px solid #80cffe70; border-radius:24px; }
+  #bulten button:hover { border-color:currentColor; }
+  #bulten button:disabled { opacity:.35; cursor:default; }
+  #bulten output { margin-top:1em; color:#ffd99b; }
+  @media(prefers-reduced-motion:no-preference) {
+    #bulten article { animation:belir .55s ease-out; }
+    #bulten img { animation:yaklas 14s ease-out both; }
+  }
+  @keyframes belir { from {opacity:0;transform:translateY(16px)} }
+  @keyframes yaklas { from {object-position:42% 50%;opacity:0} 12% {opacity:.84} to {object-position:58% 50%} }
 </style>
 </head>
 <body>
@@ -166,6 +192,7 @@
     <section class="kart" id="sohbet"><h2>Konuşma</h2><div id="gecmis"></div></section>
   </aside>
 </div>
+<section id="bulten" hidden aria-live="polite"></section>
 <section id="kurul" hidden aria-labelledby="kurulSoru" aria-live="polite">
   <button id="kurulKapat" aria-label="Kurulu kapat">×</button>
   <small id="kurulTur">Kurul</small>
@@ -786,6 +813,88 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   }
   setInterval(okumaCiz, 60);
   let gorevKey = "";
+  let haberId, haberTimer;
+  function haberCiz(k) {
+    if (haberId === k?.id) return;
+    haberId = k?.id;
+    clearTimeout(haberTimer);
+    const panel = $("bulten");
+    panel.replaceChildren();
+    panel.scrollTop = 0;
+    panel.hidden = !k;
+    if (!k) return;
+    $("kurul").hidden = true;
+    const a = document.createElement("article");
+    panel.appendChild(a);
+    function satir(tag, text) {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      a.appendChild(el);
+      return el;
+    }
+    // Fotoğrafsız akışta temsili dünya çizgileri. Haber verisi SVG’ye karışmaz.
+    const globe = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    globe.setAttribute("viewBox", "0 0 900 800");
+    globe.setAttribute("aria-hidden", "true");
+    globe.innerHTML = '<g transform="translate(605 392) rotate(-22)" fill="none" stroke="currentColor">' +
+      Array.from({length:19}, (_,i) => '<ellipse opacity=".27" rx="' + (12+i*18) + '" ry="336"/>').join("") +
+      Array.from({length:21}, (_,i) => '<ellipse opacity=".23" cy="' + (i-10)*32 + '" rx="' + Math.sqrt(336**2-((i-10)*32)**2) + '" ry="28"/>').join("") +
+      '<circle r="371" stroke-dasharray="1 9"/><circle r="420" opacity=".24"/><circle cx="336" r="7" fill="currentColor"/></g>';
+    globe.style.color = "rgb(var(--ana))";
+    panel.prepend(globe);
+    if (k.image || k.art) {
+      const img = document.createElement("img");
+      img.alt = "";
+      panel.prepend(img);
+      const file = k.art ? Promise.resolve(k.art) : api("/api/haber/resim/" + k.id).then(r => r.blob());
+      file.then(blob => {
+        if (haberId !== k.id) return;
+        img.onload = () => { globe.remove(); URL.revokeObjectURL(img.src); };
+        img.onerror = () => { URL.revokeObjectURL(img.src); img.remove(); };
+        img.src = URL.createObjectURL(blob);
+      }).catch(() => img.remove());
+    }
+    satir("small", k.label);
+    if (k.number) satir("strong", k.number);
+    satir("h1", k.title);
+    if (k.summary) satir("p", k.summary);
+    satir("small", k.source);
+    if (k.morning) satir("p", k.morning);
+    const nav = satir("nav", ""), feedback = satir("output", "");
+    async function act(action) {
+      if (!standalone || haberId !== k.id) return;
+      clearTimeout(haberTimer);
+      try {
+        if (action !== "auto") cancelAll();
+        const r = await (await api("/api/haber/" + k.id + "/" + action, {method:"POST"})).json();
+        haberCiz(r.scene);
+        if (r.info && !r.voice) feedback.textContent = r.info;
+        // Gönderirken/okurken ekrandaki kart sabit kalır. Sonraki yeniden başlatır.
+        if (r.voice && haberId === r.scene?.id) await speak(r.voice);
+      } catch (e) { feedback.textContent = e.message; }
+    }
+    function button(text, action, disabled = false) {
+      const b = document.createElement("button");
+      b.textContent = text; b.disabled = disabled; b.onclick = () => act(action);
+      nav.appendChild(b);
+    }
+    if (!k.morning) {
+      button("← Geri", "back", !k.index);
+      button("Sonraki →", "next", !k.more);
+      button("Bunu aç", "open");
+      button("Telefona gönder", "send");
+    }
+    button("Dur", "stop");
+    if (standalone && k.more && !k.morning) {
+      const advance = () => {
+        if (haberId !== k.id) return;
+        if (busy || playing || rec || state !== "idle" || document.hidden)
+          haberTimer = setTimeout(advance, 1500);
+        else act("auto");
+      };
+      haberTimer = setTimeout(advance, 12500);
+    }
+  }
   let sonKurul;
   function kurulCiz(k) {
     if (sonKurul === k?.id) return;
@@ -1047,6 +1156,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     const ctl = current = new AbortController(), fill = adsiz || uzak ? async () => {} : filler();  // adsız cümle belki bana değil: "bir bakayım" deme
     try {
       const r = await (await send(ctl.signal)).json();
+      if (["gunaydin","ozet_startup","haber"].includes(r.intent)) await kulakBak();
       await fill(r.intent === "bana_degil");
       if (r.intent === "bana_degil") { hud.setCaption("", ""); hud.setState("idle"); return; }
       hud.setCaption(heard != null ? heard : r.heard || "", r.speak || r.display || "");
@@ -1095,7 +1205,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     let d = null;
     try { d = await (await api("/api/kulak?dinle=" + (listenOn ? 1 : 0) + kimlik(), {}, 3000)).json(); } catch (_) {}
     const simdi = performance.now();
-    if (d) { uzakAcik = !!d.acik; kurulCiz(d.kurul); }
+    if (d) { uzakAcik = !!d.acik; kurulCiz(d.kurul); haberCiz(d.haber); }
     if (d && d.canli) {
       uzakSon = simdi;
       if (!uzak && listenOn) { uzak = true; stopListen(); closeMic(); listenHint(); }
@@ -1413,7 +1523,11 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     window.addEventListener("keydown", e => {
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (yaziyor(e)) { if (e.code === "Escape") e.target.blur(); return; }   // yazı alanı: BOŞLUK ve M normal harf
-      if (e.code === "Escape") { cancelAll(); return; }
+      if (e.code === "Escape") {
+        if (haberId) $("bulten").querySelector("button:last-child").click();
+        else cancelAll();
+        return;
+      }
       if (resayNow()) { if (e.code === "Space") e.preventDefault(); return; }
       if (e.code === "Space") { e.preventDefault(); if (!e.repeat) startRec(); }
       if (e.code === "KeyM" && !e.repeat) toggleListen();
@@ -1424,7 +1538,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     (async () => {   // mikrofonu açması ~1 sn sürer; o arada HUD kendi mikrofonunu açmasın
       for (let i = 0; i < 8; i++) { const d = await kulakBak(); if (uzak || !listenOn || !d || !("canli" in d)) return; await sleep(400); }
     })().then(() => { if (listenOn) startListen(); if (uzak || !listenOn) listenHint(); });
-    (function dongu() { setTimeout(async () => { await kulakBak(); dongu(); }, !uzak ? 5000 : document.visibilityState === "hidden" ? 1500 : 200); })();
+    (function dongu() { setTimeout(async () => { await kulakBak(); dongu(); }, !uzak && !haberId ? 5000 : document.visibilityState === "hidden" ? 1500 : 200); })();
     window.addEventListener("keyup", e => { if (e.code === "Space" && !yaziyor(e)) { e.preventDefault(); stopRec(); } });
     cv.addEventListener("pointerdown", e => { if (resayNow()) return; cv.setPointerCapture(e.pointerId); startRec(); });
     cv.addEventListener("pointerup", stopRec);
@@ -1464,6 +1578,28 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     const sabit = (location.search.match(/durum=(\w+)/) || [])[1];   // ?durum=speaking tek durumda bekletir
     if (sabit) hud.setState(sabit); else setInterval(() => hud.setState(order[++i % 5]), 5000);
     const ek = (location.search.match(/ek=(\w+)/) || [])[1];   // ?ek=canli | gorev | oku | sahne
+    if (!standalone && ["haber","tek","sabah"].includes(ek)) {
+      const sabah = ek === "sabah", tek = ek === "tek";
+      const art = sabah || tek ? null : new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#072747"/><stop offset=".46" stop-color="#537ea0"/><stop offset=".76" stop-color="#f8b977"/><stop offset="1" stop-color="#775570"/></linearGradient>
+          <g id="rotor" fill="#10283d"><path d="M-3 0L-9 410H9L3 0Z"/>
+            ${[0,120,240].map(t => '<path transform="rotate('+t+')" d="M0 0Q-20 -60 12 -205Q10 -86 5 0Z"/>').join("")}
+            <circle r="9"/></g>
+        </defs>
+        <path fill="url(#sky)" d="M0 0H1000V800H0Z"/><circle cx="850" cy="488" r="68" fill="#ffdf94"/>
+        <path fill="#475573" d="M0 590L340 510 680 592 900 540 1000 568V800H0Z"/>
+        <use href="#rotor" transform="translate(400 420) scale(.57)"/><use href="#rotor" transform="translate(910 395) scale(.65)"/>
+        <use href="#rotor" transform="translate(661 260)"/>
+        <path fill="#0e2438" d="M0 642Q430 590 660 635T1000 587V800H0Z"/>
+      </svg>`], {type:"image/svg+xml"});
+      haberCiz({id:1, art, label:"ÖRNEK   /   " + (sabah ? "08.00" : tek ? "02   /   05     ·     09.17" : "01   /   05     ·     09.24"),
+        number:!sabah && !tek ? "%18" : "", index:tek, more:true,
+        title:sabah ? "Günaydın, Deniz" : tek ? "Kıyı gözlemevi bu akşam kapılarını açıyor" : "Rüzgârdan elektrik üretimi %18 arttı",
+        summary:sabah ? "İzmir  14°  ·  Açık\n10.30   Veri yapıları" : tek ? "İlk gözlem saat 21.00’de başlayacak." : "Yeni türbinler ilkbaharda devreye girdi.",
+        source:sabah ? "SON BÜLTEN   /   DÜN 19.30" : tek ? "Tek kaynak   ·   Örnek Bilim" : "3 kaynak   ·   Örnek Ajans, Örnek Gün, Örnek Ege",
+        morning:sabah ? "Rüzgârdan elektrik üretimi %18 arttı  ·  Örnek Ajans\nGözlemevi kapılarını açıyor  ·  Örnek Bilim\nVapur seferleri sıklaşıyor  ·  Örnek Ege" : ""});
+    }
     if (ek === "kurul" && !standalone) kurulCiz({
       id: "demo", soru: "Yeni bir dili öğrenirken nereden başlamalıyım?",
       ozet: "Uzlaşamadılar. Claude’a göre yalnız dinlemek konuşma pratiği sağlamaz. İlk deneme için sesli günlük tutmayı öneririm.",

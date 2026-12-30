@@ -187,7 +187,8 @@ def bak(simdi: datetime | None = None) -> str | None:
     simdi = simdi or datetime.now()
     if not acik() or pc.user_away(10):
         return None
-    a = sira(simdi, liste(simdi), _oku(), olaylar(1))
+    # Bülten yalnız doğrudan istekle açılır. Eski alışkanlıklar da ağ isteği başlatmaz.
+    a = sira(simdi, [x for x in liste(simdi) if x["i"] != "haber"], _oku(), olaylar(1))
     if a is None:
         return None
     if a["emin"]:

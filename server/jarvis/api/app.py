@@ -319,12 +319,46 @@ def _yalniz_pc(device: Device) -> None:
 @app.get("/api/kulak")
 def api_kulak(dinle: int = 0, kim: str = "", device: Device = Depends(require_device)) -> dict:
     """dinle=1: HUD açık, sürekli dinleme ayarı kapalı olsa da o açıkken kulak dinlesin."""
-    from jarvis.modules import kure, kurul
+    from jarvis.modules import haber, kure, kurul
     from jarvis.voice import kulak
 
     _yalniz_pc(device)
     kulak.kulak.istek(bool(dinle), kim[:40])
-    return {"kurul": kurul.kart(), "canli": kulak.kulak.saglikli(), "acik": kulak.acik(), **kure.anlik()}
+    return {"haber": haber.sahne(), "kurul": kurul.kart(), "canli": kulak.kulak.saglikli(), "acik": kulak.acik(), **kure.anlik()}
+
+
+@app.get("/api/haber/resim/{mid}")
+def haber_resim(mid: int, device: Device = Depends(require_device)):
+    from jarvis.modules import haber
+
+    _yalniz_pc(device)
+    if not (image := haber.kare(mid)):
+        raise HTTPException(404)
+    return Response(image, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/haber/telefon/{mid}")
+def haber_telefon(mid: int, device: Device = Depends(require_device)):
+    from jarvis.modules import haber
+
+    if device.id is None or not (data := haber.telefon(mid, device.id)):
+        raise HTTPException(404)
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/haber/{mid}/{action}")
+def haber_islem(mid: int, action: str, device: Device = Depends(require_device)):
+    from jarvis.modules import haber
+
+    _yalniz_pc(device)
+    if action not in ("next", "back", "auto"):
+        info = haber.islem(action, mid)
+        return dict(scene=haber.sahne(), voice=None, info=info)
+    info, scene, changed = haber.ilerle(action, mid)
+    voice = None
+    if changed and scene:
+        voice = _save(Message(role="jarvis", text=info, speak=info, source="router", intent="haber")).id
+    return dict(scene=scene, voice=voice, info=info)
 
 
 @app.post("/api/kulak/{is_}")
@@ -449,6 +483,9 @@ async def _answer(text: str, device: Device, akis=None) -> ChatOut:
     if r is None:  # ses tanıma bir harfi yanlış yazmış olabilir: "sesi kız" (router/benzer.py)
         r = await asyncio.to_thread(benzer.dene, text, phone, adsiz)
     if r is not None:
+        if r.intent == "gunaydin" and not phone:
+            from jarvis.modules import haber
+            await asyncio.to_thread(haber.sabah, True)
         if r.intent != "kurul":
             _ogren(text, r.intent not in ("anlamadim", "bos"))
         _timing.info("yönlendirici %s: %d ms", r.intent, (time.perf_counter() - t0) * 1000)
@@ -996,6 +1033,9 @@ async def api_briefing(body: BriefingIn, device: Device = Depends(require_device
 
     msg = await asyncio.to_thread(briefing.save, body.kind)
     if body.kind == "startup":
+        if device.id is None:
+            from jarvis.modules import haber
+            await asyncio.to_thread(haber.sabah)
         # Oturum açılışı = "günaydın" modu (Control Center → Entertainment). Tepsi simgeleri
         # yüklensin ve özet okunmaya başlasın diye biraz bekle.
         from jarvis.modules import pc

@@ -25,6 +25,11 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **30 Ara gece, haber sahnesi tamamlandı.** TRT Haber, Habertürk, NTV için komutla RSS/Atom, en çok beş kart, sesli ve HUD üzerinden gezinme, günaydın sahnesi. Açılışta yerel önbellek kullanılır. Eski haber alışkanlıkları kendiliğinden bülten başlatmaz. Deneme ve üç sahte kare `docs/haber.md` içinde.
+  Telefonun fotoğraf alanı yalnız giden yönde çalıştığından Android alıcısı eklendi. FCM genel bildirim ve kayıt kimliği taşır. Yalnız tek kayıtlı eşleşmiş telefon, 15 dk, en çok beş kart. Ekran yalnız doğrudan PC komutu ve mevcut gizlilik kapısından geçerek alınır.
+  Yedi çevrimdışı haber testi, test_router (246), test_hud, test_wake, test_kulak, test_ultron2, test_ogren geçti. run_corpus aynı ortamda yine 650/692. Android 20 test geçti, APK 0.8.8 (31) çevrimdışı derlendi ve HUD içeriği doğrulandı. Repo içi debug imzası dağıtım için değil.
+  Gerçek RSS, ses, ekran yakalama, telefon ve bildirim denenmedi. Canlı akış adresleri, fotoğraf bulunabilirliği ve cihazdaki teslimat ayrıca doğrulanmalı. Bekleyen onay yok. İşaretleme, commit ve push bekçide.
+
 - **30 Ara gece, Kurul gerçek denemesi tamamlandı.** SQLite ve JSON sorusuyla `kurul.sor` bir kez çağrıldı. Claude, Codex ve Gemini iki turu 22,20 sn içinde hatasız tamamladı. Görüşler, itirazlar ve süreler `docs/kurul-gercek.md` içinde. Tekrar deneme gerekmedi, gerçek çağrıyı yineleme. Servis, ses ve bildirim kullanılmadı. Bekleyen onay yok. İşaretleme, commit ve push bekçide.
 
 - **30 Ara gece, Bekçi yeniden ölçüldü.** Önce 20 yeni örnek etiketlendi. Aynı alan adında farklı yanıt kutusu 10 puana indi. Kod isteyen veya baskıyla aramaya yönlendiren iletiler için işaretler eklendi. İlk 30 ve yeni 20 örneğin önce/sonra tablosu `docs/bekci.md` içinde. İki sade sahte destek çağrısı kaçıyor, üç kısa bağlantı yanlış alarm veriyor.

@@ -434,7 +434,13 @@ def _hava_al(c) -> dict:
         "current": "temperature_2m,weather_code", "daily": "weather_code,temperature_2m_max,temperature_2m_min,"
                                                             "precipitation_probability_max"})
     with urllib.request.urlopen("https://api.open-meteo.com/v1/forecast?" + q, timeout=10) as r:  # noqa: S310
-        return json.load(r)
+        data = json.load(r)
+    from jarvis.storage.db import kv_set
+    current = data.get("current", {})
+    if "temperature_2m" in current:
+        desc = _WMO.get(current.get("weather_code"), "")
+        kv_set("haber_hava", json.dumps([time.time(), f"{c.weather_city}  {round(current['temperature_2m'])}°  {desc}"]))
+    return data
 
 
 _hava: tuple[float, dict | None] = (-1e9, None)

@@ -1535,16 +1535,16 @@ def _web(t: str) -> RouterReply | None:
     return _say("web", s, d)
 
 
-_HABER = re.compile(r"^((bugünün|bugünkü|günün|son|son dakika) )?haberler(i|de)?( neler| ne var| ne| oku| ver| söyle| anlat|(?P<o> özetle))?$"
+_HABER = re.compile(r"^aydınlat beni$|^((bugünün|bugünkü|günün|son|son dakika) )?haberler(i|de)?( neler| ne var| ne| oku| ver| söyle| anlat|(?P<o> özetle))?$"
                     r"|^gündem(i|de)?( ne(ler)? var| ne| oku|(?P<o2> özetle))$|^son dakika( ne var)?$"
                     r"|^(?P<k>(?!güzel |kötü )[a-zçğıöşü0-9 ]{2,30}?) haberleri( neler| oku| ver| söyle|(?P<o3> özetle))?$")
 
 
 def _haber(t: str) -> RouterReply:
-    from jarvis.modules import internet
+    from jarvis.modules import haber
 
     g = _HABER.match(t).groupdict()
-    s, d = internet.haberler(g["k"] or "", bool(g["o"] or g["o2"] or g["o3"]))
+    s, d = haber.basla(g["k"] or "", _original["phone"])
     return _say("haber", s, d)
 
 
@@ -2054,6 +2054,21 @@ def _route(text: str, phone: bool = False, from_model: bool = False) -> RouterRe
         if from_model:
             return _say("kurul", "Kurula sor deyip ardından sorunu söyle.")
         return _say("kurul", *kurul.sor(s, phone))
+    from jarvis.modules import haber
+    t = _clean(text)
+    if t in (haber.EKRAN, "bunu telefona gönder"):
+        if phone or from_model:
+            return _say("haber", "Göndermek için PC’de doğrudan komut ver.")
+        if t == haber.EKRAN:
+            return _say("haber", haber.gonder())
+        return _say("haber", haber.islem("send"))
+    if not phone and not from_model and haber.suruyor():
+        if t == "dur":
+            haber.dur()
+            return _say("haber", "Bülteni durdurdum.")
+        if t in haber.KOMUT:
+            return _say("haber", haber.islem(haber.KOMUT[t]))
+        haber.dur()
     z = zamanli.dene(text, phone, from_model)  # kalıplardan önce: "5 dakika sonra Tarkan çal" hemen çalmasın
     if z is not None:
         return z

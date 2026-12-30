@@ -1,5 +1,7 @@
 package com.deniz.jarvis
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.Manifest
 import android.content.Intent
 import android.graphics.Color
@@ -18,6 +20,7 @@ import com.deniz.jarvis.ui.JarvisTheme
 import com.deniz.jarvis.ui.MainViewModel
 
 class MainActivity : ComponentActivity() {
+    private var cardId by androidx.compose.runtime.mutableStateOf<Long?>(null)
     private val vm: MainViewModel by viewModels()
     private val askPermissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
@@ -37,7 +40,14 @@ class MainActivity : ComponentActivity() {
         }
         if (missing.isNotEmpty()) askPermissions.launch(missing.toTypedArray())
         if (savedInstanceState == null) handleAction(intent)
-        setContent { JarvisTheme(vm.tema) { JarvisRoot(vm) } }
+        setContent { JarvisTheme(vm.tema) {
+            JarvisRoot(vm)
+            cardId?.let { id ->
+                androidx.compose.runtime.key(id) {
+                    com.deniz.jarvis.ui.PcCardDialog((application as JarvisApp).api, id) { cardId = null }
+                }
+            }
+        } }
     }
 
     override fun onStart() {
@@ -69,6 +79,7 @@ class MainActivity : ComponentActivity() {
         when (intent.getStringExtra("action")) {
             "obs_login" -> vm.requestObsLogin()
             "update" -> vm.startUpdate()
+            "pc_card" -> cardId = intent.getStringExtra("message_id")?.toLongOrNull()?.takeIf { it > 0 }
             "briefing" -> intent.getStringExtra("message_id")?.toLongOrNull()?.let { vm.playMessage(it) }
             // "publish_cancel" ve "agent_confirm" burada BİLEREK yok: bu Activity dışa açık, başka bir uygulama
             // aynı intent'i yollayabilir. Düğmeler dışa kapalı NotificationActionReceiver'a gider.
