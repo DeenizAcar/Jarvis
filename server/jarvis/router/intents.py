@@ -1961,9 +1961,13 @@ def _planned(part: str, izin: Callable[[str], bool] = lambda ad: ad in _PARCA or
 def _plan(part: str, izin) -> str | None:
     """Parçayı yerelde yapacak niyetin adı. HİÇBİR ŞEY çalıştırmaz: eskiden ilk parça çalışıp ikincisi eşleşmeyince cümlenin
     tamamı bir de Claude'a gidiyordu ("bilgisayarı uyut, sonra fıkra anlat" → PC uyuyordu)."""
+    from jarvis.router.liste import BEKCI
+
     if isinstance(izin, (set, frozenset)):
         izin = izin.__contains__
     t = _clean(part)
+    if t in BEKCI and izin("bekci"):
+        return "bekci"
     for v in (t, *_variants(t)):
         for name, pattern, _h in INTENTS:
             m = pattern.search(v)
@@ -2097,6 +2101,15 @@ def _route_one(text: str, phone: bool = False, from_model: bool = False) -> Rout
 
 
 def _match(t: str) -> RouterReply | None:
+    from jarvis.router.liste import BEKCI
+
+    if t in BEKCI:
+        from jarvis.modules import bekci, posta
+
+        try:
+            return _say("bekci", *bekci.komut(BEKCI[t]))
+        except posta.PostaHata as e:
+            return _say("bekci", str(e))
     for _name, pattern, handler in INTENTS:
         if pattern.search(t):
             reply = handler(t)

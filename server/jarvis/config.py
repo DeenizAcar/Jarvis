@@ -234,7 +234,13 @@ class AgentConfig:
 
 
 @dataclass
+class BekciConfig:
+    otomatik_uyari: bool = False
+
+
+@dataclass
 class Config:
+    bekci: BekciConfig = field(default_factory=BekciConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
     production: ProductionConfig = field(default_factory=ProductionConfig)
     publish: PublishConfig = field(default_factory=PublishConfig)
@@ -253,7 +259,7 @@ class Config:
 
 
 log = logging.getLogger("jarvis.config")
-_SECTIONS = {"server": ServerConfig, "brain": BrainConfig, "notify": NotifyConfig, "school": SchoolConfig,
+_SECTIONS = {"bekci": BekciConfig, "server": ServerConfig, "brain": BrainConfig, "notify": NotifyConfig, "school": SchoolConfig,
              "voice": VoiceConfig, "briefing": BriefingConfig, "pc": PcConfig,
              "spotify": SpotifyConfig, "youtube": YouTubeConfig, "tiktok": TikTokConfig,
              "production": ProductionConfig, "publish": PublishConfig, "agent": AgentConfig}

@@ -25,6 +25,9 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **30 Ara gece, plan §1 Bekçi tamamlandı.** Yerel puanlama, üç komut, misafir ve sesli takip desteği hazır. Mail okurken otomatik uyarı için `[bekci] otomatik_uyari = true` gerekir (varsayılan kapalı). Gerçek Gmail, pano ve servis kullanılmadı. RDAP yok.
+  `docs/bekci.md` içinde 30 sahte örnekte 2 yanlış alarm ve 1 kaçırma var. test_bekci, test_router ve test_ultron2 geçti. Aynı bağımlılıklarla HEAD ve yeni sürüm run_corpus 650/692, sonuçlar aynı. test_liste iki sürümde de Discord bulunmadığı için üç hata verdi, sahte Discord eklenince geçti. Test bağımlılıkları .ekip/lib ve .ekip/http altında. Bekleyen onay yok, işaretleme ve commit/push bekçide.
+
 - **27 Ara 06:14 Ultron denemesi: 31 parçanın hepsi BOĞUK mikrofondan (aygıt 1) alınmış, sonuçlar Ultron'u ölçmez.** Gürültü bastırma sessiz odada tam sıfır verince `Secici` iyi mikrofonu ölü sanıp geçmiş.
   Düzeltme dalda (`kulak.Nobetci`): varsayılan ses verdiği an ona dönülür; PC'de DENENMEDİ, günlükte "Mikrofon değişti" yazar. Yanlış duyma yüzünden takvimden sınav silmeyi 3 kez denedi (silinen yok) ve ışığı kapattı.
   Deniz'e sorulacak: Ultron silmeden önce sorsun mu?

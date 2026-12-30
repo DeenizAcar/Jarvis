@@ -134,7 +134,7 @@ def claude_istemi(soru: str) -> tuple[str, str | None]:
 
 
 # ── Misafir modu: kişisel cevaplar sesli okunmaz ──
-OZEL = {"odev", "devamsizlik", "not", "ozet", "takvim", "akil", "pano", "zamanlayici", "ekran", "mail", "hafiza", "dosya", "sure", "oneri"}
+OZEL = {"odev", "devamsizlik", "not", "ozet", "takvim", "akil", "pano", "zamanlayici", "ekran", "mail", "bekci", "hafiza", "dosya", "sure", "oneri"}
 
 
 def misafir(ac: bool | None = None) -> bool:

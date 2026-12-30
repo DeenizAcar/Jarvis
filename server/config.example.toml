@@ -2,6 +2,10 @@
 # Kullanmak için bu dosyayı "config.toml" adıyla kopyala (config.toml git'e girmez).
 # ŞİFRE / TOKEN BURAYA YAZILMAZ — onlar keyring'de durur.
 
+[bekci]
+# Mail okunurken şüpheli iletileri yerelde durdur ve uyar.
+otomatik_uyari = false
+
 [server]
 # "tailscale" = sadece Tailscale IP'sini dinle (varsayılan, güvenli).
 # "127.0.0.1" = sadece bu bilgisayardan erişilebilir (yerel test).

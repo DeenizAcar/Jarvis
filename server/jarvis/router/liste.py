@@ -105,6 +105,9 @@ K: dict[str, tuple[str, str, str]] = {
     "mail_liste": ("yeni mail var mı", "yeni mailim var mı", ""),
     "mail_kimden": ("a kişisi mail attı mı", "{a} mail attı mı", "ahmet"),
     "mail_oku": ("listedeki n. maili oku", "{n}. maili oku", ""),
+    "bekci_mail": ("son okunan maili yerelde denetle", "bu mail güvenli mi", ""),
+    "bekci_pano": ("PC panosundaki mesajı yerelde denetle", "panodaki mesaj güvenli mi", ""),
+    "bekci_sonuc": ("bağlantıyı açmadan olası sonuçları açıkla", "tıklasaydım ne olurdu", ""),
     "ders_notu_sor": ("Deniz'in kendi ders notu ve PDF'lerinde a", "notlarımda {a}", "türev nedir"),
     "slayt_bul": ("a konusu hangi slaytta", "{a} hangi slaytta", "türev"),
     "sina": ("beni a konusundan sına", "beni {a} konusundan sına", "türev"),
@@ -123,7 +126,9 @@ K: dict[str, tuple[str, str, str]] = {
 }
 # Deniz'in o anki sözüne bağlı ya da sonucu ağır olanlar: ezberlenmez
 _EZBERSIZ = {"takvim_sil", "takvim_geri", "masaustu_sil", "indirilen_sil", "dosya_geri", "geri_al", "secili_tasi", "pc_kapat", "pc_yeniden", "pc_uyut", "pc_kilitle",
-             "ekrana_bak", "ekranda_tikla", "mail_oku", "arastir", "ders_notu_sor"}
+             "ekrana_bak", "ekranda_tikla", "mail_oku", "arastir", "ders_notu_sor",
+             "bekci_mail", "bekci_pano", "bekci_sonuc"}
+BEKCI = {c: ad for ad, (_, c, _) in K.items() if ad.startswith("bekci_")}
 _BAGLI = re.compile(r"\b(?:bu|şu|o|bunu|şunu|onu|bunlar\w*|onlar\w*|şunlar\w*|öbür\w*|diğer\w*|aynı\w*|tekrar|yine|yeniden|gene|az önce\w*|demin\w*|dediğim\w*)\b")
 EZBER, EN_COK = "komut_ezber", 300
 _kilit = threading.Lock()

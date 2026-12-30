@@ -24,6 +24,7 @@ from jarvis.secrets import get_secret
 from jarvis.testguard import real_effect
 
 KV = "posta_liste"
+SECILI = "posta_okunan_uid"
 SUNUCU = "imap.gmail.com"
 BAGLI_DEGIL = ("Gmail henüz bağlı değil. Google hesabında uygulama şifresi oluşturup bilgisayarda bir kere girmen gerekiyor; "
                "adımlar kurulum belgesinde.")
@@ -108,6 +109,7 @@ def liste(kimden: str = "", n: int = 8, sakla: bool = True) -> list[dict]:
     from jarvis.storage.db import kv_set
 
     if sakla:  # "ikincisini oku" son SÖYLENEN listeye bakar
+        kv_set(SECILI, None)
         kv_set(KV, json.dumps(out, ensure_ascii=False))
     return out
 
@@ -128,7 +130,14 @@ def son(i: int = 0) -> dict:
     return v[i]
 
 
-def govde(uid: str) -> str:
+def secili_uid() -> str:
+    """Yeni liste söylendiyse ilk satır, aksi halde en son okunan mail."""
+    from jarvis.storage.db import kv_get
+
+    return kv_get(SECILI) or son()["uid"]
+
+
+def ileti(uid: str) -> EmailMessage:
     m = _ac()
     try:
         m.select("INBOX", readonly=True)
@@ -139,7 +148,15 @@ def govde(uid: str) -> str:
         _kapat(m)
     if not ham:
         raise PostaHata("O maili bulamadım, silinmiş olabilir.")
-    p = email.message_from_bytes(ham, policy=email.policy.default).get_body(preferencelist=("plain", "html"))
+    return email.message_from_bytes(ham, policy=email.policy.default)
+
+
+def govde(uid: str) -> str:
+    return _metin(ileti(uid))
+
+
+def _metin(msg: EmailMessage) -> str:
+    p = msg.get_body(preferencelist=("plain", "html"))
     if p is None:
         return ""
     try:
@@ -158,8 +175,18 @@ def _claude(sistem: str, istem: str):
 
 
 def oku(i: int = 0) -> tuple[str, str]:
+    from jarvis.config import load_config
+    from jarvis.modules import bekci
+    from jarvis.storage.db import kv_set
+
     o = son(i)
-    t = govde(o["uid"])
+    msg = ileti(o["uid"])
+    kv_set(SECILI, o["uid"])
+    if load_config().bekci.otomatik_uyari is True:
+        sonuc = bekci.mail(msg)
+        if sonuc.uyari:
+            return sonuc.cevap()
+    t = _metin(msg)
     if KOD.search(o["konu"] + "\n" + t):
         s = f"{o['ad']} mailinde kod ya da şifre bilgisi var gibi, onu okumuyorum."
         return s, s
