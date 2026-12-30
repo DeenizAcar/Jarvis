@@ -25,6 +25,8 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **30 Ara gece, Kurul gerçek denemesi tamamlandı.** SQLite ve JSON sorusuyla `kurul.sor` bir kez çağrıldı. Claude, Codex ve Gemini iki turu 22,20 sn içinde hatasız tamamladı. Görüşler, itirazlar ve süreler `docs/kurul-gercek.md` içinde. Tekrar deneme gerekmedi, gerçek çağrıyı yineleme. Servis, ses ve bildirim kullanılmadı. Bekleyen onay yok. İşaretleme, commit ve push bekçide.
+
 - **30 Ara gece, Bekçi yeniden ölçüldü.** Önce 20 yeni örnek etiketlendi. Aynı alan adında farklı yanıt kutusu 10 puana indi. Kod isteyen veya baskıyla aramaya yönlendiren iletiler için işaretler eklendi. İlk 30 ve yeni 20 örneğin önce/sonra tablosu `docs/bekci.md` içinde. İki sade sahte destek çağrısı kaçıyor, üç kısa bağlantı yanlış alarm veriyor.
   test_bekci ve test_router geçti. Aynı ortamda HEAD ve yeni Bekçi ile run_corpus 650/692. Gerçek posta ve servis kullanılmadı. Bekleyen onay yok. İşaretleme, commit ve push bekçide.
 
