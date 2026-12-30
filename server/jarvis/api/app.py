@@ -319,12 +319,12 @@ def _yalniz_pc(device: Device) -> None:
 @app.get("/api/kulak")
 def api_kulak(dinle: int = 0, kim: str = "", device: Device = Depends(require_device)) -> dict:
     """dinle=1: HUD açık, sürekli dinleme ayarı kapalı olsa da o açıkken kulak dinlesin."""
-    from jarvis.modules import kure
+    from jarvis.modules import kure, kurul
     from jarvis.voice import kulak
 
     _yalniz_pc(device)
     kulak.kulak.istek(bool(dinle), kim[:40])
-    return {"canli": kulak.kulak.saglikli(), "acik": kulak.acik(), **kure.anlik()}
+    return {"kurul": kurul.kart(), "canli": kulak.kulak.saglikli(), "acik": kulak.acik(), **kure.anlik()}
 
 
 @app.post("/api/kulak/{is_}")
@@ -432,12 +432,13 @@ def _gorev_baglami() -> str:
 
 async def _answer(text: str, device: Device, akis=None) -> ChatOut:
     """Yazılı ve sesli komutların ortak yolu: yönlendirici, eşleşmezse Claude. akis(metin, bitti): Claude yazarken okunacak metin."""
-    from jarvis.modules import geri
+    from jarvis.modules import geri, kurul
     from jarvis.router import benzer, liste
     from jarvis.voice import wake
 
     adsiz = device.id is None and wake.adsiz(text)
-    soru = _save(Message(device_id=device.id, role="user", text=text))
+    kayit = "[Kurul sorusu]" if kurul.soru(text) is not None else text
+    soru = _save(Message(device_id=device.id, role="user", text=kayit))
 
     phone = device.id is not None
     t0 = time.perf_counter()
@@ -448,7 +449,8 @@ async def _answer(text: str, device: Device, akis=None) -> ChatOut:
     if r is None:  # ses tanıma bir harfi yanlış yazmış olabilir: "sesi kız" (router/benzer.py)
         r = await asyncio.to_thread(benzer.dene, text, phone, adsiz)
     if r is not None:
-        _ogren(text, r.intent not in ("anlamadim", "bos"))
+        if r.intent != "kurul":
+            _ogren(text, r.intent not in ("anlamadim", "bos"))
         _timing.info("yönlendirici %s: %d ms", r.intent, (time.perf_counter() - t0) * 1000)
         geri.bitti(r.intent, r.speak)
         if r.action == "reset_session":

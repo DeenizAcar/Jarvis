@@ -120,6 +120,24 @@
   @keyframes belir { from { opacity: 0; } }
   @media (max-height: 760px) { .genis #hizli { display: none; } .genis #reply { font-size: 18px; } .sutun { top: 112px; bottom: 22px; gap: 20px; } }
   @media (prefers-reduced-motion: reduce) { #reply span, #heard span, #adimlar li, #adimlar .simdi::before, .genis .kart, .genis #ust { animation: none; } }
+  body:has(#kurul:not([hidden])) #text { visibility:hidden; }
+  #kurul { position:fixed; inset:0; z-index:8; margin:auto; width:min(1040px,88vw); height:fit-content;
+    max-height:82vh; overflow:auto; padding:clamp(18px,3vw,44px); background:rgba(7,16,29,.97);
+    border:1px solid rgba(var(--ana),.34); border-radius:20px; box-shadow:0 16px 80px #000b;
+    user-select:text; overflow-wrap:anywhere; line-height:1.5; color:#edf6ff; }
+  .sahne #kurul { display:none; }
+  #kurul button { float:right; padding:4px 12px; font-size:22px; border:none; background:none; cursor:pointer; color:inherit; }
+  #kurul small { font:600 13px var(--sayi); text-transform:uppercase; letter-spacing:2px; color:rgb(var(--ana)); }
+  #kurul h2 { margin:12px 40px 24px 0; font:500 clamp(22px,2.3vw,34px) var(--sayi); }
+  #kurul h3 { margin:0 0 10px; font:500 23px var(--sayi); color:rgb(var(--ana)); }
+  #gorusler { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; }
+  #gorusler article { border-top:1px solid var(--cizgi); padding:18px 0; }
+  #gorusler p { margin:0 0 14px; }
+  #gorusler small { color:rgb(var(--vurgu)); font-size:11px; }
+  #gorusler div, #kurul footer { color:#b1c4d8; }
+  #karar { margin:6px 0 18px; padding:16px 20px; border-left:3px solid rgb(var(--ana)); background:rgba(var(--ana),.07); }
+  #kurul footer { font-size:14px; }
+  @media(max-width:720px) { #gorusler { grid-template-columns:1fr; gap:0; } #kurul { width:80vw; } }
 </style>
 </head>
 <body>
@@ -148,6 +166,14 @@
     <section class="kart" id="sohbet"><h2>Konuşma</h2><div id="gecmis"></div></section>
   </aside>
 </div>
+<section id="kurul" hidden aria-labelledby="kurulSoru" aria-live="polite">
+  <button id="kurulKapat" aria-label="Kurulu kapat">×</button>
+  <small id="kurulTur">Kurul</small>
+  <h2 id="kurulSoru"></h2>
+  <div id="gorusler"></div>
+  <p id="karar"></p>
+  <footer>Yalnız soru gönderilir. İtiraz turunda ilk yanıtlar da paylaşılır. Hafıza, e-posta ve okul kayıtları eklenmez.</footer>
+</section>
 <div id="text">
   <div id="state">Hazır</div>
   <ol id="adimlar"></ol>
@@ -760,6 +786,32 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
   }
   setInterval(okumaCiz, 60);
   let gorevKey = "";
+  let sonKurul;
+  function kurulCiz(k) {
+    if (sonKurul === k?.id) return;
+    sonKurul = k?.id;
+    const panel = $("kurul");
+    panel.hidden = !k;
+    if (!k) return;
+    $("kurulKapat").onclick = () => { panel.hidden = true; };
+    $("kurulTur").textContent = k.uyeler.filter(u => u.cevap).length > 1 ? "Kurul · 2 tur" : "Kurul · 1 tur";
+    $("kurulSoru").textContent = k.soru;
+    $("karar").textContent = k.ozet;
+    $("gorusler").replaceChildren(...k.uyeler.map(u => {
+      const a = document.createElement("article");
+      function ekle(tip, yazi) {
+        const e = document.createElement(tip); e.textContent = yazi; a.appendChild(e);
+      }
+      ekle("h3", u.ad);
+      if (u.cevap) ekle("p", u.cevap);
+      if (u.itiraz || u.hata) {
+        ekle("small", u.cevap ? "İtiraz" : "Durum");
+        ekle("div", u.itiraz || u.hata);
+      }
+      return a;
+    }));
+    panel.scrollTop = 0;
+  }
   function gorevCiz(g) {
     const key = g ? JSON.stringify(g) : "";
     if (key === gorevKey) return;
@@ -1043,7 +1095,7 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     let d = null;
     try { d = await (await api("/api/kulak?dinle=" + (listenOn ? 1 : 0) + kimlik(), {}, 3000)).json(); } catch (_) {}
     const simdi = performance.now();
-    if (d) uzakAcik = !!d.acik;
+    if (d) { uzakAcik = !!d.acik; kurulCiz(d.kurul); }
     if (d && d.canli) {
       uzakSon = simdi;
       if (!uzak && listenOn) { uzak = true; stopListen(); closeMic(); listenHint(); }
@@ -1412,6 +1464,15 @@ window.panoKur = ({ api, ask, chat, dinleme, demo }) => {
     const sabit = (location.search.match(/durum=(\w+)/) || [])[1];   // ?durum=speaking tek durumda bekletir
     if (sabit) hud.setState(sabit); else setInterval(() => hud.setState(order[++i % 5]), 5000);
     const ek = (location.search.match(/ek=(\w+)/) || [])[1];   // ?ek=canli | gorev | oku | sahne
+    if (ek === "kurul" && !standalone) kurulCiz({
+      id: "demo", soru: "Yeni bir dili öğrenirken nereden başlamalıyım?",
+      ozet: "Uzlaşamadılar. Claude’a göre yalnız dinlemek konuşma pratiği sağlamaz. İlk deneme için sesli günlük tutmayı öneririm.",
+      uyeler: [
+        {ad:"Claude", cevap:"Her sabah on dakika sesli günlük tut.", itiraz:"Yalnız dinlemek konuşma pratiği sağlamaz."},
+        {ad:"Codex", cevap:"En sık kullandığın ifadeleri aralıklı tekrarlarla öğren.", itiraz:"Geri bildirim almadan aynı hatayı tekrarlayabilirsin."},
+        {ad:"Gemini", cevap:"Kısa bir podcast seç ve aynı bölümü birkaç kez dinle.", itiraz:"Tek tek ezberlenen ifadeleri bağlam içinde tanımak zor olabilir."}
+      ]
+    });
     if (ek === "canli") { const s = "Jarvis, ışığı biraz kıs ve sakin bir şeyler çal".split(" "); let n = 0; setInterval(() => canliYaz(s.slice(0, 1 + n++ % s.length).join(" ")), 400); }
     if (ek === "gorev") { hud.setCaption("Jarvis, hafta sonu havaya bak", ""); gorevCiz({ adimlar: ["Açtım: Chrome", "Yazdım: hafta sonu hava durumu", "Tıkladım: Cumartesi"], simdi: "Pazar gününün sıcaklığını okuyorum", sayi: 3 }); }
     if (ek === "oku" || ek === "sahne") { const n = $("reply").textContent.length, bas = () => okut({ a: 0, b: n, sure: 6, gecen: 0 }); bas(); setInterval(bas, 7000); }

@@ -91,6 +91,8 @@ CASES = [
     ("sesi kapat", "ses", ("vol", 0, 0)),
     ("YouTube'u aç", "youtube", ("url", "https://www.youtube.com")),
     ("Gmail'i aç", "site", ("url", "https://mail.google.com")),
+    ("Kurula sor: şifrem nasıl?", "kurul", None),
+    ("Üçünüz ne dersiniz: önce çalış, sonra ışığı aç", "kurul", None),
     ("Bu mail güvenli mi?", "bekci", None),
     ("Panodaki mesaj güvenli mi?", "bekci", None),
     ("Tıklasaydım ne olurdu?", "bekci", None),

@@ -345,7 +345,7 @@ class ClaudeBridge:
 
     # ── Tek seferlik, sohbetten ayrı çağrı ──
     def tek(self, sistem: str, istem, png: bytes | None = None, araclar: str = "", sure: float = 90,
-            tur: str = "image/png") -> BrainReply:
+            tur: str = "image/png", *, tek_cagri=None) -> BrainReply:
         """Sohbet oturumuna karışmaz; cevap Jarvis'e komut veremez (isler/computer_task yok). araclar: "" ya da "WebSearch".
         istem: metin ya da onu üreten fonksiyon (Claude süreci açılırken çalışır; hazırlığı süren işte bekleme kısalır)."""
         from jarvis.modules import ultron
@@ -354,6 +354,8 @@ class ClaudeBridge:
             sistem += ultron.AGIZ
         reply = None
         order = _token_order() or [(None, None)]
+        if tek_cagri is not None:  # Kurul: kota hatasında bile ikinci çağrı yok, iptal edilebilir süreç
+            return self._run_tek(sistem, istem, png, araclar, sure, order[0][1], tur, tek_cagri)
         for _key, token in order:
             if callable(istem):
                 istem = _bir_kez(istem)
@@ -373,7 +375,7 @@ class ClaudeBridge:
             args += ["--model", self.cfg.model]
         return args
 
-    def _run_tek(self, sistem, istem, png, araclar, sure, token, tur) -> BrainReply:
+    def _run_tek(self, sistem, istem, png, araclar, sure, token, tur, tek_cagri=None) -> BrainReply:
         started = time.monotonic()
         icerik: list[dict] = []
         if png:
@@ -385,7 +387,9 @@ class ClaudeBridge:
             return (json.dumps({"type": "user", "message": {"role": "user", "content": [*icerik, {"type": "text", "text": metin}]}},
                                ensure_ascii=False) + "\n").encode("utf-8")
         try:
-            if callable(istem):
+            if tek_cagri is not None:
+                p = tek_cagri(self._tek_args(sistem, araclar), satir(istem), **ortak)
+            elif callable(istem):
                 p = _onden(self._tek_args(sistem, araclar), lambda: satir(istem()), sure, ortak)
             else:
                 p = subprocess.run(self._tek_args(sistem, araclar), input=satir(istem), capture_output=True, timeout=sure, **ortak)

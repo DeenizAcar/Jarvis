@@ -503,8 +503,10 @@ def _dur(t: str) -> RouterReply | None:
     from jarvis.agent import core as agent
     from jarvis.router import pending
 
-    from jarvis.modules import gosteri, kisayol
+    from jarvis.modules import gosteri, kisayol, kurul
 
+    if kurul.dur():
+        return _say("kurul", "Kurulu durdurdum.")
     kaydi = kisayol.kaydir_dur()
     if gosteri.dur():
         return _say("gosteri", "Tamam, bitirdim.")
@@ -1966,6 +1968,9 @@ def _plan(part: str, izin) -> str | None:
     if isinstance(izin, (set, frozenset)):
         izin = izin.__contains__
     t = _clean(part)
+    from jarvis.modules import kurul
+    if izin("kurul") and kurul.soru(part) is not None:
+        return "kurul"
     if t in BEKCI and izin("bekci"):
         return "bekci"
     for v in (t, *_variants(t)):
@@ -2043,6 +2048,12 @@ def _route(text: str, phone: bool = False, from_model: bool = False) -> RouterRe
         pending.clear()  # "bilgisayarı kapat" → "saat kaç" → "evet" artık kapatmaz
     from jarvis.router import zamanli
 
+    # Soru kendi içinde başka komutlar içerebilir. Tamamını tek parça tut.
+    from jarvis.modules import kurul
+    if (s := kurul.soru(text)) is not None:
+        if from_model:
+            return _say("kurul", "Kurula sor deyip ardından sorunu söyle.")
+        return _say("kurul", *kurul.sor(s, phone))
     z = zamanli.dene(text, phone, from_model)  # kalıplardan önce: "5 dakika sonra Tarkan çal" hemen çalmasın
     if z is not None:
         return z
