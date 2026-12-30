@@ -1,7 +1,7 @@
 """Ses → yazı → komut doğruluğu. `server/` içinden:  .venv/Scripts/python -X utf8 ../scripts/olcum/ses_dogruluk.py [deniz] [sentez]
 deniz: `data/deneme` kayıtları. Doğruları `data/deneme/dogru.json`da ({"dosya": "denen söz"}, git'e girmez); eksikse listeler. Yalnız Deniz isteyince.
 sentez: (~2 dk) komutlar edge-tts ile okunur, bozulur (gürültü, boğuk, hızlı), Whisper'dan geçer. Eski (yalnız kalıp) ve yeni (+ benzer.py) yan yana. Hiçbir şey çalınmaz."""
-import asyncio, io, json, pathlib, sys, tempfile, time
+import asyncio, io, json, os, pathlib, sys, tempfile, time
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import socket; _baglan = socket.socket.connect, socket.socket.connect_ex  # noqa: E401,E702
 import harness as H  # noqa: E402,F401
@@ -116,6 +116,10 @@ def sentez() -> None:
 
 
 if __name__ == "__main__":
+    if ct := os.environ.get("OLC_CT"):  # hesap türünü karşılaştırmak için: float16 | int8_float16
+        ayar = stt.load_config()
+        ayar.voice.stt_compute = ct
+        stt.load_config = lambda: ayar
     t0 = time.time()
     for ad in sys.argv[1:] or ["deniz"]:
         {"deniz": deniz, "sentez": sentez}[ad]()

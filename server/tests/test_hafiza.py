@@ -9,7 +9,8 @@ from jarvis.storage import db  # noqa: E402
 if hasattr(db, "init_db"):
     db.init_db()
 from jarvis.brain import claude_bridge as cb  # noqa: E402
-from jarvis.modules import dosya as d, hafiza as h, kisisel as k, ultron  # noqa: E402
+from jarvis.modules import dosya as d, hafiza as h, kisisel as k, ultron, youtube  # noqa: E402
+youtube.connected = lambda: False  # gerçek hesaba gitmesin
 from jarvis.router import ek_hafiza, intents, pending  # noqa: E402
 bad = 0
 def bak(ad, ok, ek=""):

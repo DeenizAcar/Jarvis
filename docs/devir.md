@@ -25,6 +25,15 @@ Limit haber vermeden bitebilir; o yüzden devir notu **iş bitince değil, iş s
 
 ## Şu anki durum
 
+- **31 Ara gece, bellek kusuru ve K1-K3 düzeltildi** (`docs/inceleme-3112.md`; bu dalda, çalışan Jarvis'e dokunulmadı). Bellek önce/sonra `docs/bellek-olcum.md`: boşta özel bellek 3,9 GB → 1,24 GB, ekran kartı +2,2 GB → 0-0,2 GB,
+  çalışırken 3,9 → 3,4 GB; boşaltılmış modelle ilk sözde ek bekleme 1,8-2,0 sn (çoğu konuşurken geçer). `int8_float16` ölçüldü, yanlış iş 4'ten 5'e çıktığı için varsayılan olmadı (`docs/gorevler.md`ye önerilen ayrı ölçüm görevi artık gereksiz).
+  K1: özet günün ilk açılışında 18:00'e kadar gider, 12:00'den sonra "Günün özeti" (`[briefing] catch_up_until`, boş = eski 3 saat). K2: OBS oturumu kapalıyken günde bir hatırlatma, özet sesli söyler, öz-kontrol sorun sayar.
+  K3: canlıda bir kez denendi: genel 5 kart 5 görselli, Galatasaray 5 kart (`docs/haber.md`).
+  Testler: 45 dosyanın 43'ü geçti; `test_rapor25b/c` düzeltmeden önce de aynı üçer hatayı veriyordu (K7, tarihe bağlı). run_corpus önceyle birebir aynı (WRONG 22, MISSED 5), benzer_olc 267 olumsuzda 0 yanlış iş.
+  **Dikkat:** dört eski test (`test_ders`, `test_hafiza`, `test_tiktok`, `test_video`) gerçek Gmail'e ya da YouTube hesabına bağlanabiliyordu, sahtelendi. Bu gece düzeltmeden önceki koşularda gelen kutusuna salt okunur bakılmış olabilir (başlıklar; hiçbir şey değişmez).
+  **Birleştirince:** servis yeniden başlayınca etkin olur. İlk günlerde `service.log`'da "Whisper geri yüklendi (… sn)" satırına bak, 5 sn'yi aşıyorsa `stt_bosalt_dakika = 30`. Habertürk sertifika önlemi yalnız sahte hatayla sınandı.
+  Denenmedi: canlı servis, mikrofon, telefon bildirimi. Bekleyen onay yok. İşaretleme, commit ve push bekçide.
+
 - **31 Ara 01:00, bütün inceleme yazıldı: `docs/inceleme-3112.md`** (Fable; kod değişmedi, yalnız `docs/`). Çalışan Jarvis'e dışarıdan bakıldı (süreç, günlük, veritabanı salt okunur), durdurulmadı, komut gönderilmedi.
   Bulgular: (1) 3,7 GB özel bellek RAM değil (RAM'de 248 MB): 2,2 GB ekran kartındaki Whisper'ın karşılığı, 0,5 GB numpy/OpenBLAS tamponları, 1,0 GB CUDA. `OPENBLAS_NUM_THREADS=1` + boşta model boşaltma ile boşta 1,2 GB,
   ekran kartı 2,1 GB → 0,1 GB; ölçümler ve adımlar raporun §3'ünde, ölçüm betiği raporda gömülü (çalıştırılıp doğrulandı). (2) Sabah özeti son 8 günün 3'ünde gitti (PC sabah kapalı). (3) OBS denetimi 26 Ara 23:12'den beri duruyor

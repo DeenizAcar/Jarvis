@@ -363,7 +363,9 @@ class Kulak:
 
     def tab_bas(self) -> None:
         from jarvis.modules import kure
+        from jarvis.voice import stt
 
+        stt.hazirla()  # model boşta indiyse konuşurken geri yüklensin
         ses.kes()
         self.tab, self.tab_iptal = time.monotonic(), False
         self.parca, self.sessiz, self.sesli = list(self.on[-6:]), 0.0, 0.0
@@ -821,6 +823,10 @@ def acik(ac: bool | None = None) -> bool:
     if ac is not None:
         kv_set(AYAR, None if ac else "0")
         _acik_t = -1e9
+        if ac:
+            from jarvis.voice import stt
+
+            stt.hazirla()
     if time.monotonic() - _acik_t > 2:  # saniyede 15 kare geliyor, her karede veritabanına bakma
         _acik, _acik_t = kv_get(AYAR) != "0", time.monotonic()
     return _acik

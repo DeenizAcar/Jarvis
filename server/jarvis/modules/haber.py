@@ -9,8 +9,10 @@ import html
 import json
 import re
 import secrets
+import ssl
 import threading
 import time
+import urllib.error
 from urllib.parse import urlsplit
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -25,12 +27,13 @@ YAYIN = {
     "NTV": ("www.ntv.com.tr", "https://www.ntv.com.tr/{}.rss", "son-dakika"),
 }
 FOTO = {"trthaberstatic.cdn.wp.trt.com.tr", "im.haberturk.com", "cdn1.ntv.com.tr",
-        "cdn2.ntv.com.tr", "cdn3.ntv.com.tr", "cdn4.ntv.com.tr", "ncdn.ntv.com.tr",
+        "cdn2.ntv.com.tr", "cdn3.ntv.com.tr", "cdn4.ntv.com.tr", "ncdn.ntv.com.tr", "images.ntv.com.tr",
         *(v[0] for v in YAYIN.values())}
 BOLUM = {"spor", "ekonomi", "dunya", "teknoloji", "saglik", "gundem"}
 TAKIM = {"galatasaray", "fenerbahce", "besiktas", "trabzonspor"}
 KOMUT = {"sonraki": "next", "geri": "back", "önceki": "back", "bunu aç": "open",
          "bunu telefona gönder": "send", "dur": "stop"}
+GENEL_YAS, KONU_YAS = 48 * 3600, 7 * 86400  # konu aramasında iki gün az geliyor; kartta tarih yazıyor
 EKRAN = "ekran görüntüsünü telefona gönder"
 
 
@@ -39,12 +42,31 @@ class YonlendirmeYok(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def _baglam(certifi_ile: bool) -> ssl.SSLContext:
+    """Python, Windows deposunda henüz olmayan kök sertifikayı indirmiyor (Habertürk, 31 Ara): önce certifi listesi."""
+    if certifi_ile:
+        try:
+            import certifi
+
+            return ssl.create_default_context(cafile=certifi.where())
+        except (ImportError, OSError):
+            pass
+    return ssl.create_default_context()
+
+
 @real_effect(b"")
 def indir(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.build_opener(YonlendirmeYok).open(req, timeout=4) as r:
-        data = r.read(3_000_001)
-        return data if len(data) <= 3_000_000 else b""
+    for ilk in (True, False):  # ikinci deneme Windows deposuyla: bağlantıyı tarayan antivirüsün kökü yalnız oradadır
+        try:
+            acici = urllib.request.build_opener(YonlendirmeYok, urllib.request.HTTPSHandler(context=_baglam(ilk)))
+            with acici.open(req, timeout=4) as r:
+                data = r.read(3_000_001)
+                return data if len(data) <= 3_000_000 else b""
+        except OSError as e:  # sunucu cevap verdiyse ya da yavaşsa tekrarı yalnız bekletir
+            if not ilk or isinstance(e, urllib.error.HTTPError) or isinstance(getattr(e, "reason", e), TimeoutError):
+                raise
+    return b""
 
 
 def adres(url, hosts):
@@ -67,7 +89,7 @@ def metin(s):
     return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", s)).split())
 
 
-def oku(data, ad, konu, now):
+def oku(data, ad, konu, now, yas=GENEL_YAS):
     if not data or b"\0" in data or re.search(br"<!DOCTYPE|<!ENTITY", data, re.I):
         return []
     try:
@@ -95,7 +117,7 @@ def oku(data, ad, konu, now):
             stamp = dt.timestamp()
         except (ValueError, TypeError, OverflowError, OSError):
             continue
-        if not -300 <= now - stamp <= 48 * 3600:
+        if not -300 <= now - stamp <= yas:
             continue
         urls = [x.get("url", "") for x in item.iter() if x.tag.split("}")[-1] in ("enclosure", "content", "thumbnail", "image")]
         urls += [alan("image", "imageUrl", "resim", "url")]
@@ -116,9 +138,10 @@ def birlestir(items):
         keys = {w[:6] for w in words if len(w) >= 3 and w not in {"bir", "icin", "son", "dakika", "ile", "yeni"}}
         nums = re.findall(r"\d+(?:[.,]\d+)?", item["title"])
         for old, k, n in groups:
-            ortak = len(keys & k)
+            ortak, en_cok = len(keys & k), max(len(k), len(keys))
+            ayni = item["sources"][0] in old["sources"]  # aynı yayının tazelenmiş haberi: sayısı (ölü, puan, saat) değişmiş olabilir
             if (old["link"] == item["link"] or old["title"].casefold() == item["title"].casefold()
-                    or (nums == n and ortak >= 3 and ortak >= .67 * max(len(k), len(keys)))):
+                    or (ortak >= 3 and (nums == n and ortak >= .67 * en_cok or ayni and ortak >= .8 * en_cok))):
                 if item["sources"][0] not in old["sources"]:
                     old["sources"].extend(item["sources"])
                 if not old["photo"] and item["photo"]:
@@ -159,12 +182,14 @@ def topla(konu):
 
     def getir(ad):
         _, template, default = YAYIN[ad]
+        if section and ad == "NTV":  # bölüm akışları bayat ya da taşınmış (31 Ara)
+            return []
         try:
             path = section or default
             if section and ad == "TRT Haber":
                 path += "_articles"
             data = indir(template.format(path))
-            return oku(data, ad, "" if key in BOLUM else key, time.time())
+            return oku(data, ad, "" if key in BOLUM else key, time.time(), KONU_YAS if key else GENEL_YAS)
         except (OSError, ValueError):
             return []
 
@@ -239,7 +264,7 @@ def basla(konu, phone=False):
             if not phone and start == _id:
                 _loading = False
     if not cards:
-        s = "Bu konuda son iki günde haber bulamadım veya kaynaklara ulaşamadım." if konu else "Güncel haberlere ulaşamadım."
+        s = "Bu konuda son bir haftada haber bulamadım veya kaynaklara ulaşamadım." if konu else "Güncel haberlere ulaşamadım."
         return s, s
     display = "\n".join(f'- {c["title"]} ({", ".join(c["sources"])})\n{c["link"]}' for c in cards)
     if not phone:

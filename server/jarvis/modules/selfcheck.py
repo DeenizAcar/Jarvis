@@ -19,7 +19,7 @@ def _checks() -> list[tuple[str, bool, str]]:
 
     from jarvis.voice import stt
     dev = stt._device
-    out.append(("Whisper", dev == "cuda", "Whisper ekran kartında" if dev == "cuda"
+    out.append(("Whisper", dev == "cuda", ("Whisper ekran kartında" if stt._yuklu() else "Whisper boşta, konuşunca yüklenir") if dev == "cuda"
                 else "Whisper işlemcide (yavaş)" if dev else "Whisper henüz yüklenmedi"))
 
     from jarvis.secrets import get_secret
@@ -65,12 +65,16 @@ def _checks() -> list[tuple[str, bool, str]]:
     else:
         out.append(("Telefon", False, "eşleşmiş telefon yok"))
 
+    from jarvis.modules import school
     from jarvis.storage.db import kv_get
     for name, label in (("learn", "IEULearn"), ("obs", "OBS")):
         try:
             st = json.loads(kv_get(f"check_fail_{name}") or "{}")
         except ValueError:
             st = {}
+        if name == "obs" and (kapali := school.obs_kapali()):
+            out.append((label, False, kapali))
+            continue
         c = st.get("count", 0)
         out.append((label, c < 3, f"{label} kontrolü çalışıyor" if c < 3 else f"{label} {c} kez üst üste okunamadı"))
 

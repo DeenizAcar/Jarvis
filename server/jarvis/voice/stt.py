@@ -13,10 +13,12 @@ import os
 import re
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 from jarvis.config import LOCAL_DIR, load_config
+from jarvis.testguard import real_effect
 
 log = logging.getLogger("jarvis.stt")
 MODELS_DIR = LOCAL_DIR / "models"
@@ -31,6 +33,9 @@ ORNEK = ("Ultron, Chrome'da yeni sekme aç.", "Jarvis, GitHub Desktop'ı yan mon
 _model = None
 _device = ""
 _lock = threading.Lock()
+_son = 0.0  # son ses işinin bittiği an (monotonic)
+_hazirlik = threading.Lock()  # aynı anda tek ön yükleme
+_olmadi = -1e9  # ön yükleme en son ne zaman başarısız oldu
 _dlls_added = False
 
 
@@ -77,7 +82,7 @@ def _load(device: str):
     started = time.monotonic()
     if device == "cuda":
         _add_cuda_dlls()
-    kw = {"device": device, "compute_type": "float16" if device == "cuda" else "int8", "download_root": str(MODELS_DIR)}
+    kw = {"device": device, "compute_type": cfg.stt_compute if device == "cuda" else "int8", "download_root": str(MODELS_DIR)}
     try:
         # Model diskteyse internete hiç çıkma: her açılışta HuggingFace'e soruluyordu, ağ yokken/yavaşken bekletiyor
         # ve bir kez "Server disconnected" yüzünden CPU'ya düşürmüştü (23 Ara, servis logu).
@@ -96,10 +101,90 @@ def _missing_locally(e: Exception) -> bool:
         any(k in str(e).lower() for k in ("local_files_only", "snapshot folder", "cannot find", "unable to open file"))
 
 
+@contextmanager
+def _ses_isi():
+    """Whisper tek iş yapar; bitince boşta sayacı sıfırlanır."""
+    global _son
+    with _lock:
+        try:
+            yield
+        finally:
+            _son = time.monotonic()
+
+
+def _yuklu() -> bool:
+    m = _model
+    return m is not None and m.model.model_is_loaded
+
+
+def bosalt(bosta_sn: float = 0) -> bool:
+    """Modeli ekran kartından indirir. Whisper o an çalışıyorsa ya da son iş `bosta_sn`den yeniyse dokunmaz, beklemez."""
+    global _model
+    if not _lock.acquire(blocking=False):
+        return False
+    try:
+        if not _yuklu() or time.monotonic() - _son < bosta_sn:
+            return False
+        if _device == "cpu":  # nesne de bırakılır: ekran kartı o an doluydu diye işlemciye düşüldüyse sıradaki yükleme kartı yeniden dener
+            _model = None
+        else:
+            _model.model.unload_model()
+        log.info("Whisper boşaltıldı (%s)", _device)
+        return True
+    finally:
+        _lock.release()
+
+
+def _kullanimda() -> bool:
+    """Her an konuşulabilir ya da kayıt sürüyor: model yerinde kalsın."""
+    from jarvis.modules import ders
+    from jarvis.voice import deneme, wake
+    from jarvis.voice.kulak import acik, kulak
+
+    return (acik() or time.monotonic() - kulak.istek_son < 30 or kulak.tab is not None or ders.suren() is not None
+            or deneme.acik() or wake.durdurulacak())
+
+
+def bosta_bak() -> None:
+    """Zamanlayıcı, dakikada bir."""
+    dk = load_config().voice.stt_bosalt_dakika
+    if dk > 0 and _yuklu() and time.monotonic() - _son >= dk * 60 and not _kullanimda():
+        bosalt(dk * 60)
+
+
+@real_effect(None)
+def hazirla() -> None:
+    """Birazdan konuşulacak: boşaltılmış modeli beklemeden, arkada yükler. Yüklüyse bedava."""
+    if _yuklu() or time.monotonic() - _olmadi < 60 or not _hazirlik.acquire(blocking=False):  # HUD saniyede birkaç kez sorar
+        return
+
+    def yukle() -> None:
+        global _olmadi
+        try:
+            with _ses_isi():
+                _ensure()
+        except Exception as e:  # noqa: BLE001 - asıl istek aynı hatayı kullanıcıya söyler
+            _olmadi = time.monotonic()
+            log.warning("Whisper önceden yüklenemedi: %s", e)
+        finally:
+            _hazirlik.release()
+
+    threading.Thread(target=yukle, daemon=True, name="whisper-hazirla").start()
+
+
 def _ensure(force_cpu: bool = False):
     global _model, _device
     if _model is not None and not (force_cpu and _device != "cpu"):
-        return _model
+        if _model.model.model_is_loaded:
+            return _model
+        t = time.monotonic()
+        try:
+            _model.model.load_model()
+            log.info("Whisper geri yüklendi (%.1f sn)", time.monotonic() - t)
+            return _model
+        except Exception as e:  # noqa: BLE001 - ör. oyun ekran kartını doldurdu: aşağıdaki sıra işlemciye de düşer
+            log.warning("Whisper geri yüklenemedi: %s", e)
+            _model = None
     want = load_config().voice.stt_device
     order = ["cpu"] if (force_cpu or want == "cpu") else (["cuda"] if want == "cuda" else ["cuda", "cpu"])
     last: Exception | None = None
@@ -144,7 +229,7 @@ KISA = "Dur. Sus. Yeter. Jarvis, dur. Tamam, dur."
 def dur_duy(data: bytes) -> tuple[str, bool]:
     """(metin, kesin mi): 1,5 sn'lik parçada durdurma sözü aranır. İpucu, Jarvis'in kendi sözlerini de "Dur" yaptırıyor (33 cümlenin 6'sı, 25 Ara):
     ipucusuz ikinci dinleme de aynı sözü duyarsa kesindir (0/33)."""
-    with _lock:
+    with _ses_isi():
         model = _ensure()
         pcm = _decode(data)[0]
 
@@ -162,12 +247,16 @@ def dur_duy(data: bytes) -> tuple[str, bool]:
 def canli(data: bytes) -> str:
     """Söz sürerken ekrana yazılacak kaba metin: hızlı (tek ışın), komut olarak ASLA kullanılmaz. Whisper meşgulse ya da
     ekran kartında değilse hiç denemez; asıl dinlemeyi bekletmesin."""
+    global _son
     if _device != "cuda" or not _lock.acquire(blocking=False):
         return ""
     try:
+        if not _yuklu():  # yüklemeyi hazirla() ya da asıl çeviri yapar
+            return ""
+        _son = time.monotonic()
         from jarvis.voice import uydurma
 
-        s = list(_ensure().transcribe(_decode(data)[0], language="tr", beam_size=1, vad_filter=False, condition_on_previous_text=False, temperature=0.0,
+        s = list(_model.transcribe(_decode(data)[0], language="tr", beam_size=1, vad_filter=False, condition_on_previous_text=False, temperature=0.0,
                                       without_timestamps=True, max_new_tokens=60, initial_prompt=" ".join(ORNEK[:2]))[0])
         metin = " ".join(x.text.strip() for x in s).strip()
         if not s or s[0].avg_logprob < -1.0 or _ornek_mi(metin):
@@ -220,7 +309,7 @@ def _gercekten(model, pcm, text: str) -> bool:
 
 def transcribe(data: bytes, vad: bool = True) -> Transcript:
     """Ses dosyası baytlarını (m4a, mp3, wav, ogg…) Türkçe metne çevirir. Konuşma yoksa text boş."""
-    with _lock:
+    with _ses_isi():
         started = time.monotonic()
         model = _ensure()
         try:
@@ -267,7 +356,7 @@ def parca(pcm) -> str:
     tepe = float(np.abs(pcm).max()) if len(pcm) else 0.0
     if tepe < 0.001:
         return ""
-    with _lock:
+    with _ses_isi():
         text, _ = _run(_ensure(), pcm * (0.9 / tepe) if tepe < 0.5 else pcm, True)
     if len(text) < 80 and any(h in tr_lower(text) for h in _HALLUCINATIONS):
         return ""
@@ -284,7 +373,7 @@ def warmup() -> None:
     try:
         import numpy as np
 
-        with _lock:
+        with _ses_isi():
             model = _ensure()
             # İlk çözümleme CUDA/cuDNN'i ısıtır (~6 sn); bunu gerçek komut beklemesin.
             noise = (np.random.default_rng(0).standard_normal(16000) * 0.01).astype("float32")
@@ -297,4 +386,4 @@ def warmup() -> None:
 
 
 def status() -> dict:
-    return {"model": load_config().voice.stt_model, "loaded": _model is not None, "device": _device or None}
+    return {"model": load_config().voice.stt_model, "loaded": _yuklu(), "device": _device or None}

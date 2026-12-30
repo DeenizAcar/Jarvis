@@ -55,13 +55,13 @@ def start_scheduler() -> BackgroundScheduler:
         # PC sabah biraz geç açıldıysa da (1 saate kadar) gönder; günde bir kez.
         s.add_job(lambda: school._safe(briefing.send_morning), "cron", hour=h, minute=m, id="morning",
                   misfire_grace_time=3600, coalesce=True)
-        # PC özet saatinde uyuyor olup sonra uyandıysa (cron'un 1 saatlik toleransı da geçtiyse) 3 saate kadar telafi
+        # PC özet saatinde uyuyor olup sonra uyandıysa (cron'un 1 saatlik toleransı da geçtiyse) briefing.son_an'a kadar telafi
         s.add_job(lambda: school._safe(briefing.catch_up), "interval", minutes=10, id="morning_catchup")
         # Servis özet saatinden SONRA başladıysa (PC soğuk açıldı) cron işi ertesi güne kurulur, misfire tolerans
-        # işe yaramaz (16 Ara test raporu, hata 7). 3 saate kadar: önce takvim senkronu iste, 2 dk sonra gönder.
+        # işe yaramaz (16 Ara test raporu, hata 7). briefing.son_an'a kadar: önce takvim senkronu iste, 2 dk sonra gönder.
         now = datetime.now()
         start = now.replace(hour=h, minute=m, second=0, microsecond=0)
-        if start <= now <= start + timedelta(hours=3) and kv_get("briefing_sent") != now.date().isoformat():
+        if start <= now <= briefing.son_an(start) and kv_get("briefing_sent") != now.date().isoformat():
             s.add_job(lambda: school._safe(briefing.request_calendar_sync), id="calendar_sync_late")
             s.add_job(lambda: school._safe(briefing.send_morning), "date", run_date=now + timedelta(minutes=2),
                       id="morning_late")
@@ -98,6 +98,8 @@ def start_scheduler() -> BackgroundScheduler:
     s.add_job(lambda: school._safe(ultron.aktif), "interval", minutes=1, id="ultron_sure")  # 30 dk dolunca Jarvis'e dön
     from jarvis.api.app import brain_tazele
     s.add_job(brain_tazele, "interval", minutes=1, id="brain_tazele")
+    from jarvis.voice import stt
+    s.add_job(lambda: school._safe(stt.bosta_bak), "interval", minutes=1, id="stt_bosta")
     s.add_job(lambda: school._safe(commands.tick_timers), "interval", minutes=1, id="timers")
     s.add_job(lambda: school._safe(_prune_logs), "interval", hours=24, id="prune",
               next_run_time=datetime.now() + timedelta(minutes=5))

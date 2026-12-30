@@ -43,9 +43,12 @@ elevenlabs_speed = 1.0
 quota_switch_ratio = 0.9
 edge_voice = "tr-TR-AhmetNeural"    # diğeri: tr-TR-EmelNeural
 edge_rate = "+0%"
+stt_compute = "float16"             # ekran kartında "float16" | "int8_float16" (~1 GB az yer; docs/bellek-olcum.md)
+stt_bosalt_dakika = 10              # bu kadar dakika ses işi olmazsa Whisper ekran kartından iner (~2 GB); 0 = hiç inmesin
 
 [briefing]
 morning_time = "08:00"             # sabah özeti bildirimi ("" = kapalı)
+catch_up_until = "18:00"           # PC sabah kapalıysa özet ilk açılışta, en geç bu saatte gider ("" = 3 saat sonrasına kadar)
 calendar_sync_hours = "9-22/3"     # telefondan takvimi bu saatlerde iste (sessiz FCM)
 hud_on_login = true                # oturum açılınca HUD açılsın + sesli açılış özeti
 # Günaydın/sabah özetinin arkasındaki müzik. Boş = %LOCALAPPDATA%\Jarvis\music\gunaydin.mp3 (yoksa müziksiz).

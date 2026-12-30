@@ -80,6 +80,8 @@ class VoiceConfig:
     # faster-whisper modeli. large-v3-turbo: RTX 5060'ta ~1,6 GB VRAM, Türkçe'de iyi ve hızlı.
     stt_model: str = "large-v3-turbo"
     stt_device: str = "auto"  # "auto" (cuda, olmazsa cpu) | "cuda" | "cpu"
+    # Ekran kartındaki hesap türü: "float16" | "int8_float16" (~1 GB az yer). Ölçüm: docs/bellek-olcum.md
+    stt_compute: str = "float16"
     # "elevenlabs" (anahtar yoksa/kota dolunca/hata verince edge'e düşer) | "edge" (yedeği zorla)
     tts_engine: str = "elevenlabs"
     elevenlabs_voice_id: str = "j82ax9yhzfYwq9lDvRWL"
@@ -92,12 +94,16 @@ class VoiceConfig:
     edge_rate: str = "+0%"
     # Teşhis: gelen SON ses kaydını %LOCALAPPDATA%\Jarvis\debug altında tutar. Normalde kapalı (ses saklanmaz).
     debug_keep_audio: bool = False
+    # Bu kadar dakika ses işi olmazsa Whisper ekran kartından iner (~2 GB boşalır), konuşmaya başlayınca ~1,6 sn'de geri yüklenir. 0 = hiç inmesin.
+    stt_bosalt_dakika: int = 10
 
 
 @dataclass
 class BriefingConfig:
     # Sabah özeti bildirimi (brief §5.3). Boş = kapalı.
     morning_time: str = "08:00"
+    # PC sabah kapalıysa o günün özeti ilk açılışta, en geç bu saatte gönderilir. Boş = özet saatinden 3 saat sonrasına kadar.
+    catch_up_until: str = "18:00"
     # Telefon takvimi bu saatlerde (ve sabah özetinden 10 dk önce) sessiz FCM isteğiyle tazelenir.
     calendar_sync_hours: str = "9-22/3"
     # PC'de oturum açılınca HUD penceresini aç ve sesli açılış özeti ver.

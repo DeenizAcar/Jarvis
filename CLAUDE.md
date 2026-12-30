@@ -558,6 +558,12 @@ keyring'de (`elevenlabs_api_key`, 13 Kas'ta girildi).
   "Bir anda anlamıyor" denirse önce `kayit.jsonl`deki `aygit`a bak (-1 varsayılan; 27 Ara'da 1 boğuktu).
 - **Karar (Deniz):** yeni özellik durdu. Sık kullanılan 10 komut sırayla sağlamlaşır, her biri PC'de 20 denemede 19 tutmadan sıradakine geçilmez.
 
+## Bellek ve sessiz duran işler (31 Ara, `docs/bellek-olcum.md`; test `test_stt_bosalt.py`, `test_ozet_telafi.py`)
+- **Whisper boşta ekran kartından iner** (`stt.bosta_bak`, 10 dk). Modele yalnız `_ses_isi()` + `_ensure()` ile dokun. Yeni bir dinleme yolu eklersen başında `stt.hazirla()` çağır,
+  sürekli dinleyen yeni bir iş eklersen `stt._kullanimda`ya yaz. Ölçüm: `scripts/olcum/bellek.py` (ikinci sunucu açma).
+- **Sabah özeti** PC sabah kapalıysa ilk açılışta gider, en geç `[briefing] catch_up_until` (18:00); 12:00'den sonra "Günün özeti". **OBS** oturumu kapalıyken günde bir hatırlatma (`school._obs_hatirlat`).
+- **Testte `briefing.build` çağırırsan** `oneri.uret`i ve `_social_part`ı sahtele: gerçek Gmail'e ve YouTube hesabına bağlanıyorlar, `JARVIS_NO_SCHEDULER` bunu engellemez.
+
 ## Bilinen kararlar
 - YouTube/TikTok: Deniz'in onayladığı konudan / oyla üretilen videolar **otomatik public paylaşılır** (13 Kas kararı,
   brief §2.3 istisnası, V5 `publish.py`); 15 dk iptal süresi var. Bu akış dışında public yükleme yok (`upload` varsayılanı private).

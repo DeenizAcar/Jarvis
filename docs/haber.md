@@ -11,11 +11,21 @@
 
 ## Veri ve sınırlar
 
-TRT Haber, Habertürk ve NTV akışları komut üzerine okunur. Son 48 saatteki yayınlar arasından en çok beş olay seçilir. Aynı bağlantı, aynı başlık veya sayılar tutarken güçlü sözcük benzerliği birleştirme nedenidir. Çok farklı başlıklar ayrı kalabilir, birbirine yakın olaylar karışabilir. Kaynak sayısı farklı yayınların sayısıdır. Bağımsız doğrulama anlamına gelmez.
+TRT Haber, Habertürk ve NTV akışları komut üzerine okunur. Genel bültende son 48 saatteki, konu verildiğinde (bölüm, takım, sözcük) son 7 gündeki yayınlar arasından en çok beş olay seçilir. NTV yalnız genel bültende ve serbest sözcük aramasında kullanılır: bölüm akışları bayat ya da taşınmış. Aynı bağlantı, aynı başlık veya sayılar tutarken güçlü sözcük benzerliği birleştirme nedenidir. Aynı yayının çok benzer iki başlığı, sayısı değişse de tek karttır. Çok farklı başlıklar ayrı kalabilir, birbirine yakın olaylar karışabilir. Kaynak sayısı farklı yayınların sayısıdır. Bağımsız doğrulama anlamına gelmez.
 
 Başlık, varsa kısa açıklama, saat ve görsel aynı yayından gelir. Sayı başlıktan seçilir. Başlıklar modele özetletilmez. Fotoğrafsız haberde HUD çizgisel küre gösterir. Kaynaklar yanıt vermezse boşluklar uydurma haberle doldurulmaz.
 
 Telefonun mevcut fotoğraf biçimi yalnız telefonda çekilen kareyi gösteriyordu. Gelen kart için küçük bir Android görüntüleyicisi eklendi. FCM üzerinden genel bildirim ve rastgele kayıt numarası gider. Kartın kendisi, eşleşmiş cihaz kimliğini doğrulayan mevcut Bearer bağlantısıyla alınır. Tek bir bildirim kayıtlı telefon gerekir. En çok beş kart PC belleğinde 15 dakika tutulur. Servis yeniden başlarsa kartlar kaybolur. Bildirim kabulü, telefonda açıldığı anlamına gelmez.
+
+## Canlı deneme (31 Aralık 2026, 01:00 civarı, düzeltmeden sonra)
+
+| İstek | Kart | Görselli | Yayınlar | Süre |
+|---|---:|---:|---|---:|
+| genel | 5 | 5 | NTV, Habertürk, TRT Haber | 1,5 sn |
+| galatasaray | 5 | 5 | Habertürk | 2,0 sn |
+| ekonomi | 5 | 4 | Habertürk, TRT Haber | 1,8 sn |
+
+Aynı başlıkla başlayan iki kart çıkmadı. Önceki denemede genel bültende iki kart görselsizdi, Galatasaray araması boş dönüyordu. Habertürk'ün sertifika hatası bu denemede görülmedi; önlemi (certifi listesi, olmazsa Windows deposuyla ikinci deneme) yalnız sahte hatayla sınandı.
 
 ## Çevrimdışı kontrol
 

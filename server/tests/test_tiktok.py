@@ -149,6 +149,9 @@ _real_load = _jc.load_config
 def _cfg_social_on(*a, **k):  # yerel config'te video işi kapalı olabilir (16 Ara); test açık varsayar
     c = _real_load(*a, **k); c.youtube.enabled = c.tiktok.enabled = True; return c
 _jc.load_config = _cfg_social_on
+from jarvis.modules import oneri  # noqa: E402
+
+oneri.uret = lambda now=None: []  # öneriler gerçek posta kutusuna bakıyordu
 sp, disp = briefing.build("morning", datetime(2026, 11, 14, 8, 0))
 check("sabah özetinde TikTok satırı", "TikTok son videosu" in sp and "- TikTok:" in disp, sp)
 

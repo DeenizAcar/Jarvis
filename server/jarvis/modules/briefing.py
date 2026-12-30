@@ -105,7 +105,8 @@ def _school_part(now: datetime) -> tuple[list[str], list[str]]:
         speak.append("Devamsızlığında değişiklik var, panelden bakabilirsin.")
     if grades or absence:
         display.append("**Son 24 saat**\n" + "\n".join(f"- {e['title']}: {e['body']}" for e in grades + absence))
-    if school.kv_get("obs_session") == "expired":
+    if kapali := school.obs_kapali(now):
+        speak.append(kapali + ".")
         display.append("_OBS oturumu kapalı: notlar güncel olmayabilir (Panel → güvenlik kodu)._")
     return speak, display
 
@@ -123,9 +124,10 @@ def _social_part() -> tuple[list[str], list[str]]:
 
 
 def build(kind: str = "morning", now: datetime | None = None) -> tuple[str, str]:
-    """(speak, display). kind: "morning" (sabah bildirimi) | "startup" (PC açılışı) | "ask" (sorulunca)."""
+    """(speak, display). kind: "morning" (sabah bildirimi) | "startup" (PC açılışı) | "ask" (sorulunca)
+    | "gun" (öğleden sonraya kalan sabah bildirimi: bitmiş etkinlik sayılmaz)."""
     now = now or datetime.now()
-    startup = kind == "startup"
+    startup = kind in ("startup", "gun")
     c_speak, c_disp = _calendar_part(now, startup)
     try:
         s_speak, s_disp = _school_part(now)
@@ -140,15 +142,16 @@ def build(kind: str = "morning", now: datetime | None = None) -> tuple[str, str]
     from jarvis.brain.warmup import today_note
 
     warm = today_note(now)
-    head = [_greeting(now)] if kind != "ask" else []
+    head = ["Merhaba Deniz." if kind == "gun" else _greeting(now)] if kind != "ask" else []
     if warm:
         head.append(warm)
     # Öz-kontrol (test raporu §4 madde 11): sadece sorun varsa tek satır, en sonda
     h_speak, h_disp = [], []
     if kind != "ask":
-        from jarvis.modules import selfcheck
+        from jarvis.modules import school, selfcheck
 
-        bad = [b for b in selfcheck.problems() if not b.startswith("Whisper henüz")]
+        obs = school.obs_kapali(now)  # okul kısmında söylendi
+        bad = [b for b in selfcheck.problems() if not b.startswith("Whisper henüz") and b != obs]
         if bad:
             h_speak = [f"Bir de: {bad[0]}." + (f" ({len(bad) - 1} sorun daha var, 'kendini kontrol et' de.)"
                                               if len(bad) > 1 else "")]
@@ -164,7 +167,7 @@ def build(kind: str = "morning", now: datetime | None = None) -> tuple[str, str]
             log.exception("Öneriler hazırlanamadı")
     # Sıra Deniz'in senaryosundaki gibi: selam → hesap raporları → takvim → okul → (varsa) sistem sorunu
     speak = " ".join(head + v_speak + c_speak + s_speak + o_speak + h_speak)
-    title = {"morning": "Sabah özeti", "startup": "Açılış özeti"}.get(kind, "Özet")
+    title = {"morning": "Sabah özeti", "startup": "Açılış özeti", "gun": "Günün özeti"}.get(kind, "Özet")
     display = f"**{title}** · {now.day} {cal.AY[now.month - 1]} {cal.GUN[now.weekday()]}\n\n" + \
         "\n\n".join(v_disp + c_disp + s_disp + o_disp + h_disp)
     return speak, display
@@ -179,24 +182,26 @@ def save(kind: str, now: datetime | None = None) -> Message:
         speak = "Özetin hazır, ekrana yazdım."
     with session() as s:
         msg = Message(device_id=None, role="jarvis", text=display, speak=speak, source="router",
-                      intent=f"ozet_{kind}")
+                      intent="ozet_morning" if kind == "gun" else f"ozet_{kind}")
         s.add(msg)
         s.commit()
         s.refresh(msg)
         return msg
 
 
-def send_morning(force: bool = False) -> Message | None:
-    """Sabah özeti bildirimi (günde bir kez)."""
-    today = date.today().isoformat()
+def send_morning(force: bool = False, now: datetime | None = None) -> Message | None:
+    """Sabah özeti bildirimi (günde bir kez). Öğleden sonraya kaldıysa "Günün özeti"."""
+    now = now or datetime.now()
+    gec = now.hour >= 12
+    today = now.date().isoformat()
     if not force and kv_get("briefing_sent") == today:
         return None
-    msg = save("morning")
+    msg = save("gun" if gec else "morning", now)
     kv_set("briefing_sent", today)  # telefona ulaşamasa da bugünün özeti hazır: her denemede yenisi üretilmesin
     from jarvis.notify import outbox
 
-    body = msg.speak.removeprefix("Günaydın Deniz.").strip() or msg.speak
-    lost = outbox.push_many([("Günaydın Deniz ☀️", body[:400])], "takvim",
+    body = msg.speak.removeprefix("Merhaba Deniz." if gec else _greeting(now)).strip() or msg.speak
+    lost = outbox.push_many([("Günün özeti" if gec else "Günaydın Deniz ☀️", body[:400])], "takvim",
                             {"action": "briefing", "message_id": str(msg.id)}, ttl_hours=6)
     log.info("Sabah özeti %s (mesaj %s)", "sırada bekliyor: telefona ulaşılamıyor" if lost else "gönderildi", msg.id)
     return msg
@@ -205,8 +210,18 @@ def send_morning(force: bool = False) -> Message | None:
 CATCH_UP = timedelta(hours=3)
 
 
+def son_an(start: datetime) -> datetime:
+    """Kaçan özet en geç ne zaman gönderilir. start: bugünkü özet saati."""
+    try:
+        h, m = (int(x) for x in load_config().briefing.catch_up_until.split(":"))
+        son = start.replace(hour=h, minute=m)
+    except ValueError:  # boş ya da bozuk
+        return start + CATCH_UP
+    return son if son > start else start + CATCH_UP
+
+
 def catch_up(now: datetime | None = None) -> Message | None:
-    """Özet saatinde PC uyuyorduysa uyanınca gönderir (3 saate kadar). Zamanlayıcı 10 dakikada bir bakar."""
+    """Özet saatinde PC uyuyorduysa uyanınca gönderir (`son_an`a kadar). Zamanlayıcı 10 dakikada bir bakar."""
     now = now or datetime.now()
     when = load_config().briefing.morning_time
     if not when:
@@ -214,9 +229,9 @@ def catch_up(now: datetime | None = None) -> Message | None:
     h, m = (int(x) for x in when.split(":"))
     start = now.replace(hour=h, minute=m, second=0, microsecond=0)
     # İlk 5 dakikayı asıl işe bırak (önce takvim senkronu, sonra özet)
-    if not (start + timedelta(minutes=5) <= now <= start + CATCH_UP) or kv_get("briefing_sent") == now.date().isoformat():
+    if not (start + timedelta(minutes=5) <= now <= son_an(start)) or kv_get("briefing_sent") == now.date().isoformat():
         return None
-    return send_morning()
+    return send_morning(now=now)
 
 
 def request_calendar_sync() -> None:

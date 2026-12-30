@@ -320,10 +320,12 @@ def _yalniz_pc(device: Device) -> None:
 def api_kulak(dinle: int = 0, kim: str = "", device: Device = Depends(require_device)) -> dict:
     """dinle=1: HUD açık, sürekli dinleme ayarı kapalı olsa da o açıkken kulak dinlesin."""
     from jarvis.modules import haber, kure, kurul
-    from jarvis.voice import kulak
+    from jarvis.voice import kulak, stt
 
     _yalniz_pc(device)
     kulak.kulak.istek(bool(dinle), kim[:40])
+    if dinle:
+        stt.hazirla()
     return {"haber": haber.sahne(), "kurul": kurul.kart(), "canli": kulak.kulak.saglikli(), "acik": kulak.acik(), **kure.anlik()}
 
 
@@ -625,6 +627,7 @@ async def _hear(request: Request, device: Device, vad: bool = True):
     declared = int(request.headers.get("content-length") or 0)
     if declared > MAX_AUDIO_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Ses kaydı çok uzun.")
+    stt.hazirla()  # ses gelirken yüklensin
     data = await request.body()
     if len(data) > MAX_AUDIO_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Ses kaydı çok uzun.")
@@ -700,6 +703,7 @@ async def api_ders(request: Request, device: Device = Depends(require_device)) -
     from urllib.parse import unquote
 
     from jarvis.modules import ders
+    from jarvis.voice import stt
 
     h = request.headers
     try:
@@ -710,6 +714,7 @@ async def api_ders(request: Request, device: Device = Depends(require_device)) -
         raise HTTPException(422, "Ders bilgisi eksik.")
     if any(x["id"] == kimlik for x in ders.liste()):
         return {"ok": True}
+    stt.hazirla()
     yol.parent.mkdir(parents=True, exist_ok=True)
     gecici = yol.with_suffix(".part")
     boy = 0

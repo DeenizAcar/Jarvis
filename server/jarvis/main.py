@@ -9,8 +9,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
 import socket
 import sys
+
+# numpy'den önce: OpenBLAS iş parçacığı başına tampon ayırıyor (~0,5 GB). Jarvis BLAS çağırmaz; alt süreçlere de geçer.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import uvicorn
 

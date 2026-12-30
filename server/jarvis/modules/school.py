@@ -324,10 +324,37 @@ def obs_session_state() -> str:
     return state
 
 
+def obs_kapali(now: datetime | None = None) -> str | None:
+    """OBS oturumu kapalıysa kaç gündür bakılamadığını söyleyen cümle (noktasız)."""
+    if kv_get("obs_session") != "expired":
+        return None
+    try:
+        gun = ((now or datetime.now()).date() - datetime.fromisoformat(_load("obs_snapshot")["fetched_at"]).date()).days
+    except (TypeError, KeyError, ValueError):  # hiç bakılmamış
+        gun = 0
+    return "OBS oturumu kapalı, " + (f"{gun} gündür notlara bakamıyorum" if gun > 0 else "notlara bakamıyorum")
+
+
+def _obs_hatirlat(now: datetime | None = None) -> None:
+    """Oturum kapalı kaldıkça günde bir hatırlatma (26-30 Ara: tek bildirim kaçınca denetim dört gün sessizce durdu)."""
+    now = now or datetime.now()
+    bugun = now.date().isoformat()
+    cumle = obs_kapali(now)
+    if not cumle or kv_get("obs_hatirlatma") == bugun:
+        return
+    from jarvis.notify import outbox
+
+    kv_set("obs_hatirlatma", bugun)
+    metin = cumle.removeprefix("OBS oturumu kapalı, ")
+    outbox.push("OBS oturumu kapalı", f"{metin[0].upper()}{metin[1:]}. Jarvis → Panel → güvenlik kodu.", "okul",
+                {"action": "obs_login"}, replace=True)
+
+
 def _obs_expired() -> None:
     first_time = kv_get("obs_session") != "expired"
     kv_set("obs_session", "expired")
     if first_time:
+        kv_set("obs_hatirlatma", datetime.now().date().isoformat())  # bugünkü haber bu; hatırlatma yarından itibaren
         _notify_all([("OBS oturumu kapandı", "Notları kontrol edebilmem için güvenlik kodunu gir: Jarvis → Panel.")],
                     {"action": "obs_login"})
 
@@ -339,6 +366,10 @@ def obs_start_login() -> tuple[bytes, str]:
 def obs_finish_login(code: str) -> None:
     _obs.finish_login(code)
     kv_set("obs_session", "ok")
+    from jarvis.notify import outbox
+
+    for baslik in ("OBS oturumu kapandı", "OBS oturumu kapalı"):
+        outbox.drop(baslik)
     threading.Thread(target=lambda: _safe(check_obs), daemon=True).start()
 
 
@@ -353,6 +384,8 @@ def obs_keep_alive() -> None:
 
 def check_obs(notify: bool = True) -> dict:
     if obs_session_state() != "ok":
+        if notify:
+            _obs_hatirlat()
         return {"skipped": "session"}
     try:
         with _lock:

@@ -14,7 +14,7 @@ import numpy as np  # noqa: E402
 
 from jarvis.agent import ocr  # noqa: E402
 from jarvis.brain import claude_bridge as cb  # noqa: E402
-from jarvis.modules import belge, canli, ders, dosya, duzen, internet, sinav, takip  # noqa: E402
+from jarvis.modules import belge, canli, ders, dosya, duzen, internet, posta, sinav, takip  # noqa: E402
 from jarvis.notify import outbox  # noqa: E402
 from jarvis.router import intents, pending  # noqa: E402
 from jarvis.voice import stt, wake  # noqa: E402
@@ -44,6 +44,7 @@ def tek(sistem, istem, resim=None, **k):
 
 cb.kopru = lambda: types.SimpleNamespace(tek=tek)
 outbox.push = lambda *a, **k: giden.append(a) or True
+posta.bagli = lambda: False  # "birinci maile …" cümlesi gerçek posta kutusuna bağlanıyordu
 r = lambda s, **k: intents.route(s, **k)  # noqa: E731
 
 # ── Ses dosyası: yaz, parça parça oku ──
